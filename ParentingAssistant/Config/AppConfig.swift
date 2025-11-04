@@ -7,4 +7,7 @@ enum AppConfig {
     static let usersUpsertPath = "/v1/users/upsert"
     static let householdsUpsertPath = "/v1/households/upsert"
     static let householdsGetPath = "/v1/households/by_user"
+
+    /// Set to true to bypass Sign in with Apple (for simulator testing without iCloud)
+    static let useDevelopmentAuth = true
 }
