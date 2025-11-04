@@ -45,10 +45,11 @@ jobs:
       - name: DB migrate
         run: |
           python -m gateway.scripts.alembic_upgrade || true
-      - name: Seed + ingest
-        run: |
-          python -m scripts.seed_context
-          python -m gateway.rag.ingest
+      - name: Seed context
+        run: python -m scripts.seed_context
+      - name: Ingest recipes (RAG)
+        if: env.OPENAI_API_KEY != ''
+        run: python -m gateway.rag.ingest
       - name: Tests
         run: pytest -q
       - name: RAG evals
