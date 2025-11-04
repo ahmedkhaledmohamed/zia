@@ -13,6 +13,17 @@ final class ChoresVM: ObservableObject {
     func plan(userId: Int, jwt: String?) {
         guard !streaming else { return }
         streaming = true; status = "Planning…"; summary = ""; items = []
+
+        if FeatureFlags.aiAssistEnabled == false {
+            items = FeatureFlags.sampleChores.map {
+                ChoreOccurrence(name: $0, at: Calendar.current.date(byAdding: .day, value: Int.random(in: 0...6), to: Date())!)
+            }
+            summary = "2-week tidy rotation (Offline Mode)."
+            streaming = false
+            status = "AI Assist disabled — local plan."
+            return
+        }
+
         let body = AssistChoresRequest(user_id: userId, goal: "Set a 2-week tidy routine at 6pm weekdays", mode: "chores")
         sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
             Task { @MainActor in

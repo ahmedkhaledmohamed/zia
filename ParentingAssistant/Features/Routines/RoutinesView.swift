@@ -12,6 +12,14 @@ final class RoutinesVM: ObservableObject {
     func design(userId: Int, jwt: String?) {
         guard !streaming else { return }
         streaming = true; status = "Designing…"; steps = []
+
+        if FeatureFlags.aiAssistEnabled == false {
+            steps = FeatureFlags.sampleRoutine.map { RoutineStep(title: $0, duration_min: 5, note: nil) }
+            status = "AI Assist disabled — local routine."
+            streaming = false
+            return
+        }
+
         let body = AssistRoutineRequest(user_id: userId, goal: "Bedtime in 20 minutes, calm and screen-free", mode: "routines")
         sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
             Task { @MainActor in
