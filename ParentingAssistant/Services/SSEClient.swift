@@ -8,6 +8,7 @@ enum SSEEvent: Equatable {
     case final([String: Any])
     case refusal(String)
     case done(Int)
+    case error(String)
     case unknown(String, Data)
 
     static func == (lhs: SSEEvent, rhs: SSEEvent) -> Bool {
@@ -15,6 +16,7 @@ enum SSEEvent: Equatable {
         case (.token(let a), .token(let b)): return a == b
         case (.refusal(let a), .refusal(let b)): return a == b
         case (.done(let a), .done(let b)): return a == b
+        case (.error(let a), .error(let b)): return a == b
         default: return false
         }
     }
@@ -22,27 +24,41 @@ enum SSEEvent: Equatable {
 
 final class SSEClient: NSObject, URLSessionDataDelegate {
     private var onEvent: ((SSEEvent) -> Void)?
+    private var task: URLSessionDataTask?
+    private var session: URLSession?
+    private var isCancelled = false
     private var buffer = ""
+
+    func cancel() {
+        isCancelled = true
+        task?.cancel()
+        session?.invalidateAndCancel()
+    }
 
     func postStream<T: Encodable>(path: String, body: T, jwt: String?, onEvent: @escaping (SSEEvent) -> Void) {
         self.onEvent = onEvent
-        self.buffer = ""
-        var req = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
-        req.httpMethod = "POST"
-        req.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.addValue("text/event-stream", forHTTPHeaderField: "Accept")
-        if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
-        req.httpBody = try? JSONEncoder().encode(body)
+        isCancelled = false
+        buffer = ""
+        var attempt = 0
 
-        print("[SSEClient] Starting stream to \(req.url?.absoluteString ?? "")")
-        print("[SSEClient] Body: \(String(data: req.httpBody ?? Data(), encoding: .utf8) ?? "")")
+        func runOnce() {
+            var req = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
+            req.httpMethod = "POST"
+            req.addValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.addValue("text/event-stream", forHTTPHeaderField: "Accept")
+            if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
+            req.httpBody = try? JSONEncoder().encode(body)
 
-        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
-        let task = session.dataTask(with: req)
-        task.resume()
+            print("[SSEClient] Starting stream to \(req.url?.absoluteString ?? "")")
+
+            let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            self.session = s
+            self.task = s.dataTask(with: req)
+            self.task?.resume()
+        }
+        runOnce()
     }
 
-    // Parse SSE format: our backend sends raw JSON objects, not proper SSE format
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard let text = String(data: data, encoding: .utf8) else {
             print("[SSEClient] Failed to decode data as UTF-8")
@@ -51,9 +67,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
 
         buffer += text
         print("[SSEClient] Received chunk: \(text.prefix(200))...")
-
-        // Backend sends concatenated JSON objects like: {...}{...}{...}
-        // We need to split them and parse individually
         parseBuffer()
     }
 
@@ -127,6 +140,7 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
         case "done":
             let ms = (obj["elapsed_ms"] as? NSNumber)?.intValue ?? 0
             onEvent?(.done(ms))
+            cancel()
         default:
             if let data = try? JSONSerialization.data(withJSONObject: obj) {
                 onEvent?(.unknown(ev, data))
@@ -136,7 +150,10 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error = error {
-            print("[SSEClient] Stream completed with error: \(error.localizedDescription)")
+            if !isCancelled {
+                print("[SSEClient] Stream completed with error: \(error.localizedDescription)")
+                onEvent?(.error(error.localizedDescription))
+            }
         } else {
             print("[SSEClient] Stream completed successfully")
         }

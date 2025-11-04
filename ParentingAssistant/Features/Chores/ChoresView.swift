@@ -1,0 +1,83 @@
+import SwiftUI
+
+struct AssistChoresRequest: Codable { let user_id: Int; let goal: String; let mode: String }
+
+@MainActor
+final class ChoresVM: ObservableObject {
+    @Published var summary: String = ""
+    @Published var items: [ChoreOccurrence] = []
+    @Published var streaming = false
+    @Published var status = ""
+    private let sse = SSEClient()
+
+    func plan(userId: Int, jwt: String?) {
+        guard !streaming else { return }
+        streaming = true; status = "Planning…"; summary = ""; items = []
+        let body = AssistChoresRequest(user_id: userId, goal: "Set a 2-week tidy routine at 6pm weekdays", mode: "chores")
+        sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
+            Task { @MainActor in
+                guard let self = self else { return }
+                switch ev {
+                case .token(let t): self.status = t
+                case .final(let data):
+                    if let json = try? JSONSerialization.data(withJSONObject: data),
+                       let payload = try? JSONDecoder().decode(ChoresFinalPayload.self, from: json) {
+                        self.summary = payload.summary
+                        self.items = payload.occurrences
+                    }
+                    self.streaming = false; self.status = "Done"
+                case .refusal(let msg):
+                    self.summary = "Refusal: \(msg)"
+                    self.streaming = false; self.status = "Refused"
+                case .error(let e):
+                    self.status = "Error: \(e)"; self.streaming = false
+                case .done: self.streaming = false
+                default: break
+                }
+            }
+        }
+    }
+
+    func scheduleAll() {
+        for oc in items { Notifier.schedule(title: oc.name, at: oc.at) }
+    }
+}
+
+struct ChoresView: View {
+    @StateObject private var vm = ChoresVM()
+    @StateObject private var session = AppSession.shared
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !vm.summary.isEmpty {
+                    Section("Plan") { Text(vm.summary) }
+                }
+                Section("Occurrences") {
+                    ForEach(vm.items) { it in
+                        HStack {
+                            Text(it.name)
+                            Spacer()
+                            Text(it.at.formatted(date: .abbreviated, time: .shortened))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Chores")
+            .toolbar {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button {
+                        if let id = session.userId { vm.plan(userId: id, jwt: session.jwt) }
+                    } label: { Label("Plan", systemImage: vm.streaming ? "bolt.fill" : "calendar.badge.plus") }
+                    .disabled(vm.streaming || session.userId == nil)
+
+                    Button {
+                        Task { _ = await Notifier.requestPermission(); vm.scheduleAll() }
+                    } label: { Label("Notify", systemImage: "bell.badge") }
+                    .disabled(vm.items.isEmpty)
+                }
+            }
+        }
+    }
+}
