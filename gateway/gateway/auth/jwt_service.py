@@ -1,51 +1,36 @@
 import os
 import jwt
 import datetime
-from pathlib import Path
 
-def _read_key(path: str) -> str:
-    """Read RSA key from file"""
-    key_path = Path(path)
-    if not key_path.exists():
-        raise FileNotFoundError(f"JWT key not found: {path}")
-    with open(key_path, "r") as f:
-        return f.read()
+def _read_key_from_env_or_file(env_var: str, path_var: str) -> str:
+    """
+    Read JWT key from environment variable or file path.
+    Prefer full PEM in env (easy to store as DO secret); fallback to file path.
+    """
+    pem = os.getenv(env_var)
+    if pem:
+        return pem.replace("\\n", "\n")
+    path = os.getenv(path_var, "")
+    if path and os.path.exists(path):
+        with open(path, "r") as f:
+            return f.read()
+    raise RuntimeError(f"Missing JWT key; set {env_var} or provide file at {path_var}")
 
-# Load keys from environment or default paths
-PRIVATE_KEY_PATH = os.getenv("JWT_SIGNING_KEY_PATH", "secrets/jwt_private.pem")
-PUBLIC_KEY_PATH = os.getenv("JWT_VERIFY_KEY_PATH", "secrets/jwt_public.pem")
-
-try:
-    PRIVATE_KEY = _read_key(PRIVATE_KEY_PATH)
-    PUBLIC_KEY = _read_key(PUBLIC_KEY_PATH)
-except FileNotFoundError as e:
-    print(f"Warning: {e}. JWT auth will not work until keys are configured.")
-    PRIVATE_KEY = None
-    PUBLIC_KEY = None
-
+PRIVATE_KEY = _read_key_from_env_or_file("JWT_PRIVATE_PEM", "JWT_SIGNING_KEY_PATH")
+PUBLIC_KEY  = _read_key_from_env_or_file("JWT_PUBLIC_PEM",  "JWT_VERIFY_KEY_PATH")
 TTL = int(os.getenv("JWT_TTL_MINUTES", "1440"))
+AUD = os.getenv("APPLE_JWT_AUDIENCE", "com.yourcompany.ParentingAssistant")
 
 def mint_jwt(user_id: int) -> str:
     """Mint a JWT for a user"""
-    if not PRIVATE_KEY:
-        raise RuntimeError("JWT private key not configured")
-
     payload = {
         "sub": str(user_id),
         "exp": datetime.datetime.utcnow() + datetime.timedelta(minutes=TTL),
         "iss": "parenting-assistant",
-        "aud": os.getenv("APPLE_JWT_AUDIENCE", "com.yourcompany.ParentingAssistant")
+        "aud": AUD
     }
     return jwt.encode(payload, PRIVATE_KEY, algorithm="RS256")
 
 def verify_jwt(token: str) -> dict:
     """Verify and decode a JWT"""
-    if not PUBLIC_KEY:
-        raise RuntimeError("JWT public key not configured")
-
-    return jwt.decode(
-        token,
-        PUBLIC_KEY,
-        algorithms=["RS256"],
-        audience=os.getenv("APPLE_JWT_AUDIENCE", "com.yourcompany.ParentingAssistant")
-    )
+    return jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"], audience=AUD)

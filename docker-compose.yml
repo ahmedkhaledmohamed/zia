@@ -14,7 +14,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: gateway/Dockerfile
+      dockerfile: docker/Dockerfile
     env_file: .env
     depends_on: [db, redis]
     ports: ["8000:8000"]
