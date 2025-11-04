@@ -7,4 +7,8 @@ COPY gateway ./gateway
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY scripts ./scripts
+COPY secrets ./secrets
 ENV PYTHONUNBUFFERED=1
+
+# Step 8: Production entrypoint with Gunicorn
+CMD ["gunicorn", "-k", "uvicorn.workers.UvicornWorker", "gateway.main:app", "--bind", "0.0.0.0:8000", "--workers", "2"]

@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests
+.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate
 up: ; docker compose up -d --build
 down: ; docker compose down
 logs: ; docker compose logs -f api
@@ -7,6 +7,16 @@ autogen: ; docker compose exec api alembic revision --autogenerate -m "auto"
 seed: ; docker compose exec api python -m scripts.seed
 seed_context: ; docker compose exec api python -m scripts.seed_context
 ingest_recipes: ; docker compose exec api python -m gateway.rag.ingest
+
+# Step 8: Production-like deployment
+run-prod: ; docker compose -f docker-compose.yml up -d --build api
+
+# Step 8: Test rate limiting
+test-rate:
+	@echo "Testing rate limit (30 req/min)..."
+	@for i in {1..35}; do \
+		curl -s -o /dev/null -w "Request $$i: %{http_code}\n" localhost:8000/v1/health; \
+	done
 
 smoke_meals:
 	@curl -N -X POST localhost:8000/v1/assist/stream -H 'content-type: application/json' \
