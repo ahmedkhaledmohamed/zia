@@ -1,0 +1,26 @@
+from sqlalchemy import String, Integer, DateTime, JSON, ForeignKey, text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from .base import Base
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    apple_sub: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+class Household(Base):
+    __tablename__ = "households"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    prefs: Mapped[dict] = mapped_column(JSON)  # {adults,kidsAges,allergies,cuisines}
+    user = relationship("User")
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    graph: Mapped[str] = mapped_column(String(64))
+    state: Mapped[dict] = mapped_column(JSON)
+    cost_cents: Mapped[int] = mapped_column(Integer, default=0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
