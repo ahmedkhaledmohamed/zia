@@ -1,0 +1,24 @@
+import Foundation
+
+struct APIClient {
+    var jwt: String?
+
+    func makeRequest(path: String, method: String = "GET", body: Encodable? = nil) throws -> URLRequest {
+        var req = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
+        req.httpMethod = method
+        if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            req.httpBody = try JSONEncoder().encode(AnyEncodable(body))
+            req.addValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return req
+    }
+
+    struct AnyEncodable: Encodable {
+        private let _encode: (Encoder) throws -> Void
+        init(_ encodable: Encodable) {
+            _encode = encodable.encode
+        }
+        func encode(to encoder: Encoder) throws { try _encode(encoder) }
+    }
+}
