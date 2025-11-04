@@ -20,10 +20,18 @@ final class ChoresVM: ObservableObject {
                 switch ev {
                 case .token(let t): self.status = t
                 case .final(let data):
-                    if let json = try? JSONSerialization.data(withJSONObject: data),
-                       let payload = try? JSONDecoder().decode(ChoresFinalPayload.self, from: json) {
-                        self.summary = payload.summary
-                        self.items = payload.occurrences
+                    print("[ChoresVM] Received final data: \(data)")
+                    if let json = try? JSONSerialization.data(withJSONObject: data) {
+                        print("[ChoresVM] JSON string: \(String(data: json, encoding: .utf8) ?? "")")
+                        let decoder = JSONDecoder()
+                        decoder.dateDecodingStrategy = .iso8601
+                        if let payload = try? decoder.decode(ChoresFinalPayload.self, from: json) {
+                            print("[ChoresVM] Decoded successfully: \(payload.occurrences.count) occurrences")
+                            self.summary = payload.summary
+                            self.items = payload.occurrences
+                        } else {
+                            print("[ChoresVM] Failed to decode ChoresFinalPayload")
+                        }
                     }
                     self.streaming = false; self.status = "Done"
                 case .refusal(let msg):
