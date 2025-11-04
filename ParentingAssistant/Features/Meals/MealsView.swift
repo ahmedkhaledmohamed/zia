@@ -47,6 +47,9 @@ final class MealsVM: ObservableObject {
                     self.planText = "Refusal: \(msg)"
                     self.streaming = false
                     self.status = "Refused"
+                case .error(let e):
+                    self.status = "Error: \(e)"
+                    self.streaming = false
                 case .done:
                     self.streaming = false
                 case .context, .toolCall, .toolResult, .unknown:
