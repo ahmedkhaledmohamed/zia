@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from gateway.db.session import SessionLocal
 from gateway.context.builder import build_context
 from gateway.model_router import ModelRouter, GenerateParams
+from gateway.orchestrator.simple_planner import plan_meals_stream
 
 router = APIRouter(tags=["assist"])
 
@@ -32,13 +33,19 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         start = time.perf_counter()
         # Step 1: stream context snapshot
         yield json.dumps({"event":"context","data":context})
-        await asyncio.sleep(0.2)
-        # Step 2: "planning" token stream (stub)
-        for token in ["Planning...", " Retrieving...", " Consolidating..."]:
-            await asyncio.sleep(0.3)
-            yield json.dumps({"event":"token","data":token})
-        # Step 3: call router (stub)
-        out = await router_instance.generate(GenerateParams(prompt=f"{inp.goal}\n{context}"))
-        yield json.dumps({"event":"final","data":out})
+        await asyncio.sleep(0.1)
+
+        if inp.mode == "meals":
+            # Step 2: run meal planner with tool calls
+            async for ev in plan_meals_stream(inp.goal, context, router_instance):
+                yield ev
+        else:
+            # default stub for other modes
+            for token in ["Planning...", " Retrieving...", " Consolidating..."]:
+                await asyncio.sleep(0.3)
+                yield json.dumps({"event":"token","data":token})
+            out = await router_instance.generate(GenerateParams(prompt=f"{inp.goal}\n{context}"))
+            yield json.dumps({"event":"final","data":out})
+
         yield json.dumps({"event":"done","elapsed_ms": int((time.perf_counter()-start)*1000)})
     return StreamingResponse(event_gen(), media_type="text/event-stream")

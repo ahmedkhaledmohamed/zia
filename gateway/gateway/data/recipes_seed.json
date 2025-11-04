@@ -1,0 +1,32 @@
+[
+  {
+    "id": "r1",
+    "title": "Baked Chicken & Rice",
+    "ingredients": ["chicken breast", "rice", "broccoli", "olive oil", "salt", "pepper"],
+    "tags": ["dinner","kid-friendly","no-nuts"]
+  },
+  {
+    "id": "r2",
+    "title": "Veggie Quesadilla",
+    "ingredients": ["tortilla", "cheddar", "bell pepper", "onion"],
+    "tags": ["lunch","vegetarian","no-nuts"]
+  },
+  {
+    "id": "r3",
+    "title": "Pasta with Hidden Veg",
+    "ingredients": ["pasta", "tomato sauce", "carrot", "zucchini", "parmesan"],
+    "tags": ["dinner","vegetarian"]
+  },
+  {
+    "id": "r4",
+    "title": "Salmon, Potatoes & Broccoli",
+    "ingredients": ["salmon", "potatoes", "broccoli", "lemon"],
+    "tags": ["dinner","omega-3"]
+  },
+  {
+    "id": "r5",
+    "title": "Turkey Sandwich",
+    "ingredients": ["bread", "turkey", "lettuce", "tomato"],
+    "tags": ["lunch","protein"]
+  }
+]
