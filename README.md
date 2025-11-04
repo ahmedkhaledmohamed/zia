@@ -1,0 +1,334 @@
+# Parenting Assistant Platform
+
+An AI-powered parenting assistant that helps families with meal planning, chore scheduling, and daily routines. Built with FastAPI, PostgreSQL (pgvector), and multi-provider LLM support (Anthropic Claude, OpenAI GPT).
+
+## Features
+
+### 🍽️ Meal Planning
+- RAG-powered recipe retrieval with dietary restrictions
+- Automatic grocery list consolidation by aisle
+- Kid-friendly meal suggestions based on family profile
+- Mediterranean and Italian cuisine focus
+
+### 🧹 Chore Scheduling
+- Recurring chore scheduling with weekday patterns
+- 2-week planning with customizable time slots
+- Family-friendly task summaries
+
+### 🌙 Daily Routines
+- Age-appropriate routine generation (bedtime, morning, etc.)
+- LLM-powered step-by-step guidance
+- Calm, screen-free activity suggestions
+
+### 🛡️ Safety & Policy Layer
+- YAML-based content filtering and age gates
+- PII redaction (phone numbers, emails, addresses)
+- Medical content refusal with safe fallback messages
+- Domain-specific policy enforcement
+
+### 📊 Observability & Analytics
+- OpenTelemetry distributed tracing
+- Feedback API for user signals (up/down/edit)
+- Run metrics tracking (latency, cost, model metadata)
+- RAGAS evaluation harness for RAG quality
+
+### 🔄 Multi-Provider LLM Support
+- Anthropic Claude 3.5 Sonnet for planning
+- OpenAI GPT-4o-mini for synthesis
+- Automatic fallback chains for resilience
+- Budget enforcement with token estimation
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        iOS Client                           │
+│                  (Swift, SwiftUI - Step 6)                  │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                     FastAPI Gateway                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │ /v1/assist   │  │ /v1/feedback │  │ /v1/health   │     │
+│  │  /stream     │  │              │  │              │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+│                                                             │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │           Orchestrator (Simple Planner)              │  │
+│  │   • Meals  • Chores  • Routines                      │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │ Safety       │  │ Model Router │  │ RAG Engine   │     │
+│  │ Engine       │  │ (Multi-LLM)  │  │ (pgvector)   │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   Data & Infrastructure                     │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │ PostgreSQL   │  │ Redis        │  │ OpenTelemetry│     │
+│  │ (pgvector)   │  │              │  │ (OTLP)       │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Quick Start
+
+### Prerequisites
+- Docker & Docker Compose
+- OpenAI API key
+- Anthropic API key
+- Python 3.11+ (for local development)
+
+### Setup
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/ParentingAssistant/parenting-assistant-platform.git
+   cd parenting-assistant-platform
+   ```
+
+2. **Configure environment**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your API keys
+   ```
+
+3. **Start services**
+   ```bash
+   make up
+   ```
+
+4. **Run migrations**
+   ```bash
+   make migrate
+   ```
+
+5. **Seed database & ingest recipes**
+   ```bash
+   make seed_context
+   make ingest_recipes
+   ```
+
+6. **Verify health**
+   ```bash
+   curl http://localhost:8000/v1/health
+   ```
+
+### Testing
+
+```bash
+# Smoke tests for all modes
+make smoke_meals
+make smoke_chores
+make smoke_routines
+
+# Run evals (RAGAS)
+make evals
+
+# Run pytest suite
+make tests
+```
+
+## API Endpoints
+
+### Assist Streaming
+```bash
+POST /v1/assist/stream
+Content-Type: application/json
+
+{
+  "user_id": 1,
+  "goal": "Plan dinners next week kid-friendly, avoid nuts",
+  "mode": "meals",
+  "budget_cents": 10
+}
+```
+
+**Response**: Server-Sent Events (SSE) stream
+```json
+{"event":"context","data":{...}}
+{"event":"token","data":"Planning meals..."}
+{"event":"tool_call","data":{"name":"fetch_recipes",...}}
+{"event":"tool_result","data":{...}}
+{"event":"final","data":{"plan_text":"...","grocery":{...}}}
+{"event":"done","elapsed_ms":6900}
+```
+
+### Feedback
+```bash
+POST /v1/feedback
+Content-Type: application/json
+
+{
+  "user_id": 1,
+  "run_id": 0,
+  "signal": "up",
+  "comment": "Great meal plan!",
+  "payload": {"helpful": true}
+}
+```
+
+### Health Check
+```bash
+GET /v1/health
+```
+
+## Development
+
+### Makefile Commands
+
+| Command | Description |
+|---------|-------------|
+| `make up` | Build and start all containers |
+| `make down` | Stop and remove all containers |
+| `make logs` | Tail API logs |
+| `make migrate` | Run database migrations |
+| `make seed` | Seed users and households |
+| `make seed_context` | Seed context data |
+| `make ingest_recipes` | Ingest recipes into vector DB |
+| `make smoke_meals` | Test meals mode |
+| `make smoke_chores` | Test chores mode |
+| `make smoke_routines` | Test routines mode |
+| `make evals` | Run RAGAS evaluations |
+| `make tests` | Run pytest suite |
+
+### Project Structure
+
+```
+parenting-assistant-platform/
+├── gateway/                    # FastAPI application
+│   ├── gateway/
+│   │   ├── routes/            # API endpoints
+│   │   ├── orchestrator/      # Planner logic
+│   │   ├── model_router/      # LLM abstraction
+│   │   ├── tools/             # Recipes, chores, routines
+│   │   ├── rag/               # Vector search & ingestion
+│   │   ├── safety/            # Policy engine
+│   │   ├── context/           # User context builder
+│   │   ├── observability/     # OpenTelemetry
+│   │   └── db/                # Models & migrations
+│   ├── alembic/               # Database migrations
+│   ├── scripts/               # Utility scripts
+│   └── pyproject.toml         # Dependencies
+├── evals/                     # Evaluation harness
+│   ├── goldens/               # Test datasets
+│   └── meals_ragas.py         # RAGAS eval script
+├── tests/                     # Pytest tests
+├── docker-compose.yml         # Service definitions
+├── Makefile                   # Dev commands
+└── .env.example               # Environment template
+```
+
+## Environment Variables
+
+### Required
+```bash
+DATABASE_URL=postgresql+psycopg://app:app@db:5432/parenting
+REDIS_URL=redis://redis:6379/0
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+### LLM Configuration
+```bash
+MODEL_PLANNING=anthropic/claude-3-5-sonnet-latest
+MODEL_SYNTHESIS=openai/gpt-4o-mini
+EMBEDDING_MODEL=openai/text-embedding-3-large
+```
+
+### Safety & Budget
+```bash
+RUN_BUDGET_CENTS_DEFAULT=10
+RUN_TOKEN_LIMIT_DEFAULT=2000
+SAFETY_ENABLE=true
+SAFETY_PII_REDACT=true
+```
+
+### Observability (Optional)
+```bash
+OTEL_ENABLE=true
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway.yourvendor.com:4317
+OTEL_SERVICE_NAME=parenting-assistant-api
+OTEL_SERVICE_ENV=dev
+```
+
+## Database Schema
+
+### Core Tables
+- **users**: Apple SSO authentication
+- **households**: Family profiles (adults, kids ages, allergies, cuisines)
+- **agent_runs**: Execution tracking (graph, state, cost, duration)
+- **vectors**: pgvector embeddings for RAG
+
+### Feedback & Metrics
+- **feedback**: User signals (up/down/edit) with comments
+- **run_metrics**: Performance tracking (latency, cost, model metadata)
+
+## CI/CD
+
+GitHub Actions workflow runs on PR:
+1. PostgreSQL + Redis service containers
+2. Install dependencies
+3. Run migrations
+4. Seed database & ingest recipes
+5. Run pytest suite
+6. Optional: RAGAS evaluations (if `EVAL_ENABLE=true`)
+
+## Security
+
+- PII redaction (emails, phone numbers, addresses)
+- Content filtering for medical/sensitive topics
+- Age-appropriate content gates
+- JWT authentication ready (Apple Sign In)
+- CORS configured for iOS client
+- Budget caps to prevent API abuse
+
+## Performance
+
+**Typical Latencies** (with Anthropic Claude 3.5 Sonnet):
+- Meals mode: ~6-7s (recipe search + LLM synthesis)
+- Chores mode: ~3-4s (scheduling + summary)
+- Routines mode: ~3-4s (age-based generation)
+
+**Cost Optimization**:
+- Token estimation with budget enforcement
+- Fallback chains (Anthropic ↔ OpenAI)
+- Caching via Redis (planned)
+- Vector search reduces LLM calls
+
+## Roadmap
+
+- [x] Step 1-2: Infrastructure & API foundation
+- [x] Step 3: Meals planner with RAG
+- [x] Step 4: Safety, budgets, multi-mode
+- [x] Step 5: Feedback, evals, observability
+- [ ] Step 6: iOS client (Swift/SwiftUI)
+- [ ] Step 7+: Advanced features (chat history, personalization, etc.)
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Run tests: `make tests`
+5. Submit a pull request
+
+## License
+
+MIT License - see LICENSE file for details
+
+## Support
+
+For issues and questions:
+- GitHub Issues: [https://github.com/ParentingAssistant/parenting-assistant-platform/issues](https://github.com/ParentingAssistant/parenting-assistant-platform/issues)
+- Documentation: See `ChatGPTSteps/` for detailed implementation notes
+
+---
+
+**Built with Claude Code** 🤖
+
+Co-Authored-By: Claude <noreply@anthropic.com>
