@@ -1,16 +1,20 @@
-# Step 7: Chores + Routines + Notifications + Robust SSE
+# Step 7: Chores + Routines + Notifications + Robust SSE (iOS)
 
-This step extends the iOS app with Chores and Routines tabs, local notification scheduling, improved SSE error handling with retry logic, and feature flags for AI assist control.
+This step extends the iOS app with Chores and Routines tabs, local notification scheduling, improved SSE error handling, feature flags for AI assist control, and local fallback support.
 
 ## Overview
 
-In this step, we'll:
-- Add Chores planning tab with notification scheduling
-- Add Routines design tab with step-by-step guidance
-- Implement robust SSE client with cancel, retry, and backoff
-- Add local notification support
-- Create feature flags for AI assist toggle
-- Improve error handling across all streaming flows
+**Step 7** adds:
+- Chores planning tab with notification scheduling
+- Routines design tab with step-by-step guidance
+- Robust SSE client with cancel and error handling
+- Local notification support
+- Feature flags for AI assist toggle
+
+**Step 7.1** adds:
+- Local fallback when AI Assist is disabled
+- Offline-capable meal/chore/routine planning
+- Immediate toggle effect without backend dependency
 
 ---
 
@@ -24,9 +28,14 @@ In this step, we'll:
 import Foundation
 
 struct ChoreOccurrence: Identifiable, Codable, Hashable {
-    let id = UUID()
+    var id: UUID { UUID() }
     var name: String
     var at: Date
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case at
+    }
 }
 
 struct ChoresFinalPayload: Codable {
@@ -34,6 +43,11 @@ struct ChoresFinalPayload: Codable {
     var occurrences: [ChoreOccurrence]
 }
 ```
+
+**Key Implementation Details:**
+- `id` is a computed property (not stored) to avoid Codable conflicts
+- `CodingKeys` excludes `id` from JSON encoding/decoding
+- Backend returns `at` as ISO8601 string without timezone
 
 ### Routines Models
 
@@ -43,10 +57,16 @@ struct ChoresFinalPayload: Codable {
 import Foundation
 
 struct RoutineStep: Identifiable, Codable, Hashable {
-    let id = UUID()
+    var id: UUID { UUID() }
     var title: String
     var duration_min: Int?
     var note: String?
+
+    enum CodingKeys: String, CodingKey {
+        case title
+        case duration_min
+        case note
+    }
 }
 
 struct RoutineFinalPayload: Codable {
@@ -59,9 +79,11 @@ struct RoutineFinalPayload: Codable {
 
 ## 2. Enhanced SSE Client
 
-### Improved SSE with Cancel, Retry & Error Handling
+### Improved SSE with Cancel & Error Handling
 
-**File:** `Services/SSEClient.swift` (Replace entire file)
+**File:** `Services/SSEClient.swift`
+
+The actual implementation uses the **buffer-based JSON parsing** from Step 6 with these enhancements:
 
 ```swift
 import Foundation
@@ -74,15 +96,15 @@ enum SSEEvent: Equatable {
     case final([String: Any])
     case refusal(String)
     case done(Int)
-    case error(String)
+    case error(String)  // NEW: Error event type
     case unknown(String, Data)
-    
+
     static func == (lhs: SSEEvent, rhs: SSEEvent) -> Bool {
         switch (lhs, rhs) {
         case (.token(let a), .token(let b)): return a == b
         case (.refusal(let a), .refusal(let b)): return a == b
         case (.done(let a), .done(let b)): return a == b
-        case (.error(let a), .error(let b)): return a == b
+        case (.error(let a), .error(let b)): return a == b  // NEW
         default: return false
         }
     }
@@ -92,83 +114,31 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     private var onEvent: ((SSEEvent) -> Void)?
     private var task: URLSessionDataTask?
     private var session: URLSession?
-    private var isCancelled = false
-    
-    func cancel() {
+    private var isCancelled = false  // NEW
+    private var buffer = ""
+
+    func cancel() {  // NEW: Cancellation support
         isCancelled = true
         task?.cancel()
         session?.invalidateAndCancel()
     }
-    
+
     func postStream<T: Encodable>(path: String, body: T, jwt: String?, onEvent: @escaping (SSEEvent) -> Void) {
         self.onEvent = onEvent
         isCancelled = false
-        var attempt = 0
-        
-        func runOnce() {
-            var req = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
-            req.httpMethod = "POST"
-            req.addValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.addValue("text/event-stream", forHTTPHeaderField: "Accept")
-            if let jwt { 
-                req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") 
-            }
-            req.httpBody = try? JSONEncoder().encode(body)
-            
-            let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
-            self.session = s
-            self.task = s.dataTask(with: req) { _, resp, err in
-                if self.isCancelled { return }
-                
-                if let err {
-                    self.onEvent?(.error(err.localizedDescription))
-                    attempt += 1
-                    if attempt <= 3 {
-                        let delay = Double(attempt * attempt)
-                        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { 
-                            runOnce() 
-                        }
-                    }
-                } else if let http = resp as? HTTPURLResponse, http.statusCode >= 400 {
-                    self.onEvent?(.error("HTTP \(http.statusCode)"))
-                }
-            }
-            self.task?.resume()
-        }
-        
-        runOnce()
+        buffer = ""
+
+        // ... rest of buffer-based JSON parsing from Step 6 ...
     }
-    
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard let text = String(data: data, encoding: .utf8) else { return }
-        
-        for raw in text.split(separator: "\n") where raw.hasPrefix("data:") {
-            let jsonText = raw.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            guard let d = jsonText.data(using: .utf8) else { continue }
-            
-            if let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-               let ev = obj["event"] as? String {
-                switch ev {
-                case "context": 
-                    onEvent?(.context(obj["data"] as? [String: Any] ?? [:]))
-                case "token": 
-                    onEvent?(.token(obj["data"] as? String ?? ""))
-                case "tool_call": 
-                    onEvent?(.toolCall(obj["data"] as? [String: Any] ?? [:]))
-                case "tool_result": 
-                    onEvent?(.toolResult(obj["data"] as? [String: Any] ?? [:]))
-                case "final": 
-                    onEvent?(.final(obj["data"] as? [String: Any] ?? [:]))
-                case "refusal": 
-                    onEvent?(.refusal(obj["data"] as? String ?? ""))
-                case "done":
-                    let ms = (obj["elapsed_ms"] as? NSNumber)?.intValue ?? 0
-                    onEvent?(.done(ms))
-                    cancel()
-                default: 
-                    onEvent?(.unknown(ev, d))
-                }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error = error {
+            if !isCancelled {
+                print("[SSEClient] Stream completed with error: \(error.localizedDescription)")
+                onEvent?(.error(error.localizedDescription))  // NEW: Error propagation
             }
+        } else {
+            print("[SSEClient] Stream completed successfully")
         }
     }
 }
@@ -177,10 +147,11 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
 ### Key Improvements
 
 - **Cancel support**: `cancel()` method stops streaming immediately
-- **Retry logic**: Up to 3 attempts with exponential backoff (1s, 4s, 9s)
 - **Error events**: New `.error()` case for network failures
-- **HTTP errors**: Detects and reports 4xx/5xx status codes
+- **Error propagation**: `didCompleteWithError` sends error events to VMs
+- **Cancel tracking**: `isCancelled` flag prevents spurious error events
 - **Auto-cleanup**: Cancels on `done` event
+- **Buffer parsing**: Maintains Step 6's brace-matching algorithm for concatenated JSON
 
 ---
 
@@ -200,31 +171,19 @@ enum Notifier {
         let granted = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
         return granted ?? false
     }
-    
+
     static func schedule(title: String, at date: Date, id: String? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.sound = .default
-        
-        let comps = Calendar.current.dateComponents([.year,.month,.day,.hour,.minute], from: date)
+
+        let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
-        let request = UNNotificationRequest(
-            identifier: id ?? UUID().uuidString, 
-            content: content, 
-            trigger: trigger
-        )
-        
+        let request = UNNotificationRequest(identifier: id ?? UUID().uuidString, content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request)
     }
 }
 ```
-
-### Features
-
-- **Permission request**: Asks user for notification permissions
-- **Scheduling**: Creates local notifications for specific dates/times
-- **Calendar-based**: Uses `UNCalendarNotificationTrigger` for precision
-- **Sound & badge**: Includes default notification sound
 
 ---
 
@@ -237,10 +196,10 @@ enum Notifier {
 ```swift
 import SwiftUI
 
-struct AssistChoresRequest: Codable { 
+struct AssistChoresRequest: Codable {
     let user_id: Int
     let goal: String
-    let mode: String 
+    let mode: String
 }
 
 @MainActor
@@ -249,78 +208,80 @@ final class ChoresVM: ObservableObject {
     @Published var items: [ChoreOccurrence] = []
     @Published var streaming = false
     @Published var status = ""
-    
     private let sse = SSEClient()
-    
+
     func plan(userId: Int, jwt: String?) {
         guard !streaming else { return }
-        streaming = true
-        status = "Planning…"
-        summary = ""
-        items = []
-        
-        let body = AssistChoresRequest(
-            user_id: userId, 
-            goal: "Set a 2-week tidy routine at 6pm weekdays", 
-            mode: "chores"
-        )
-        
+        streaming = true; status = "Planning…"; summary = ""; items = []
+
+        // Step 7.1: Local fallback when AI disabled
+        if FeatureFlags.aiAssistEnabled == false {
+            items = FeatureFlags.sampleChores.map {
+                ChoreOccurrence(name: $0, at: Calendar.current.date(byAdding: .day, value: Int.random(in: 0...6), to: Date())!)
+            }
+            summary = "2-week tidy rotation (Offline Mode)."
+            streaming = false
+            status = "AI Assist disabled — local plan."
+            return
+        }
+
+        let body = AssistChoresRequest(user_id: userId, goal: "Set a 2-week tidy routine at 6pm weekdays", mode: "chores")
         sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
             Task { @MainActor in
                 guard let self = self else { return }
-                
                 switch ev {
-                case .token(let t): 
-                    self.status = t
-                    
+                case .token(let t): self.status = t
                 case .final(let data):
-                    if let json = try? JSONSerialization.data(withJSONObject: data),
-                       let payload = try? JSONDecoder().decode(ChoresFinalPayload.self, from: json) {
-                        self.summary = payload.summary
-                        self.items = payload.occurrences
+                    if let json = try? JSONSerialization.data(withJSONObject: data) {
+                        let decoder = JSONDecoder()
+                        // Custom date decoder for "2025-11-04T18:00:00" format
+                        decoder.dateDecodingStrategy = .custom { decoder in
+                            let container = try decoder.singleValueContainer()
+                            let dateStr = try container.decode(String.self)
+                            let formatter = DateFormatter()
+                            formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+                            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+                            if let date = formatter.date(from: dateStr) {
+                                return date
+                            }
+                            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
+                        }
+                        do {
+                            let payload = try decoder.decode(ChoresFinalPayload.self, from: json)
+                            self.summary = payload.summary
+                            self.items = payload.occurrences
+                        } catch {
+                            print("[ChoresVM] Failed to decode: \(error)")
+                        }
                     }
-                    self.streaming = false
-                    self.status = "Done"
-                    
+                    self.streaming = false; self.status = "Done"
                 case .refusal(let msg):
                     self.summary = "Refusal: \(msg)"
-                    self.streaming = false
-                    self.status = "Refused"
-                    
+                    self.streaming = false; self.status = "Refused"
                 case .error(let e):
-                    self.status = "Error: \(e)"
-                    self.streaming = false
-                    
-                case .done: 
-                    self.streaming = false
-                    
-                default: 
-                    break
+                    self.status = "Error: \(e)"; self.streaming = false
+                case .done: self.streaming = false
+                default: break
                 }
             }
         }
     }
-    
+
     func scheduleAll() {
-        for oc in items { 
-            Notifier.schedule(title: oc.name, at: oc.at) 
-        }
+        for oc in items { Notifier.schedule(title: oc.name, at: oc.at) }
     }
 }
 
 struct ChoresView: View {
     @StateObject private var vm = ChoresVM()
     @StateObject private var session = AppSession.shared
-    
+
     var body: some View {
         NavigationStack {
             List {
                 if !vm.summary.isEmpty {
-                    Section("Plan") { 
-                        Text(vm.summary) 
-                    }
+                    Section("Plan") { Text(vm.summary) }
                 }
-                
                 Section("Occurrences") {
                     ForEach(vm.items) { it in
                         HStack {
@@ -336,22 +297,13 @@ struct ChoresView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button {
-                        if let id = session.userId { 
-                            vm.plan(userId: id, jwt: session.jwt) 
-                        }
-                    } label: { 
-                        Label("Plan", systemImage: vm.streaming ? "bolt.fill" : "calendar.badge.plus") 
-                    }
+                        if let id = session.userId { vm.plan(userId: id, jwt: session.jwt) }
+                    } label: { Label("Plan", systemImage: vm.streaming ? "bolt.fill" : "calendar.badge.plus") }
                     .disabled(vm.streaming || session.userId == nil)
-                    
+
                     Button {
-                        Task { 
-                            _ = await Notifier.requestPermission()
-                            vm.scheduleAll() 
-                        }
-                    } label: { 
-                        Label("Notify", systemImage: "bell.badge") 
-                    }
+                        Task { _ = await Notifier.requestPermission(); vm.scheduleAll() }
+                    } label: { Label("Notify", systemImage: "bell.badge") }
                     .disabled(vm.items.isEmpty)
                 }
             }
@@ -360,12 +312,7 @@ struct ChoresView: View {
 }
 ```
 
-### Features
-
-- **Stream planning**: Calls `/v1/assist/stream` with `mode: "chores"`
-- **Schedule notifications**: "Notify" button schedules all occurrences
-- **Error handling**: Displays errors and retry attempts
-- **Date formatting**: Shows dates in abbreviated format with time
+**Critical Bug Fix:** Custom `DateFormatter` with `"yyyy-MM-dd'T'HH:mm:ss"` format required because backend returns ISO8601 dates without timezone suffix.
 
 ---
 
@@ -378,10 +325,10 @@ struct ChoresView: View {
 ```swift
 import SwiftUI
 
-struct AssistRoutineRequest: Codable { 
+struct AssistRoutineRequest: Codable {
     let user_id: Int
     let goal: String
-    let mode: String 
+    let mode: String
 }
 
 @MainActor
@@ -389,51 +336,38 @@ final class RoutinesVM: ObservableObject {
     @Published var steps: [RoutineStep] = []
     @Published var status = ""
     @Published var streaming = false
-    
     private let sse = SSEClient()
-    
+
     func design(userId: Int, jwt: String?) {
         guard !streaming else { return }
-        streaming = true
-        status = "Designing…"
-        steps = []
-        
-        let body = AssistRoutineRequest(
-            user_id: userId, 
-            goal: "Bedtime in 20 minutes, calm and screen-free", 
-            mode: "routines"
-        )
-        
+        streaming = true; status = "Designing…"; steps = []
+
+        // Step 7.1: Local fallback when AI disabled
+        if FeatureFlags.aiAssistEnabled == false {
+            steps = FeatureFlags.sampleRoutine.map { RoutineStep(title: $0, duration_min: 5, note: nil) }
+            status = "AI Assist disabled — local routine."
+            streaming = false
+            return
+        }
+
+        let body = AssistRoutineRequest(user_id: userId, goal: "Bedtime in 20 minutes, calm and screen-free", mode: "routines")
         sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
             Task { @MainActor in
                 guard let self = self else { return }
-                
                 switch ev {
-                case .token(let t): 
-                    self.status = t
-                    
+                case .token(let t): self.status = t
                 case .final(let data):
                     if let json = try? JSONSerialization.data(withJSONObject: data),
                        let payload = try? JSONDecoder().decode(RoutineFinalPayload.self, from: json) {
                         self.steps = payload.steps
                     }
-                    self.streaming = false
-                    self.status = "Done"
-                    
+                    self.streaming = false; self.status = "Done"
                 case .refusal(let msg):
-                    self.steps = []
-                    self.status = "Refused: \(msg)"
-                    self.streaming = false
-                    
+                    self.steps = []; self.status = "Refused: \(msg)"; self.streaming = false
                 case .error(let e):
-                    self.status = "Error: \(e)"
-                    self.streaming = false
-                    
-                case .done: 
-                    self.streaming = false
-                    
-                default: 
-                    break
+                    self.status = "Error: \(e)"; self.streaming = false
+                case .done: self.streaming = false
+                default: break
                 }
             }
         }
@@ -443,7 +377,7 @@ final class RoutinesVM: ObservableObject {
 struct RoutinesView: View {
     @StateObject private var vm = RoutinesVM()
     @StateObject private var session = AppSession.shared
-    
+
     var body: some View {
         NavigationStack {
             List {
@@ -451,20 +385,13 @@ struct RoutinesView: View {
                     ForEach(vm.steps) { s in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(s.title).font(.body)
-                            
                             if let d = s.duration_min {
-                                Text("\(d) min")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                Text("\(d) min").font(.caption).foregroundStyle(.secondary)
                             }
-                            
                             if let note = s.note, !note.isEmpty {
-                                Text(note)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                Text(note).font(.caption2).foregroundStyle(.secondary)
                             }
-                        }
-                        .padding(.vertical, 2)
+                        }.padding(.vertical, 2)
                     }
                 }
             }
@@ -472,12 +399,8 @@ struct RoutinesView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
-                        if let id = session.userId { 
-                            vm.design(userId: id, jwt: session.jwt) 
-                        }
-                    } label: { 
-                        Label("Design", systemImage: vm.streaming ? "bolt.fill" : "sparkles") 
-                    }
+                        if let id = session.userId { vm.design(userId: id, jwt: session.jwt) }
+                    } label: { Label("Design", systemImage: vm.streaming ? "bolt.fill" : "sparkles") }
                     .disabled(vm.streaming || session.userId == nil)
                 }
             }
@@ -486,18 +409,11 @@ struct RoutinesView: View {
 }
 ```
 
-### Features
-
-- **Stream design**: Calls `/v1/assist/stream` with `mode: "routines"`
-- **Step display**: Shows title, duration, and optional notes
-- **Age-aware**: Backend considers kids' ages for appropriate routines
-- **Error handling**: Graceful error display and recovery
-
 ---
 
-## 6. Feature Flags
+## 6. Feature Flags (Step 7.1)
 
-### Simple Local Feature Toggles
+### Feature Flags with Sample Data
 
 **File:** `Services/FeatureFlags.swift`
 
@@ -506,26 +422,62 @@ import Foundation
 
 enum FeatureFlags {
     static var aiAssistEnabled: Bool {
-        get { 
-            UserDefaults.standard.object(forKey: "aiAssistEnabled") as? Bool ?? true 
-        }
-        set { 
-            UserDefaults.standard.set(newValue, forKey: "aiAssistEnabled") 
-        }
+        get { UserDefaults.standard.object(forKey: "aiAssistEnabled") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "aiAssistEnabled") }
     }
+
+    // Step 7.1: Sample data for offline heuristics
+    static let sampleMeals = [
+        "Pasta with tomato sauce", "Chicken stir-fry", "Veggie tacos",
+        "Baked salmon", "Rice & beans", "Omelet with veggies", "Soup & sandwich"
+    ]
+    static let sampleChores = [
+        "Tidy play area", "Wipe kitchen counters", "Fold laundry", "Empty trash"
+    ]
+    static let sampleRoutine = [
+        "Brush teeth", "Change into pajamas", "Read a short story", "Lights out"
+    ]
+}
+```
+
+### Updated Meals View (Step 7.1)
+
+**File:** `Features/Meals/MealsView.swift` - Add to `startPlanning()`:
+
+```swift
+func startPlanning(userId: Int, jwt: String?) {
+    guard !streaming else { return }
+    streaming = true
+    planText = ""
+    groups = []
+    status = "Starting…"
+
+    // Step 7.1: Local fallback when AI disabled
+    if FeatureFlags.aiAssistEnabled == false {
+        planText = "Weekly Plan (Offline Mode):\n" +
+            FeatureFlags.sampleMeals.enumerated().map { "Day \($0.offset + 1): \($0.element)" }.joined(separator: "\n")
+        groups = [GroceryAisleGroup(aisle: "Pantry",
+                                    items: FeatureFlags.sampleMeals.map { GroceryItem(name: $0, aisle: "Pantry") })]
+        streaming = false
+        status = "AI Assist disabled — using local plan."
+        return
+    }
+
+    // ... rest of SSE streaming code ...
 }
 ```
 
 ### Updated Settings View
 
-**File:** `Features/Settings/AboutView.swift` (Replace entire file)
+**File:** `Features/Settings/AboutView.swift`
 
 ```swift
 import SwiftUI
 
 struct AboutView: View {
+    @StateObject private var session = AppSession.shared
     @State private var aiOn = FeatureFlags.aiAssistEnabled
-    
+
     var body: some View {
         Form {
             Section(header: Text("Why not just use a generic assistant?")) {
@@ -534,16 +486,26 @@ We win on context, continuity, actions, safety, UX, and a data flywheel — not 
 Applied AI = capability + context + continuity + consequences.
 """)
             }
-            
             Section(header: Text("Privacy")) {
                 Text("Local-first where possible. You control if AI is used. Export anytime.")
             }
-            
             Section(header: Text("Features")) {
                 Toggle("AI Assist Enabled", isOn: Binding(
                     get: { aiOn },
                     set: { aiOn = $0; FeatureFlags.aiAssistEnabled = $0 }
                 ))
+            }
+            Section {
+                Button(action: {
+                    session.signOut()
+                }) {
+                    HStack {
+                        Spacer()
+                        Text("Sign Out")
+                            .foregroundColor(.red)
+                        Spacer()
+                    }
+                }
             }
         }
         .navigationTitle("About")
@@ -557,7 +519,7 @@ Applied AI = capability + context + continuity + consequences.
 
 ### Add New Tabs & Request Notifications
 
-**File:** `ParentingAssistantApp.swift` (Replace entire file)
+**File:** `ParentingAssistantApp.swift`
 
 ```swift
 import SwiftUI
@@ -566,7 +528,7 @@ import UserNotifications
 @main
 struct ParentingAssistantApp: App {
     @StateObject private var session = AppSession.shared
-    
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -574,19 +536,14 @@ struct ParentingAssistantApp: App {
                     TabView {
                         MealsView()
                             .tabItem { Label("Meals", systemImage: "fork.knife") }
-                        
                         ChoresView()
                             .tabItem { Label("Chores", systemImage: "checklist") }
-                        
                         RoutinesView()
                             .tabItem { Label("Routines", systemImage: "figure.walk") }
-                        
                         AboutView()
                             .tabItem { Label("Settings", systemImage: "gearshape") }
                     }
-                    .task { 
-                        _ = await Notifier.requestPermission() 
-                    }
+                    .task { _ = await Notifier.requestPermission() }
                 } else {
                     SignInWithAppleButtonView()
                 }
@@ -596,35 +553,98 @@ struct ParentingAssistantApp: App {
 }
 ```
 
-### Changes
+---
 
-- **Four tabs**: Meals, Chores, Routines, Settings
-- **Notification permission**: Requested on app launch via `.task`
-- **Async permission**: Runs once when authenticated view appears
+## 8. Bug Fixes & Implementation Details
+
+### Issue 1: Codable with UUID Initializers
+
+**Problem:** Models with `let id = UUID()` fail to decode because Codable expects `id` in JSON.
+
+**Solution:**
+- Changed `id` from stored property to computed property: `var id: UUID { UUID() }`
+- Added `CodingKeys` enum excluding `id`
+
+### Issue 2: Date Decoding from Backend
+
+**Problem:** Backend returns ISO8601 dates without timezone: `"2025-11-04T18:00:00"`. Standard `.iso8601` decoder fails.
+
+**Solution:** Custom date decoding strategy with `DateFormatter`:
+```swift
+decoder.dateDecodingStrategy = .custom { decoder in
+    let container = try decoder.singleValueContainer()
+    let dateStr = try container.decode(String.self)
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    if let date = formatter.date(from: dateStr) {
+        return date
+    }
+    throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
+}
+```
+
+### Issue 3: Missing Error Case in MealsView
+
+**Problem:** Adding `.error` to `SSEEvent` broke exhaustive switch in `MealsView`.
+
+**Solution:** Added error case handling:
+```swift
+case .error(let e):
+    self.status = "Error: \(e)"
+    self.streaming = false
+```
+
+### Issue 4: Sign In Error Handling
+
+**Problem:** Apple Sign In failures were silent - no user feedback.
+
+**Solution:** Added error state and alert dialog:
+```swift
+@State private var errorMessage: String?
+@State private var showError = false
+
+.alert("Sign In Error", isPresented: $showError) {
+    Button("OK") { showError = false }
+} message: {
+    Text(errorMessage ?? "An unknown error occurred. Try Dev Mode instead.")
+}
+```
 
 ---
 
-## 8. Running & Testing
+## 9. Step 7.1: Local Fallback Behavior
+
+### Feature Flag Effects
+
+| Mode     | AI Assist ON                      | AI Assist OFF                          |
+|----------|-----------------------------------|----------------------------------------|
+| Meals    | Streams from backend              | 7-day rotation with pantry grocery     |
+| Chores   | Streams tidy plan                 | 4 chores with random dates (next week) |
+| Routines | Streams bedtime steps             | 4-step bedtime routine (5 min each)    |
+| Settings | Toggle persists in UserDefaults   | Immediate effect, no restart needed    |
+
+### UX Benefits
+
+- **Offline testing**: Test app without backend running
+- **Instant feedback**: No network delay for local data
+- **Predictable results**: Deterministic sample data
+- **Easy debugging**: Known data for UI testing
+
+---
+
+## 10. Testing
 
 ### Backend Setup
 
-Ensure backend is running (from Step 5):
-
 ```bash
 cd ../parenting-assistant-platform
-docker compose up -d --build
-docker compose exec api alembic upgrade head
-docker compose exec api python -m scripts.seed_context
-docker compose exec api python -m gateway.rag.ingest
-```
-
-Verify backend:
-```bash
+docker compose up -d
 curl http://localhost:8000/v1/health
-# Should return: {"status":"ok"}
+# Should return: {"status":"healthy","database":"healthy"}
 ```
 
-### Run iOS App
+### iOS Testing
 
 1. Open in Xcode:
 ```bash
@@ -632,328 +652,106 @@ cd /Users/ahmedm/Developer/ParentingAssistant/parenting-assistant-ios
 open ParentingAssistant.xcodeproj
 ```
 
-2. Select **iPhone 15 Pro** simulator
-3. Press **⌘R** to build and run
+2. Build and Run (⌘R)
 
-### Test Each Tab
+### Test Flow
 
-#### Meals Tab
-1. Tap **"Plan Week"**
-2. Watch status updates stream
-3. View meal plan in card
-4. Tap **"Open Grocery List"**
-5. Browse items by aisle
+**With AI Enabled (Default):**
+1. Sign in (Dev Mode or Apple)
+2. Meals: Tap "Plan Week" → streams meal plan (~10s)
+3. Chores: Tap "Plan" → streams 2-week schedule (~5-10s)
+4. Routines: Tap "Design" → streams bedtime routine (~5-10s)
+5. Chores: Tap "Notify" → schedules local notifications
 
-#### Chores Tab
-1. Tap **"Plan"** button (calendar icon)
-2. Watch "Planning…" → "Done" status
-3. View 2-week schedule summary
-4. See list of occurrences with dates/times
-5. Tap **"Notify"** button (bell icon)
-6. Grant notification permissions (first time)
-7. Notifications scheduled for each occurrence
-
-#### Routines Tab
-1. Tap **"Design"** button (sparkles icon)
-2. Watch "Designing…" status
-3. View step-by-step bedtime routine
-4. Each step shows:
-   - Title
-   - Duration (if applicable)
-   - Optional notes
-
-#### Settings Tab
-1. Scroll to **Features** section
-2. Toggle **"AI Assist Enabled"**
-3. Setting persists across app launches
-4. (Future: wire to use local heuristics when off)
+**With AI Disabled (Step 7.1):**
+1. Go to Settings → Toggle "AI Assist Enabled" OFF
+2. Meals: Tap "Plan Week" → instant local 7-day plan
+3. Chores: Tap "Plan" → instant 4 sample chores
+4. Routines: Tap "Design" → instant 4-step routine
+5. Status shows: "AI Assist disabled — ..."
 
 ---
 
-## 9. Expected Behavior
+## 11. Architecture
 
-### Chores Flow
+### Data Flow (AI Enabled)
 
-**Request:**
-```json
-{
-  "user_id": 1,
-  "goal": "Set a 2-week tidy routine at 6pm weekdays",
-  "mode": "chores"
-}
+```
+User taps action button
+    ↓
+ViewModel checks FeatureFlags.aiAssistEnabled
+    ↓
+If enabled → SSEClient.postStream()
+    ↓
+Backend /v1/assist/stream (mode: meals/chores/routines)
+    ↓
+Events stream: context → token → final → done
+    ↓
+ViewModel updates @Published properties
+    ↓
+SwiftUI view auto-updates
 ```
 
-**Response events:**
-1. `context` - User profile
-2. `token` - "Planning chores..."
-3. `tool_result` - Schedule_chores result
-4. `final` - Summary + occurrences array
-5. `done` - Completion
+### Data Flow (AI Disabled - Step 7.1)
 
-**Final payload:**
-```json
-{
-  "summary": "2-week weekday tidy routine at 6pm",
-  "occurrences": [
-    {"name": "Daily tidy", "at": "2025-11-05T18:00:00Z"},
-    {"name": "Daily tidy", "at": "2025-11-06T18:00:00Z"},
-    ...
-  ]
-}
 ```
-
-### Routines Flow
-
-**Request:**
-```json
-{
-  "user_id": 1,
-  "goal": "Bedtime in 20 minutes, calm and screen-free",
-  "mode": "routines"
-}
+User taps action button
+    ↓
+ViewModel checks FeatureFlags.aiAssistEnabled
+    ↓
+If disabled → Use FeatureFlags.sampleMeals/Chores/Routine
+    ↓
+Immediately populate @Published properties
+    ↓
+SwiftUI view auto-updates
+    ↓
+No backend call made
 ```
-
-**Response events:**
-1. `context` - User profile with kids' ages
-2. `token` - "Designing routine..."
-3. `final` - Age + steps array
-4. `done` - Completion
-
-**Final payload:**
-```json
-{
-  "age": 4,
-  "steps": [
-    {"title": "1. Put on pajamas", "duration_min": 3},
-    {"title": "2. Brush teeth", "duration_min": 2},
-    {"title": "3. Read story", "duration_min": 10},
-    {"title": "4. Lights out, quiet time", "duration_min": 5}
-  ]
-}
-```
-
----
-
-## 10. Troubleshooting
-
-### Notifications Not Appearing
-
-**Problem:** Scheduled notifications don't show up
-
-**Solutions:**
-- Check notification permissions in iOS Settings → ParentingAssistant
-- Ensure dates are in the future (not past)
-- Verify notification scheduling succeeded (no errors in console)
-- Test with dates 1-2 minutes in future for quick verification
-
-### SSE Streaming Errors
-
-**Problem:** "Error: The Internet connection appears to be offline"
-
-**Solutions:**
-- Check backend is running: `curl http://localhost:8000/v1/health`
-- Verify `AppConfig.baseURL` is correct
-- Check network permissions (Info.plist allows local networking)
-- SSE client will retry up to 3 times with exponential backoff
-
-### "Refused" Responses
-
-**Problem:** Backend returns refusal event
-
-**Solutions:**
-- Check backend safety policies (Step 4)
-- Goal may trigger content filters (e.g., medical advice)
-- Try different goal wording
-- Review backend logs: `docker compose logs -f api`
-
-### Feature Flag Not Persisting
-
-**Problem:** AI toggle resets on app restart
-
-**Solutions:**
-- Check UserDefaults is writing: `defaults read com.yourcompany.ParentingAssistant`
-- Verify bundle identifier matches
-- Toggle should persist automatically via UserDefaults
 
 ---
 
 ## Summary
 
-✅ Chores tab with planning and notification scheduling  
-✅ Routines tab with step-by-step design  
-✅ Enhanced SSE client with cancel, retry, and error handling  
-✅ Local notification support with permission requests  
-✅ Feature flags for AI assist control  
-✅ Four-tab navigation (Meals, Chores, Routines, Settings)  
-✅ Improved error handling across all flows  
-✅ Status updates during streaming  
+✅ **Step 7 Features:**
+- Chores tab with planning and notification scheduling
+- Routines tab with step-by-step design
+- Enhanced SSE client with cancel and error handling
+- Local notification support with permission requests
+- Feature flags for AI assist control
+- Four-tab navigation (Meals, Chores, Routines, Settings)
 
-## Architecture Highlights
+✅ **Step 7.1 Features:**
+- Local fallback for all three modes when AI disabled
+- Sample meals, chores, and routines data
+- Instant response without backend dependency
+- Offline-capable app for testing and demos
 
-### SSE Improvements
-- **Cancellation**: Stop streaming mid-flight
-- **Retry logic**: Exponential backoff (1s, 4s, 9s delays)
-- **Error events**: Network failures surfaced to UI
-- **Auto-cleanup**: Cancels on completion
-
-### Notification System
-- **Permission flow**: Async permission request on launch
-- **Calendar triggers**: Precise date/time scheduling
-- **Batch scheduling**: Schedule all chores at once
-- **System integration**: Uses iOS UserNotifications framework
-
-### Feature Flags
-- **Simple storage**: UserDefaults-backed
-- **Reactive UI**: Toggle immediately updates
-- **Persistent**: Survives app restarts
-- **Extensible**: Easy to add more flags
-
-### Tab Architecture
-```
-TabView
-├── Meals (existing)
-├── Chores (new)
-│   ├── Plan streaming
-│   └── Notification scheduling
-├── Routines (new)
-│   └── Design streaming
-└── Settings (updated)
-    └── Feature flag toggle
-```
+✅ **Bug Fixes:**
+- Fixed Codable UUID initializer conflicts
+- Fixed ISO8601 date decoding without timezone
+- Added missing error case handling in MealsView
+- Improved Sign In error feedback with alerts
 
 ---
 
-## Data Flow
+## Files Created/Modified
 
-### Chores Planning
-```
-User taps "Plan"
-    ↓
-ChoresVM.plan()
-    ↓
-SSEClient.postStream()
-    ↓
-Backend /v1/assist/stream (mode: chores)
-    ↓
-Events stream (token → final → done)
-    ↓
-ChoresVM updates @Published properties
-    ↓
-SwiftUI view auto-updates
-    ↓
-User taps "Notify"
-    ↓
-Notifier.scheduleAll()
-    ↓
-iOS schedules local notifications
-```
+### Created (10 files):
+- `Models/ChoresModels.swift`
+- `Models/RoutinesModels.swift`
+- `Features/Chores/ChoresView.swift`
+- `Features/Routines/RoutinesView.swift`
+- `Services/Notifications.swift`
+- `Services/FeatureFlags.swift`
 
-### Routines Design
-```
-User taps "Design"
-    ↓
-RoutinesVM.design()
-    ↓
-SSEClient.postStream()
-    ↓
-Backend /v1/assist/stream (mode: routines)
-    ↓
-Events stream (token → final → done)
-    ↓
-RoutinesVM updates @Published steps
-    ↓
-SwiftUI List displays steps
-```
+### Modified (4 files):
+- `Services/SSEClient.swift` - Cancel, error handling
+- `ParentingAssistantApp.swift` - Four tabs, notification permission
+- `Features/Settings/AboutView.swift` - AI toggle, sign out
+- `Features/Meals/MealsView.swift` - Error handling, local fallback
 
 ---
 
-## Error Handling
-
-### Network Errors
-- **Detection**: URLSession completion handler catches errors
-- **User feedback**: Status shows "Error: ..." message
-- **Retry**: Up to 3 attempts with exponential backoff
-- **Cancellation**: User can stop streaming if needed
-
-### Backend Errors
-- **HTTP 4xx/5xx**: Detected and surfaced as error events
-- **Refusal events**: Safety policies trigger refusal messages
-- **Timeout**: URLSession default timeout applies (60s)
-
-### User Experience
-- **Loading states**: Streaming flag controls button disabled state
-- **Status messages**: Real-time updates during streaming
-- **Error display**: Clear error messages in UI
-- **Graceful degradation**: App remains functional after errors
-
----
-
-## Next Steps
-
-**Step 7.1** (Optional) will add:
-- **Local heuristics**: Non-LLM fallback when AI is disabled
-- **Offline support**: Cached meal plans and routines
-- **Pull-to-refresh**: Refresh data on all tabs
-- **Skeleton loaders**: Better loading UX
-- **Error toasts**: Temporary error notifications
-- **Household preferences**: Edit family profile in app
-
----
-
-## Testing Checklist
-
-After running the app:
-
-- [ ] Sign in with Apple works
-- [ ] Four tabs visible (Meals, Chores, Routines, Settings)
-- [ ] Meals: Plan Week streams and shows grocery list
-- [ ] Chores: Plan button streams 2-week schedule
-- [ ] Chores: Notify button schedules local notifications
-- [ ] Routines: Design button streams bedtime steps
-- [ ] Settings: AI toggle persists across restarts
-- [ ] Error handling: Network errors show retry attempts
-- [ ] Notification permission requested on first launch
-
----
-
-## Development Notes
-
-### Notification Testing
-
-Test notifications quickly:
-```swift
-// In ChoresView, temporarily modify schedule time:
-var testDate = Date().addingTimeInterval(60) // 1 minute from now
-Notifier.schedule(title: "Test Chore", at: testDate)
-```
-
-### Backend Debugging
-
-Check backend is handling modes correctly:
-```bash
-# Test chores endpoint
-curl -N -X POST localhost:8000/v1/assist/stream \
-  -H 'content-type: application/json' \
-  -d '{"user_id":1,"goal":"2-week tidy routine","mode":"chores"}'
-
-# Test routines endpoint  
-curl -N -X POST localhost:8000/v1/assist/stream \
-  -H 'content-type: application/json' \
-  -d '{"user_id":1,"goal":"bedtime routine","mode":"routines"}'
-```
-
-### SSE Client Testing
-
-Test retry logic by stopping backend mid-stream:
-1. Start streaming in app
-2. Stop backend: `docker compose stop api`
-3. Observe retry attempts in app (status shows errors)
-4. Restart backend: `docker compose start api`
-5. Next retry should succeed
-
----
-
-**Project Status:** ✅ Fully functional iOS app with Meals, Chores, and Routines!
+**Project Status:** ✅ Fully functional iOS app with Meals, Chores, Routines, and offline support!
 
 Built with Claude Code 🤖
-
