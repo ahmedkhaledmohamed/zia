@@ -1,4 +1,4 @@
-from sqlalchemy import String, Integer, DateTime, JSON, ForeignKey, text
+from sqlalchemy import String, Integer, DateTime, JSON, ForeignKey, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import Optional
 from .base import Base
@@ -34,3 +34,22 @@ class Vector(Base):
     doc_id: Mapped[str] = mapped_column(String(128))
     embedding: Mapped[str] = mapped_column(String)  # store as text; use SQL for vector ops
     meta: Mapped[Optional[dict]] = mapped_column(JSON, default=None)
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer)
+    run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    signal: Mapped[str] = mapped_column(String(16))  # up/down/edit
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+class RunMetric(Base):
+    __tablename__ = "run_metrics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(Integer)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    cost_cents: Mapped[int] = mapped_column(Integer)
+    model_meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

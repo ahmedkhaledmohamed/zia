@@ -15,6 +15,7 @@ dependencies = [
   "opentelemetry-sdk>=1.27",
   "opentelemetry-instrumentation-fastapi>=0.48b0",
   "opentelemetry-exporter-otlp>=1.27",
+  "opentelemetry-instrumentation-httpx>=0.48b0",
   "pgvector>=0.3.2",
   "orjson>=3.10",
   "openai>=1.51.0",
@@ -23,7 +24,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "ruff", "mypy"]
+dev = [
+  "pytest",
+  "pytest-asyncio",
+  "ruff",
+  "mypy",
+  "ragas>=0.1.14",
+  "pandas>=2.2",
+]
 
 [tool.ruff]
 line-length = 100

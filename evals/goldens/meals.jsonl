@@ -1,0 +1,2 @@
+{"id":"g1","profile":{"kidsAges":[4],"allergies":["nuts"],"cuisines":["mediterranean"]},"query":"kid-friendly dinners avoid nuts","expect":{"constraints":["no nuts"],"diversity":["chicken","pasta","fish"],"len>=recipes":4}}
+{"id":"g2","profile":{"kidsAges":[1,4],"allergies":[],"cuisines":["italian"]},"query":"toddler-friendly dinners simple","expect":{"constraints":[],"diversity":["pasta","rice"],"len>=recipes":3}}

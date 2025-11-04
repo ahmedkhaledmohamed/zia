@@ -5,6 +5,7 @@ import asyncio, json, time, os
 from pydantic import BaseModel
 
 from gateway.db.session import SessionLocal
+from gateway.db.models import RunMetric, AgentRun
 from gateway.context.builder import build_context
 from gateway.model_router import ModelRouter, GenerateParams
 from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_stream, plan_routines_stream
@@ -70,5 +71,15 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
             async for ev in plan_meals_stream(pc["goal_sanitized"], context, router_instance):
                 yield ev
 
-        yield json.dumps({"event":"done","elapsed_ms": int((time.perf_counter()-start)*1000)})
+        elapsed = int((time.perf_counter()-start)*1000)
+        # naive cost placeholder (upgrade later from router metadata)
+        cost_cents = 1
+        # persist run metric
+        try:
+            rm = RunMetric(run_id=0, latency_ms=elapsed, cost_cents=cost_cents, model_meta={"mode": inp.mode})
+            with SessionLocal() as s:
+                s.add(rm); s.commit()
+        except Exception:
+            pass
+        yield json.dumps({"event":"done","elapsed_ms": elapsed})
     return StreamingResponse(event_gen(), media_type="text/event-stream")

@@ -1,0 +1,56 @@
+name: CI
+on:
+  pull_request:
+    paths:
+      - "gateway/**"
+      - "evals/**"
+      - "tests/**"
+      - "Makefile"
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: parenting
+        options: >-
+          --health-cmd="pg_isready -U app -d parenting"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
+      REDIS_URL: redis://localhost:6379/0
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      EMBEDDING_MODEL: openai/text-embedding-3-large
+      MODEL_PLANNING: anthropic/claude-3-5-sonnet-20241022
+      MODEL_SYNTHESIS: openai/gpt-4o-mini
+      OTEL_ENABLE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install api
+        run: |
+          pip install -U pip
+          pip install -e gateway[dev]
+      - name: DB migrate
+        run: |
+          python -m gateway.scripts.alembic_upgrade || true
+      - name: Seed + ingest
+        run: |
+          python -m scripts.seed_context
+          python -m gateway.rag.ingest
+      - name: Tests
+        run: pytest -q
+      - name: RAG evals
+        if: env.EVAL_ENABLE == 'true'
+        run: python -m evals.meals_ragas

@@ -1,0 +1,10 @@
+import os
+from alembic.config import Config
+from alembic import command
+
+def main():
+    cfg = Config("alembic.ini")
+    command.upgrade(cfg, "head")
+
+if __name__ == "__main__":
+    main()

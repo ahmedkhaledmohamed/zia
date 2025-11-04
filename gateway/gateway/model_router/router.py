@@ -4,6 +4,7 @@ import os, asyncio
 
 from .providers.openai import OpenAIClient
 from .providers.anthropic import AnthropicClient
+from gateway.observability.spans import aspan
 
 ProviderName = Literal["openai","anthropic","together","hf"]
 
@@ -43,11 +44,12 @@ class ModelRouter:
         return tokens * TOKEN_TO_CENT <= budget_cents
 
     async def _gen_once(self, provider: str, model: str, params: GenerateParams) -> dict[str, Any]:
-        if provider == "anthropic":
-            return await self.anthropic.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
-        if provider == "openai":
-            return await self.openai.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
-        return {"provider":"stub","model":"stub-0","output_text":"(stubbed provider)"}
+        async with aspan("llm.generate", provider=provider, model=model):
+            if provider == "anthropic":
+                return await self.anthropic.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
+            if provider == "openai":
+                return await self.openai.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
+            return {"provider":"stub","model":"stub-0","output_text":"(stubbed provider)"}
 
     async def generate(self, params: GenerateParams, phase: Literal["planning","synthesis"]="planning",
                        allowed_models: Optional[list[str]] = None) -> dict[str, Any]:
@@ -73,7 +75,8 @@ class ModelRouter:
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         model = os.getenv("EMBEDDING_MODEL","openai/text-embedding-3-large")
-        provider, m = self._parse(model)
-        if provider == "openai":
-            return await self.openai.embed(m, texts)
-        raise NotImplementedError("Embedding only wired for OpenAI.")
+        async with aspan("llm.embed", model=model):
+            provider, m = self._parse(model)
+            if provider == "openai":
+                return await self.openai.embed(m, texts)
+            raise NotImplementedError("Embedding only wired for OpenAI.")

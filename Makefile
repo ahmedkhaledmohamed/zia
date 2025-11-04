@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines
+.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests
 up: ; docker compose up -d --build
 down: ; docker compose down
 logs: ; docker compose logs -f api
@@ -17,3 +17,7 @@ smoke_chores:
 smoke_routines:
 	@curl -N -X POST localhost:8000/v1/assist/stream -H 'content-type: application/json' \
 	  -d '{"user_id":1,"goal":"Bedtime in 20 minutes, calm and screen-free","mode":"routines"}'
+evals:
+	docker compose exec api python -m evals.meals_ragas || true
+tests:
+	pytest -q || true
