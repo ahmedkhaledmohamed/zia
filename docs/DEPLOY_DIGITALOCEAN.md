@@ -26,7 +26,31 @@
 6. Instance size: **basic-xxs** (can scale later)
 7. Health check: `/v1/health`
 
-## 3) Set environment variables (RUN_TIME / Secret)
+## 3) Generate and test JWT keys
+
+Before setting environment variables, generate and test your JWT key pair:
+
+```bash
+# Generate keys
+mkdir -p secrets
+openssl genrsa -out secrets/jwt_private.pem 2048
+openssl rsa -in secrets/jwt_private.pem -pubout -out secrets/jwt_public.pem
+
+# Test keys locally
+python3 scripts/test_jwt_keys.py
+```
+
+The test script will:
+- ✅ Mint a test JWT with your keys
+- ✅ Verify the JWT can be decoded
+- ✅ Output the keys in escaped format ready for DO
+
+**Copy the escaped keys from the script output** - they'll be formatted like:
+```
+-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg...\n-----END PRIVATE KEY-----
+```
+
+## 4) Set environment variables (RUN_TIME / Secret)
 
 ### Required Secrets
 Set these as **Secret** type in the DO UI:
@@ -35,13 +59,8 @@ Set these as **Secret** type in the DO UI:
 - `ANTHROPIC_API_KEY` - Your Anthropic API key
 - `DATABASE_URL` - SQLAlchemy URL (e.g. `postgresql+psycopg://user:pass@host:port/db`)
 - `REDIS_URL` - Redis connection URL (e.g. `redis://default:pwd@host:port/0`)
-- `JWT_PRIVATE_PEM` - Full RSA private key PEM (paste with literal `\n` for newlines)
-- `JWT_PUBLIC_PEM` - Full RSA public key PEM (paste with literal `\n` for newlines)
-
-Example JWT key format:
-```
------BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg...\n-----END PRIVATE KEY-----
-```
+- `JWT_PRIVATE_PEM` - Full RSA private key PEM (use output from test script)
+- `JWT_PUBLIC_PEM` - Full RSA public key PEM (use output from test script)
 
 ### Optional Configuration
 - `ALLOWED_ORIGINS` - Comma-separated list of allowed CORS origins
