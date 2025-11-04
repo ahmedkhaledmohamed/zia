@@ -1,13 +1,14 @@
 from fastapi import APIRouter, Depends, Body
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-import asyncio, json, time
+import asyncio, json, time, os
 from pydantic import BaseModel
 
 from gateway.db.session import SessionLocal
 from gateway.context.builder import build_context
 from gateway.model_router import ModelRouter, GenerateParams
-from gateway.orchestrator.simple_planner import plan_meals_stream
+from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_stream, plan_routines_stream
+from gateway.safety.engine import precheck, postcheck
 
 router = APIRouter(tags=["assist"])
 
@@ -22,30 +23,52 @@ class AssistIn(BaseModel):
     user_id: int
     goal: str
     mode: str | None = None  # "meals" | "chores" | "routines"
-    budget_cents: int = 5
+    budget_cents: int | None = None
 
 @router.post("/assist/stream")
 async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)):
     context = build_context(db=db, user_id=inp.user_id, domains=[inp.mode] if inp.mode else [])
+    budget = inp.budget_cents or int(os.getenv("RUN_BUDGET_CENTS_DEFAULT","10"))
+
+    # Safety precheck
+    pc = precheck(inp.mode or "", context.get("profile",{}), inp.goal)
+    if not pc["ok"]:
+        async def refusal_gen():
+            yield json.dumps({"event":"context","data":context})
+            yield json.dumps({"event":"refusal","data":pc["refusal_text"]})
+            yield json.dumps({"event":"done","elapsed_ms": 0})
+        return StreamingResponse(refusal_gen(), media_type="text/event-stream")
+
     router_instance = ModelRouter()
 
     async def event_gen():
         start = time.perf_counter()
-        # Step 1: stream context snapshot
         yield json.dumps({"event":"context","data":context})
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.05)
 
-        if inp.mode == "meals":
-            # Step 2: run meal planner with tool calls
-            async for ev in plan_meals_stream(inp.goal, context, router_instance):
+        mode = (inp.mode or "meals").lower()
+        if mode == "meals":
+            async for ev in plan_meals_stream(pc["goal_sanitized"], context, router_instance):
+                # postcheck only for final text events
+                try:
+                    data = json.loads(ev)
+                    if data.get("event") == "final" and "plan_text" in data["data"]:
+                        chk = postcheck(mode, data["data"]["plan_text"])
+                        data["data"]["plan_text"] = chk["text"]
+                        ev = json.dumps(data)
+                except Exception:
+                    pass
+                yield ev
+        elif mode == "chores":
+            async for ev in plan_chores_stream(pc["goal_sanitized"], context, router_instance):
+                yield ev
+        elif mode == "routines":
+            async for ev in plan_routines_stream(pc["goal_sanitized"], context, router_instance):
                 yield ev
         else:
-            # default stub for other modes
-            for token in ["Planning...", " Retrieving...", " Consolidating..."]:
-                await asyncio.sleep(0.3)
-                yield json.dumps({"event":"token","data":token})
-            out = await router_instance.generate(GenerateParams(prompt=f"{inp.goal}\n{context}"))
-            yield json.dumps({"event":"final","data":out})
+            yield json.dumps({"event":"token","data":"Unknown mode; defaulting to meals."})
+            async for ev in plan_meals_stream(pc["goal_sanitized"], context, router_instance):
+                yield ev
 
         yield json.dumps({"event":"done","elapsed_ms": int((time.perf_counter()-start)*1000)})
     return StreamingResponse(event_gen(), media_type="text/event-stream")

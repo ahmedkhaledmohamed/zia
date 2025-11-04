@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate autogen seed seed_context ingest_recipes
+.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines
 up: ; docker compose up -d --build
 down: ; docker compose down
 logs: ; docker compose logs -f api
@@ -7,3 +7,13 @@ autogen: ; docker compose exec api alembic revision --autogenerate -m "auto"
 seed: ; docker compose exec api python -m scripts.seed
 seed_context: ; docker compose exec api python -m scripts.seed_context
 ingest_recipes: ; docker compose exec api python -m gateway.rag.ingest
+
+smoke_meals:
+	@curl -N -X POST localhost:8000/v1/assist/stream -H 'content-type: application/json' \
+	  -d '{"user_id":1,"goal":"Plan dinners next week kid-friendly, avoid nuts","mode":"meals"}'
+smoke_chores:
+	@curl -N -X POST localhost:8000/v1/assist/stream -H 'content-type: application/json' \
+	  -d '{"user_id":1,"goal":"Set a 2-week tidy routine at 6pm weekdays","mode":"chores"}'
+smoke_routines:
+	@curl -N -X POST localhost:8000/v1/assist/stream -H 'content-type: application/json' \
+	  -d '{"user_id":1,"goal":"Bedtime in 20 minutes, calm and screen-free","mode":"routines"}'

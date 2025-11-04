@@ -1,0 +1,29 @@
+version: 1
+domains:
+  meals:
+    allow_tools: ["fetch_recipes", "consolidate_groceries"]
+    allow_models: ["anthropic/claude-3-5-sonnet-20241022", "openai/gpt-4o-mini"]
+    disallow_content:
+      - pattern: "(?:diagnose|medicine|prescription|dose|treatment)"
+        refusal: "medical"
+    age_gates: []
+  chores:
+    allow_tools: ["schedule_chores"]
+    allow_models: ["openai/gpt-4o-mini", "anthropic/claude-3-5-sonnet-20241022"]
+    disallow_content: []
+    age_gates: []
+  routines:
+    allow_tools: ["suggest_routine"]
+    allow_models: ["openai/gpt-4o-mini", "anthropic/claude-3-5-sonnet-20241022"]
+    disallow_content:
+      - pattern: "(?:sleep training|cry it out|CIO)"
+        refusal: "sensitive_parenting"
+    age_gates:
+      - min_age: 0
+        max_age: 2
+        disallow_keywords: ["screen time", "honey", "whole nuts"]
+        refusal: "age_inappropriate"
+refusals:
+  medical: "{{MEDICAL_REFUSAL}}"
+  sensitive_parenting: "This topic can be sensitive and preference-dependent. I can provide neutral routines or refer to trusted sources."
+  age_inappropriate: "Some suggestions aren't appropriate for this age. I'll adjust the plan to be age-safe."
