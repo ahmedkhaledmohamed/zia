@@ -40,8 +40,8 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["gateway*"]
-exclude = ["alembic*", "scripts*", "secrets*"]
+include = ["gateway*", "scripts*"]
+exclude = ["alembic*", "secrets*"]
 
 [tool.ruff]
 line-length = 100
