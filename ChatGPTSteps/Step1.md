@@ -1,15 +1,17 @@
-Step 1 — Repos + Platform Skeleton (Docker, FastAPI, DB) ✅
+# Step 1 — Repos + Platform Skeleton (Docker, FastAPI, DB) ✅
 
 Below is a copy-paste kit. Use Cursor/Claude/Copilot to create files quickly.
 
-1. Create repos
-	•	Repo 1: parenting-assistant-platform (server mono-repo)
-	•	Repo 2: parenting-assistant-ios (we’ll touch in Step 20)
+## 1. Create repos
 
-2. In parenting-assistant-platform/, add files
+- **Repo 1:** `parenting-assistant-platform` (server mono-repo)
+- **Repo 2:** `parenting-assistant-ios` (we'll touch in Step 20)
 
-docker-compose.yml
+## 2. In `parenting-assistant-platform/`, add files
 
+### docker-compose.yml
+
+```yaml
 version: "3.9"
 services:
   db:
@@ -31,9 +33,11 @@ services:
     command: uvicorn gateway.main:app --host 0.0.0.0 --port 8000 --reload
 volumes:
   db_data:
+```
 
-.env.example
+### .env.example
 
+```env
 DATABASE_URL=postgresql+psycopg://app:app@db:5432/parenting
 REDIS_URL=redis://redis:6379/0
 JWT_SECRET=change-me
@@ -44,9 +48,11 @@ APPLE_PRIVATE_KEY_BASE64=base64-encoded-p8
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 TOGETHER_API_KEY=
+```
 
-Makefile
+### Makefile
 
+```makefile
 .PHONY: up down logs migrate alembic autogen seed
 up: ; docker compose up -d
 down: ; docker compose down
@@ -54,9 +60,13 @@ logs: ; docker compose logs -f api
 migrate: ; docker compose exec api alembic upgrade head
 autogen: ; docker compose exec api alembic revision --autogenerate -m "auto"
 seed: ; docker compose exec api python -m scripts.seed
+```
 
-3. Gateway package
+## 3. Gateway package
 
+### Directory Structure
+
+```
 gateway/
   Dockerfile
   pyproject.toml
@@ -81,9 +91,11 @@ gateway/
     versions/  (empty for now)
   scripts/
     seed.py
+```
 
-gateway/Dockerfile
+### gateway/Dockerfile
 
+```dockerfile
 FROM python:3.11-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y build-essential && rm -rf /var/lib/apt/lists/*
@@ -93,9 +105,11 @@ COPY gateway ./gateway
 COPY alembic ./alembic
 COPY scripts ./scripts
 ENV PYTHONUNBUFFERED=1
+```
 
-gateway/pyproject.toml
+### gateway/pyproject.toml
 
+```toml
 [project]
 name = "parenting-assistant-gateway"
 version = "0.1.0"
@@ -122,9 +136,11 @@ dev = ["pytest", "pytest-asyncio", "ruff", "mypy"]
 
 [tool.ruff]
 line-length = 100
+```
 
-gateway/config.py
+### gateway/config.py
 
+```python
 from pydantic import BaseModel
 import os
 
@@ -135,16 +151,20 @@ class Settings(BaseModel):
     jwt_issuer: str = os.getenv("JWT_ISSUER", "parenting-assistant")
 
 settings = Settings()
+```
 
-gateway/db/base.py
+### gateway/db/base.py
 
+```python
 from sqlalchemy.orm import DeclarativeBase
 
 class Base(DeclarativeBase):
     pass
+```
 
-gateway/db/models.py
+### gateway/db/models.py
 
+```python
 from sqlalchemy import String, Integer, DateTime, JSON, ForeignKey, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .base import Base
@@ -171,18 +191,22 @@ class AgentRun(Base):
     cost_cents: Mapped[int] = mapped_column(Integer, default=0)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+```
 
-gateway/db/session.py
+### gateway/db/session.py
 
+```python
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from gateway.config import settings
 
 engine = create_engine(settings.database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+```
 
-gateway/alembic/env.py
+### gateway/alembic/env.py
 
+```python
 from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
@@ -217,9 +241,11 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
+```
 
-gateway/main.py
+### gateway/main.py
 
+```python
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .routes import health, assist
@@ -232,18 +258,22 @@ app.add_middleware(
 
 app.include_router(health.router, prefix="/v1")
 app.include_router(assist.router, prefix="/v1")
+```
 
-gateway/routes/health.py
+### gateway/routes/health.py
 
+```python
 from fastapi import APIRouter
 router = APIRouter()
 
 @router.get("/health")
 def health():
     return {"status": "ok"}
+```
 
-gateway/sse.py
+### gateway/sse.py
 
+```python
 from fastapi import Response
 from typing import AsyncIterator
 
@@ -252,9 +282,11 @@ def sse_response(gen: AsyncIterator[str]) -> Response:
         async for chunk in gen:
             yield f"data: {chunk}\n\n"
     return Response(content=body(), media_type="text/event-stream")
+```
 
-gateway/routes/assist.py (stubbed streaming)
+### gateway/routes/assist.py (stubbed streaming)
 
+```python
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 import asyncio, json, time
@@ -270,17 +302,21 @@ async def assist_stream():
             yield json.dumps({"event":"token","data":token})
         yield json.dumps({"event":"done","elapsed_ms": int(1000*time.perf_counter())})
     return StreamingResponse(event_gen(), media_type="text/event-stream")
+```
 
-gateway/routes/__init__.py
+### gateway/routes/__init__.py
 
+```python
 # empty
+```
 
-alembic/script.py.mako
+### alembic/script.py.mako
 
 (use Alembic default; Cursor can scaffold)
 
-scripts/seed.py
+### scripts/seed.py
 
+```python
 from gateway.db.session import SessionLocal, engine
 from gateway.db.base import Base
 
@@ -290,25 +326,30 @@ def run():
 
 if __name__ == "__main__":
     run()
+```
 
-4. Bring it up
+## 4. Bring it up
 
+```bash
 cp .env.example .env
 docker compose up -d --build
 docker compose exec api alembic revision --autogenerate -m "init"
 docker compose exec api alembic upgrade head
 docker compose exec api python -m scripts.seed
 curl -s localhost:8000/v1/health
+```
 
-You should get: {"status":"ok"}
-And /v1/assist/stream will stream simple demo events.
+You should get: `{"status":"ok"}`
 
-⸻
+And `/v1/assist/stream` will stream simple demo events.
 
-What’s next (Step 2 preview)
-	•	Add users/households routes + context builder service.
-	•	Wire Postgres pgvector extension + vectors table.
-	•	Implement model router interface + provider stubs.
-	•	Replace /assist/stream stub with real planner→tool flow (even if tools are mocks).
+---
 
-If you want, say “Proceed to Step 2” and I’ll paste the context tables/migrations, pgvector setup, and the Context Builder service with example query code.
+## What's next (Step 2 preview)
+
+- Add users/households routes + context builder service
+- Wire Postgres pgvector extension + vectors table
+- Implement model router interface + provider stubs
+- Replace /assist/stream stub with real planner→tool flow (even if tools are mocks)
+
+If you want, say **"Proceed to Step 2"** and I'll paste the context tables/migrations, pgvector setup, and the Context Builder service with example query code.
