@@ -10,6 +10,7 @@ from gateway.context.builder import build_context
 from gateway.model_router import ModelRouter, GenerateParams
 from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_stream, plan_routines_stream
 from gateway.safety.engine import precheck, postcheck
+from gateway.rate_limit import rate_limiter
 
 router = APIRouter(tags=["assist"])
 
@@ -26,7 +27,7 @@ class AssistIn(BaseModel):
     mode: str | None = None  # "meals" | "chores" | "routines"
     budget_cents: int | None = None
 
-@router.post("/assist/stream")
+@router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
 async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)):
     context = build_context(db=db, user_id=inp.user_id, domains=[inp.mode] if inp.mode else [])
     budget = inp.budget_cents or int(os.getenv("RUN_BUDGET_CENTS_DEFAULT","10"))
