@@ -24,18 +24,17 @@ final class ChoresVM: ObservableObject {
                     if let json = try? JSONSerialization.data(withJSONObject: data) {
                         print("[ChoresVM] JSON string: \(String(data: json, encoding: .utf8) ?? "")")
                         let decoder = JSONDecoder()
-                        // Custom date decoder to handle ISO8601 without timezone
-                        let formatter = ISO8601DateFormatter()
-                        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                        // Custom date decoder to handle "2025-11-04T18:00:00" format
                         decoder.dateDecodingStrategy = .custom { decoder in
                             let container = try decoder.singleValueContainer()
                             let dateStr = try container.decode(String.self)
-                            // Try with timezone first
+
+                            // ISO8601 formatter for "2025-11-04T18:00:00"
+                            let formatter = DateFormatter()
+                            formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+                            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+
                             if let date = formatter.date(from: dateStr) {
-                                return date
-                            }
-                            // Try without timezone (assume UTC)
-                            if let date = formatter.date(from: dateStr + "Z") {
                                 return date
                             }
                             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
