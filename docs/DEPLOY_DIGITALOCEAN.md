@@ -18,13 +18,51 @@
 
 ## 2) Create App (App Platform)
 
+### Option A: Manual Setup (Recommended for first-time)
+
 1. Go to **DigitalOcean → Apps → Create App**
-2. Connect your GitHub repository
-3. Select branch: `main`
-4. Build from **Dockerfile** at `docker/Dockerfile`
-5. Region: **TOR1** (Toronto)
-6. Instance size: **basic-xxs** (can scale later)
-7. Health check: `/v1/health`
+2. **Source**: Connect your GitHub repository (`ParentingAssistant/parenting-assistant-platform`)
+3. **Branch**: Select `main`
+4. **Source Directory**: Leave as `/` (root)
+5. **Build Settings**:
+   - **Resource Type**: Web Service
+   - **Detected as**: Dockerfile
+   - **Dockerfile Path**: `docker/Dockerfile`
+   - **Build Command**: Leave empty (Docker handles this)
+6. **Resource Configuration**:
+   - **HTTP Port**: `8000`
+   - **HTTP Request Routes**: `/`
+7. **Instance Settings**:
+   - **Region**: TOR1 (Toronto)
+   - **Instance Size**: basic-xxs
+   - **Instance Count**: 1
+8. **Health Check**:
+   - **HTTP Path**: `/v1/health`
+   - **Initial Delay**: 10 seconds
+   - **Period**: 10 seconds
+   - **Timeout**: 5 seconds
+   - **Failure Threshold**: 3
+   - **Success Threshold**: 1
+
+### Option B: Using App Spec (Advanced)
+
+If you prefer Infrastructure as Code:
+
+```bash
+# Install doctl CLI
+brew install doctl
+
+# Authenticate
+doctl auth init
+
+# Create app from spec
+doctl apps create --spec .do/app.yaml
+
+# Or update existing app
+doctl apps update <app-id> --spec .do/app.yaml
+```
+
+**Note**: When using the spec, update the `github.repo` value to match your repository.
 
 ## 3) Set environment variables (RUN_TIME / Secret)
 
