@@ -6,6 +6,7 @@ from gateway.db.session import SessionLocal
 from gateway.db.models import User
 from gateway.auth.apple_verify import verify_apple_identity_token
 from gateway.auth.jwt_service import mint_jwt
+from gateway.rate_limit import rate_limiter
 
 router = APIRouter(tags=["auth"])
 
@@ -24,7 +25,7 @@ class AuthOut(BaseModel):
     user_id: int
     jwt: str
 
-@router.post("/auth/apple", response_model=AuthOut)
+@router.post("/auth/apple", response_model=AuthOut, dependencies=[Depends(rate_limiter)])
 def sign_in_with_apple(inp: AppleSignInIn, db: Session = Depends(get_db)):
     """
     Sign in or sign up with Apple ID token.

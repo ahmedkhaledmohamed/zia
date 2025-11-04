@@ -32,21 +32,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "same-origin"
     return response
 
-# Rate limiting middleware (Step 8)
-@app.middleware("http")
-async def rate_limit_middleware(request: Request, call_next):
-    # Skip rate limiting for health endpoint
-    if request.url.path == "/v1/health":
-        return await call_next(request)
-
-    try:
-        limit = int(os.getenv("RATE_LIMIT_PER_MIN", "30"))
-        limiter = RateLimiter(times=limit, seconds=60)
-        await limiter(request)
-    except Exception:
-        return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429)
-
-    return await call_next(request)
+# Rate limiting will be applied via route dependencies
 
 # Initialize rate limiter on startup
 @app.on_event("startup")
