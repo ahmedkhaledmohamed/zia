@@ -24,13 +24,29 @@ final class ChoresVM: ObservableObject {
                     if let json = try? JSONSerialization.data(withJSONObject: data) {
                         print("[ChoresVM] JSON string: \(String(data: json, encoding: .utf8) ?? "")")
                         let decoder = JSONDecoder()
-                        decoder.dateDecodingStrategy = .iso8601
-                        if let payload = try? decoder.decode(ChoresFinalPayload.self, from: json) {
+                        // Custom date decoder to handle ISO8601 without timezone
+                        let formatter = ISO8601DateFormatter()
+                        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                        decoder.dateDecodingStrategy = .custom { decoder in
+                            let container = try decoder.singleValueContainer()
+                            let dateStr = try container.decode(String.self)
+                            // Try with timezone first
+                            if let date = formatter.date(from: dateStr) {
+                                return date
+                            }
+                            // Try without timezone (assume UTC)
+                            if let date = formatter.date(from: dateStr + "Z") {
+                                return date
+                            }
+                            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
+                        }
+                        do {
+                            let payload = try decoder.decode(ChoresFinalPayload.self, from: json)
                             print("[ChoresVM] Decoded successfully: \(payload.occurrences.count) occurrences")
                             self.summary = payload.summary
                             self.items = payload.occurrences
-                        } else {
-                            print("[ChoresVM] Failed to decode ChoresFinalPayload")
+                        } catch {
+                            print("[ChoresVM] Failed to decode ChoresFinalPayload: \(error)")
                         }
                     }
                     self.streaming = false; self.status = "Done"
