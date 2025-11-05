@@ -1,0 +1,31 @@
+metrics:
+  wal_directory: /tmp/grafana-agent-wal
+  global:
+    scrape_interval: 15s
+    external_labels:
+      env: 'production'
+      service: 'parenting-assistant'
+      platform: 'digitalocean'
+    remote_write:
+      - url: https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push
+        basic_auth:
+          username: 2781045
+          password: glc_eyJvIjoiMTU4MTAyOCIsIm4iOiJzdGFjay0xNDI4NDA1LWhtLXJlYWQtMDUxMTIwMjUiLCJrIjoid1BkNDYyaTl6UG5KMjUxUHVINnRQMjRWIiwibSI6eyJyIjoicHJvZC1jYS1lYXN0LTAifX0=
+
+  configs:
+    - name: parenting-assistant-metrics
+      scrape_configs:
+        # Scrape metrics from local API
+        - job_name: 'api-local'
+          static_configs:
+            - targets: ['host.docker.internal:8000']
+          metrics_path: '/v1/metrics'
+          scrape_interval: 15s
+
+        # Scrape metrics from production API (optional)
+        - job_name: 'api-production'
+          static_configs:
+            - targets: ['parenting-assistant-platform-39b47.ondigitalocean.app:443']
+          metrics_path: '/v1/metrics'
+          scheme: https
+          scrape_interval: 30s  # Less frequent for production
