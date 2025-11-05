@@ -55,31 +55,27 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
 
             let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
             self.session = s
-            self.task = s.dataTask(with: req) { _, resp, err in
-                if self.isCancelled { return }
-                if let err {
-                    self.onEvent?(.error(err.localizedDescription))
-                    attempt += 1
-                    if attempt <= 3 {
-                        let delay = Double(attempt * attempt)
-                        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { runOnce() }
-                    }
-                    return
-                }
-                if let http = resp as? HTTPURLResponse {
-                    if http.statusCode == 401 {
-                        self.onEvent?(.unauthorized)
-                        return
-                    }
-                    if http.statusCode >= 400 {
-                        self.onEvent?(.error("HTTP \(http.statusCode)"))
-                        return
-                    }
-                }
-            }
+            self.task = s.dataTask(with: req)
             self.task?.resume()
         }
         runOnce()
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if let http = response as? HTTPURLResponse {
+            print("[SSEClient] Got HTTP response: \(http.statusCode)")
+            if http.statusCode == 401 {
+                onEvent?(.unauthorized)
+                completionHandler(.cancel)
+                return
+            }
+            if http.statusCode >= 400 {
+                onEvent?(.error("HTTP \(http.statusCode)"))
+                completionHandler(.cancel)
+                return
+            }
+        }
+        completionHandler(.allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
