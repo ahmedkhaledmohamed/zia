@@ -11,7 +11,11 @@ final class AuthService: NSObject, ObservableObject, ASAuthorizationControllerDe
 
     func signInWithApple() async throws -> (userId: Int, jwt: String) {
         print("[AuthService] signInWithApple() started")
-        print("[AuthService] Running on simulator: \(TARGET_OS_SIMULATOR != 0)")
+        #if targetEnvironment(simulator)
+        print("[AuthService] Running on simulator")
+        #else
+        print("[AuthService] Running on device")
+        #endif
         return try await withCheckedThrowingContinuation { cont in
             self.continuation = cont
             let provider = ASAuthorizationAppleIDProvider()
