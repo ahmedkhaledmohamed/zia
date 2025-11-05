@@ -3,7 +3,7 @@ import AuthenticationServices
 
 struct SignInWithAppleButtonView: View {
     @ObservedObject private var session = AppSession.shared
-    private let auth = AuthService()
+    @StateObject private var auth = AuthService()
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showError = false
