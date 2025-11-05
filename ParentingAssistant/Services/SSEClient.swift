@@ -9,6 +9,7 @@ enum SSEEvent: Equatable {
     case refusal(String)
     case done(Int)
     case error(String)
+    case unauthorized       // NEW: map HTTP 401 to this signal
     case unknown(String, Data)
 
     static func == (lhs: SSEEvent, rhs: SSEEvent) -> Bool {
@@ -17,6 +18,7 @@ enum SSEEvent: Equatable {
         case (.refusal(let a), .refusal(let b)): return a == b
         case (.done(let a), .done(let b)): return a == b
         case (.error(let a), .error(let b)): return a == b
+        case (.unauthorized, .unauthorized): return true
         default: return false
         }
     }
@@ -49,8 +51,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
             req.httpBody = try? JSONEncoder().encode(body)
 
-            print("[SSEClient] Starting stream to \(req.url?.absoluteString ?? "")")
-
             let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
             self.session = s
             self.task = s.dataTask(with: req)
@@ -59,14 +59,25 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
         runOnce()
     }
 
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard let text = String(data: data, encoding: .utf8) else {
-            print("[SSEClient] Failed to decode data as UTF-8")
-            return
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if let http = response as? HTTPURLResponse {
+            if http.statusCode == 401 {
+                onEvent?(.unauthorized)
+                completionHandler(.cancel)
+                return
+            }
+            if http.statusCode >= 400 {
+                onEvent?(.error("HTTP \(http.statusCode)"))
+                completionHandler(.cancel)
+                return
+            }
         }
+        completionHandler(.allow)
+    }
 
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard let text = String(data: data, encoding: .utf8) else { return }
         buffer += text
-        print("[SSEClient] Received chunk: \(text.prefix(200))...")
         parseBuffer()
     }
 
@@ -108,10 +119,7 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             if let jsonData = jsonString.data(using: .utf8),
                let obj = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
                let ev = obj["event"] as? String {
-                print("[SSEClient] Parsed event: \(ev)")
                 handleEvent(ev, obj)
-            } else {
-                print("[SSEClient] Failed to parse JSON: \(jsonString.prefix(100))")
             }
 
             startIndex = currentIndex
@@ -149,13 +157,8 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error = error {
-            if !isCancelled {
-                print("[SSEClient] Stream completed with error: \(error.localizedDescription)")
-                onEvent?(.error(error.localizedDescription))
-            }
-        } else {
-            print("[SSEClient] Stream completed successfully")
+        if let error = error, !isCancelled {
+            onEvent?(.error(error.localizedDescription))
         }
     }
 }

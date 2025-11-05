@@ -6,7 +6,7 @@ struct AppleAuthIn: Codable { let id_token: String }
 struct AuthOut: Codable { let user_id: Int; let jwt: String }
 
 @MainActor
-final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+final class AuthService: NSObject, ObservableObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     private var continuation: CheckedContinuation<(userId: Int, jwt: String), Error>?
 
     func signInWithApple() async throws -> (userId: Int, jwt: String) {
@@ -14,7 +14,7 @@ final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
             self.continuation = cont
             let provider = ASAuthorizationAppleIDProvider()
             let request = provider.createRequest()
-            request.requestedScopes = [.fullName, .email] // optional, token doesn't depend on scopes
+            request.requestedScopes = [.fullName, .email]
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
@@ -23,9 +23,11 @@ final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first?.keyWindow ?? UIWindow()
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first else {
+            return UIWindow()
+        }
+        return window
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
@@ -37,7 +39,6 @@ final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
                     throw NSError(domain: "auth", code: 100, userInfo: [NSLocalizedDescriptionKey: "Missing identity token"])
                 }
 
-                // Send the Apple identity token to backend for verification → returns (user_id, jwt)
                 let url = AppConfig.baseURL.appendingPathComponent(AppConfig.authApplePath)
                 var req = URLRequest(url: url)
                 req.httpMethod = "POST"

@@ -2,8 +2,8 @@ import SwiftUI
 import AuthenticationServices
 
 struct SignInWithAppleButtonView: View {
-    @StateObject private var session = AppSession.shared
-    private let auth = AuthService()
+    @ObservedObject private var session = AppSession.shared
+    @StateObject private var auth = AuthService()
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showError = false
@@ -15,24 +15,42 @@ struct SignInWithAppleButtonView: View {
             Text("Sign in to save your family profile and plans.")
                 .foregroundStyle(.secondary)
 
-            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }
-                .frame(height: 50)
-                .onTapGesture {
-                    Task {
-                        isLoading = true
-                        do {
-                            let result = try await auth.signInWithApple()
-                            session.signIn(userId: result.userId, jwt: result.jwt)
-                        } catch {
-                            print("Sign in error: \(error.localizedDescription)")
+            Button {
+                Task {
+                    isLoading = true
+                    do {
+                        let result = try await auth.signInWithApple()
+                        session.signIn(userId: result.userId, jwt: result.jwt)
+                    } catch {
+                        let nsError = error as NSError
+                        if nsError.domain == "com.apple.AuthenticationServices.AuthorizationError" && nsError.code == 1001 {
+                            errorMessage = "Sign in was canceled. Please try again or use Dev Mode below for testing."
+                        } else {
                             errorMessage = error.localizedDescription
-                            showError = true
                         }
-                        isLoading = false
+                        showError = true
                     }
+                    isLoading = false
                 }
-                .padding(.horizontal, 24)
-                .disabled(isLoading)
+            } label: {
+                SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }
+                    .frame(height: 50)
+                    .allowsHitTesting(false)
+            }
+            .padding(.horizontal, 24)
+            .disabled(isLoading)
+
+            #if DEBUG
+            Button {
+                FeatureFlags.aiAssistEnabled = false
+                session.signIn(userId: 999, jwt: "dev-mode-jwt-token")
+            } label: {
+                Text("Dev Mode (Skip Sign In)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 8)
+            #endif
 
             if isLoading {
                 ProgressView()

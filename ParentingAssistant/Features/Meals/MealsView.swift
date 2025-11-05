@@ -61,6 +61,10 @@ final class MealsVM: ObservableObject {
                 case .error(let e):
                     self.status = "Error: \(e)"
                     self.streaming = false
+                case .unauthorized:
+                    self.status = "Session expired. Please sign in again."
+                    self.streaming = false
+                    AppSession.shared.signOut()
                 case .done:
                     self.streaming = false
                 case .context, .toolCall, .toolResult, .unknown:
@@ -73,7 +77,7 @@ final class MealsVM: ObservableObject {
 
 struct MealsView: View {
     @StateObject private var vm = MealsVM()
-    @StateObject private var session = AppSession.shared
+    @ObservedObject private var session = AppSession.shared
     @State private var showList = false
 
     var body: some View {

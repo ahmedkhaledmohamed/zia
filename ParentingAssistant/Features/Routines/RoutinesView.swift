@@ -36,6 +36,10 @@ final class RoutinesVM: ObservableObject {
                     self.steps = []; self.status = "Refused: \(msg)"; self.streaming = false
                 case .error(let e):
                     self.status = "Error: \(e)"; self.streaming = false
+                case .unauthorized:
+                    self.status = "Session expired. Please sign in again."
+                    self.streaming = false
+                    AppSession.shared.signOut()
                 case .done: self.streaming = false
                 default: break
                 }
@@ -46,7 +50,7 @@ final class RoutinesVM: ObservableObject {
 
 struct RoutinesView: View {
     @StateObject private var vm = RoutinesVM()
-    @StateObject private var session = AppSession.shared
+    @ObservedObject private var session = AppSession.shared
 
     var body: some View {
         NavigationStack {
