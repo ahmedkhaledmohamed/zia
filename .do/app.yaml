@@ -82,5 +82,5 @@ workers:
         value: https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push
         scope: RUN_TIME
       - key: API_INTERNAL_URL
-        value: http://api:8000
+        value: api:8000
         scope: RUN_TIME
