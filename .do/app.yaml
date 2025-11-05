@@ -63,3 +63,23 @@ services:
       - key: OTEL_SERVICE_ENV
         value: production
         scope: RUN_TIME
+
+workers:
+  - name: grafana-agent
+    environment_slug: docker
+    instance_size_slug: basic-xxs
+    instance_count: 1
+    dockerfile_path: Dockerfile.grafana-agent
+    envs:
+      # Grafana Cloud credentials (set as secrets in DO UI)
+      - key: GRAFANA_PROMETHEUS_USERNAME
+        value: "2781045"
+        scope: RUN_TIME
+      - key: GRAFANA_PROMETHEUS_PASSWORD
+        scope: RUN_TIME  # Set this as a secret in DigitalOcean UI
+      - key: GRAFANA_PROMETHEUS_URL
+        value: https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push
+        scope: RUN_TIME
+      - key: API_INTERNAL_URL
+        value: http://api:8000
+        scope: RUN_TIME
