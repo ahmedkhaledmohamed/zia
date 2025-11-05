@@ -1,8 +1,9 @@
 import Foundation
 import AuthenticationServices
+import UIKit
 
-struct UpsertUserIn: Codable { let apple_sub: String }
-struct UserOut: Codable { let id: Int; let apple_sub: String }
+struct AppleAuthIn: Codable { let id_token: String }
+struct AuthOut: Codable { let user_id: Int; let jwt: String }
 
 @MainActor
 final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
@@ -13,7 +14,7 @@ final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
             self.continuation = cont
             let provider = ASAuthorizationAppleIDProvider()
             let request = provider.createRequest()
-            request.requestedScopes = [.fullName, .email]
+            request.requestedScopes = [.fullName, .email] // optional, token doesn't depend on scopes
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
@@ -22,7 +23,7 @@ final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        return UIApplication.shared.connectedScenes
+        UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first?.keyWindow ?? UIWindow()
     }
@@ -31,29 +32,29 @@ final class AuthService: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
         Task {
             do {
                 guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                      let user = credential.user as String? else {
-                    throw NSError(domain: "auth", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing Apple credential"])
+                      let tokenData = credential.identityToken,
+                      let idToken = String(data: tokenData, encoding: .utf8) else {
+                    throw NSError(domain: "auth", code: 100, userInfo: [NSLocalizedDescriptionKey: "Missing identity token"])
                 }
 
-                // In a real app, send identityToken to backend for verification.
-                let appleSub = user
-                // Upsert user on backend
-                let input = UpsertUserIn(apple_sub: appleSub)
-                let url = AppConfig.baseURL.appendingPathComponent(AppConfig.usersUpsertPath)
+                // Send the Apple identity token to backend for verification → returns (user_id, jwt)
+                let url = AppConfig.baseURL.appendingPathComponent(AppConfig.authApplePath)
                 var req = URLRequest(url: url)
                 req.httpMethod = "POST"
                 req.addValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.httpBody = try JSONEncoder().encode(input)
+                req.httpBody = try JSONEncoder().encode(AppleAuthIn(id_token: idToken))
+
                 let (data, resp) = try await URLSession.shared.data(for: req)
-                guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
-                    throw NSError(domain: "auth", code: 2, userInfo: [NSLocalizedDescriptionKey: "Upsert failed"])
+                guard let http = resp as? HTTPURLResponse else {
+                    throw NSError(domain: "auth", code: 101, userInfo: [NSLocalizedDescriptionKey: "No HTTP response"])
                 }
-                let u = try JSONDecoder().decode(UserOut.self, from: data)
+                guard (200..<300).contains(http.statusCode) else {
+                    let msg = String(data: data, encoding: .utf8) ?? "Auth failed"
+                    throw NSError(domain: "auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+                }
 
-                // For now, we fabricate a local JWT placeholder (your backend can mint a real JWT later).
-                let fakeJWT = "local-demo-jwt-user-\(u.id)"
-
-                continuation?.resume(returning: (userId: u.id, jwt: fakeJWT))
+                let out = try JSONDecoder().decode(AuthOut.self, from: data)
+                continuation?.resume(returning: (userId: out.user_id, jwt: out.jwt))
                 continuation = nil
             } catch {
                 continuation?.resume(throwing: error)
