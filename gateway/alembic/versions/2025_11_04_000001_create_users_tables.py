@@ -15,6 +15,17 @@ branch_labels = None
 depends_on = None
 
 def upgrade():
+    # Check if users table already exists (from previous migration attempt)
+    from sqlalchemy import inspect
+    from alembic import context
+    conn = context.get_bind()
+    inspector = inspect(conn)
+
+    if "users" in inspector.get_table_names():
+        # Tables already exist, skip creation
+        return
+
+    # Otherwise, create all tables
     # Users table
     op.create_table(
         "users",
