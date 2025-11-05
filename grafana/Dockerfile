@@ -1,7 +1,7 @@
 FROM grafana/agent:latest
 
 # Copy the agent configuration template
-COPY grafana-agent-production.yaml /etc/agent-config/agent.yaml
+COPY agent-production.yaml /etc/agent-config/agent.yaml
 
 # The agent will read environment variables for credentials
 ENTRYPOINT ["/bin/agent"]
