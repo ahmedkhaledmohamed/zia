@@ -14,6 +14,17 @@ struct APIClient {
         return req
     }
 
+    static func handleHTTP(_ resp: HTTPURLResponse, data: Data?) throws {
+        if resp.statusCode == 401 {
+            Task { @MainActor in AppSession.shared.signOut() }
+            throw URLError(.userAuthenticationRequired)
+        }
+        if !(200..<300).contains(resp.statusCode) {
+            let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? "HTTP \(resp.statusCode)"
+            throw NSError(domain: "api", code: resp.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+
     struct AnyEncodable: Encodable {
         private let _encode: (Encoder) throws -> Void
         init(_ encodable: Encodable) {

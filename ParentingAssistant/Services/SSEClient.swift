@@ -9,6 +9,7 @@ enum SSEEvent: Equatable {
     case refusal(String)
     case done(Int)
     case error(String)
+    case unauthorized       // NEW: map HTTP 401 to this signal
     case unknown(String, Data)
 
     static func == (lhs: SSEEvent, rhs: SSEEvent) -> Bool {
@@ -17,6 +18,7 @@ enum SSEEvent: Equatable {
         case (.refusal(let a), .refusal(let b)): return a == b
         case (.done(let a), .done(let b)): return a == b
         case (.error(let a), .error(let b)): return a == b
+        case (.unauthorized, .unauthorized): return true
         default: return false
         }
     }
@@ -53,7 +55,28 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
 
             let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
             self.session = s
-            self.task = s.dataTask(with: req)
+            self.task = s.dataTask(with: req) { _, resp, err in
+                if self.isCancelled { return }
+                if let err {
+                    self.onEvent?(.error(err.localizedDescription))
+                    attempt += 1
+                    if attempt <= 3 {
+                        let delay = Double(attempt * attempt)
+                        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { runOnce() }
+                    }
+                    return
+                }
+                if let http = resp as? HTTPURLResponse {
+                    if http.statusCode == 401 {
+                        self.onEvent?(.unauthorized)
+                        return
+                    }
+                    if http.statusCode >= 400 {
+                        self.onEvent?(.error("HTTP \(http.statusCode)"))
+                        return
+                    }
+                }
+            }
             self.task?.resume()
         }
         runOnce()

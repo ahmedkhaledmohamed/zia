@@ -65,6 +65,10 @@ final class ChoresVM: ObservableObject {
                     self.streaming = false; self.status = "Refused"
                 case .error(let e):
                     self.status = "Error: \(e)"; self.streaming = false
+                case .unauthorized:
+                    self.status = "Session expired. Please sign in again."
+                    self.streaming = false
+                    AppSession.shared.signOut()
                 case .done: self.streaming = false
                 default: break
                 }
