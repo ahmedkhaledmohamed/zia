@@ -1,4 +1,5 @@
 import os
+import time
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -6,9 +7,20 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth
+from .routes import health, assist, users, households, feedback, auth, metrics
 from .observability.otel import setup_tracing
+from .observability.logging import configure_logging, get_logger
+from .observability.metrics import (
+    http_requests_total,
+    http_request_duration_seconds,
+    active_connections,
+)
 
+# Configure structured logging
+configure_logging()
+logger = get_logger(__name__)
+
+# Setup OpenTelemetry tracing
 setup_tracing()
 
 app = FastAPI(title="Parenting Assistant API", version="0.6.0")
@@ -22,6 +34,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Request logging and metrics middleware
+@app.middleware("http")
+async def log_requests_and_metrics(request: Request, call_next):
+    start_time = time.perf_counter()
+    active_connections.inc()
+
+    try:
+        response = await call_next(request)
+
+        # Track metrics
+        duration = time.perf_counter() - start_time
+        http_requests_total.labels(
+            method=request.method,
+            endpoint=request.url.path,
+            status_code=response.status_code
+        ).inc()
+        http_request_duration_seconds.labels(
+            method=request.method,
+            endpoint=request.url.path
+        ).observe(duration)
+
+        # Structured logging
+        logger.info(
+            "request_complete",
+            method=request.method,
+            path=request.url.path,
+            status_code=response.status_code,
+            duration_ms=round(duration * 1000, 2),
+            user_agent=request.headers.get("user-agent", "unknown"),
+        )
+
+        return response
+    finally:
+        active_connections.dec()
+
 
 # Security headers middleware (Step 8)
 @app.middleware("http")
@@ -43,7 +91,8 @@ async def startup_event():
 
 # Register routers
 app.include_router(health.router, prefix="/v1")
-app.include_router(auth.router, prefix="/v1")  # New: Step 8
+app.include_router(metrics.router, prefix="/v1")  # Step 11: Observability
+app.include_router(auth.router, prefix="/v1")  # Step 8: Apple Sign In
 app.include_router(users.router, prefix="/v1")
 app.include_router(households.router, prefix="/v1")
 app.include_router(assist.router, prefix="/v1")
