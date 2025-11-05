@@ -21,17 +21,16 @@ services:
     command: uvicorn gateway.main:app --host 0.0.0.0 --port 8000 --reload
 
   # Grafana Agent - sends metrics to Grafana Cloud
-  # Uncomment after configuring grafana-agent-config.yaml with your credentials
-  # grafana-agent:
-  #   image: grafana/agent:latest
-  #   volumes:
-  #     - ./grafana-agent-config.yaml:/etc/agent-config/agent.yaml:ro
-  #   command:
-  #     - -config.file=/etc/agent-config/agent.yaml
-  #     - -metrics.wal-directory=/tmp/agent/wal
-  #   depends_on:
-  #     - api
-  #   restart: unless-stopped
+  grafana-agent:
+    image: grafana/agent:latest
+    volumes:
+      - ./grafana-agent-config.yaml:/etc/agent-config/agent.yaml:ro
+    command:
+      - -config.file=/etc/agent-config/agent.yaml
+      - -metrics.wal-directory=/tmp/agent/wal
+    depends_on:
+      - api
+    restart: unless-stopped
 
 volumes:
   db_data:

@@ -7,12 +7,10 @@ metrics:
       service: 'parenting-assistant'
       platform: 'digitalocean'
     remote_write:
-      # TODO: Replace with your actual credentials
-      # Get these from: Grafana Cloud → Connections → Hosted Prometheus
       - url: https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push
         basic_auth:
-          username: YOUR_PROMETHEUS_USERNAME  # This is usually a numeric ID like "123456"
-          password: YOUR_GRAFANA_CLOUD_API_TOKEN  # Generate from Grafana Cloud → Access Policies
+          username: 2781045
+          password: glc_eyJvIjoiMTU4MTAyOCIsIm4iOiJzdGFjay0xNDI4NDA1LWhtLXJlYWQtMDUxMTIwMjUiLCJrIjoid1BkNDYyaTl6UG5KMjUxUHVINnRQMjRWIiwibSI6eyJyIjoicHJvZC1jYS1lYXN0LTAifX0=
 
   configs:
     - name: parenting-assistant-metrics
