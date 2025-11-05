@@ -69,7 +69,8 @@ workers:
     environment_slug: docker
     instance_size_slug: basic-xxs
     instance_count: 1
-    dockerfile_path: Dockerfile.grafana-agent
+    dockerfile_path: grafana/Dockerfile
+    source_dir: grafana
     envs:
       # Grafana Cloud credentials (set as secrets in DO UI)
       - key: GRAFANA_PROMETHEUS_USERNAME
