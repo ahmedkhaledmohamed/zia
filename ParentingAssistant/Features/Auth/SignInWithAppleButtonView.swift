@@ -15,24 +15,26 @@ struct SignInWithAppleButtonView: View {
             Text("Sign in to save your family profile and plans.")
                 .foregroundStyle(.secondary)
 
-            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }
-                .frame(height: 50)
-                .onTapGesture {
-                    Task {
-                        isLoading = true
-                        do {
-                            let result = try await auth.signInWithApple()
-                            session.signIn(userId: result.userId, jwt: result.jwt)
-                        } catch {
-                            print("Sign in error: \(error.localizedDescription)")
-                            errorMessage = error.localizedDescription
-                            showError = true
-                        }
-                        isLoading = false
+            Button {
+                Task {
+                    isLoading = true
+                    do {
+                        let result = try await auth.signInWithApple()
+                        session.signIn(userId: result.userId, jwt: result.jwt)
+                    } catch {
+                        print("Sign in error: \(error.localizedDescription)")
+                        errorMessage = error.localizedDescription
+                        showError = true
                     }
+                    isLoading = false
                 }
-                .padding(.horizontal, 24)
-                .disabled(isLoading)
+            } label: {
+                SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }
+                    .frame(height: 50)
+                    .allowsHitTesting(false)
+            }
+            .padding(.horizontal, 24)
+            .disabled(isLoading)
 
             if isLoading {
                 ProgressView()
