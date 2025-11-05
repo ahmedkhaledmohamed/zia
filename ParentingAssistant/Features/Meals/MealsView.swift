@@ -77,7 +77,7 @@ final class MealsVM: ObservableObject {
 
 struct MealsView: View {
     @StateObject private var vm = MealsVM()
-    @StateObject private var session = AppSession.shared
+    @ObservedObject private var session = AppSession.shared
     @State private var showList = false
 
     var body: some View {

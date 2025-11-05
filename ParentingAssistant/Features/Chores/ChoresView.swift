@@ -83,7 +83,7 @@ final class ChoresVM: ObservableObject {
 
 struct ChoresView: View {
     @StateObject private var vm = ChoresVM()
-    @StateObject private var session = AppSession.shared
+    @ObservedObject private var session = AppSession.shared
 
     var body: some View {
         NavigationStack {

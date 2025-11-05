@@ -50,7 +50,7 @@ final class RoutinesVM: ObservableObject {
 
 struct RoutinesView: View {
     @StateObject private var vm = RoutinesVM()
-    @StateObject private var session = AppSession.shared
+    @ObservedObject private var session = AppSession.shared
 
     var body: some View {
         NavigationStack {
