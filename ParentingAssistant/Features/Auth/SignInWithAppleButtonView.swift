@@ -4,7 +4,9 @@ import AuthenticationServices
 struct SignInWithAppleButtonView: View {
     @StateObject private var session = AppSession.shared
     private let auth = AuthService()
-    @State private var err: String?
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var showError = false
 
     var body: some View {
         VStack(spacing: 24) {
@@ -17,20 +19,23 @@ struct SignInWithAppleButtonView: View {
                 .frame(height: 50)
                 .onTapGesture {
                     Task {
+                        isLoading = true
                         do {
                             let result = try await auth.signInWithApple()
                             session.signIn(userId: result.userId, jwt: result.jwt)
                         } catch {
-                            err = (error as NSError).localizedDescription
+                            print("Sign in error: \(error.localizedDescription)")
+                            errorMessage = error.localizedDescription
+                            showError = true
                         }
+                        isLoading = false
                     }
                 }
                 .padding(.horizontal, 24)
+                .disabled(isLoading)
 
-            if let err {
-                Text(err).font(.footnote).foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+            if isLoading {
+                ProgressView()
             }
 
             Spacer()
@@ -38,5 +43,10 @@ struct SignInWithAppleButtonView: View {
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .padding()
+        .alert("Sign In Error", isPresented: $showError) {
+            Button("OK") { showError = false }
+        } message: {
+            Text(errorMessage ?? "An unknown error occurred. Try Dev Mode instead.")
+        }
     }
 }
