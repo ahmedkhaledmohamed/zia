@@ -41,6 +41,18 @@ struct SignInWithAppleButtonView: View {
             .padding(.horizontal, 24)
             .disabled(isLoading)
 
+            #if DEBUG
+            Button {
+                print("[SignInView] Dev Mode - bypassing Apple Sign In")
+                session.signIn(userId: 999, jwt: "dev-mode-jwt-token")
+            } label: {
+                Text("Dev Mode (Skip Sign In)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 8)
+            #endif
+
             if isLoading {
                 ProgressView()
             }
