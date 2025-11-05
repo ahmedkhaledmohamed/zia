@@ -48,7 +48,8 @@ struct SignInWithAppleButtonView: View {
 
             #if DEBUG
             Button {
-                print("[SignInView] Dev Mode - bypassing Apple Sign In")
+                print("[SignInView] Dev Mode - bypassing Apple Sign In, disabling AI for offline mode")
+                FeatureFlags.aiAssistEnabled = false
                 session.signIn(userId: 999, jwt: "dev-mode-jwt-token")
             } label: {
                 Text("Dev Mode (Skip Sign In)")
