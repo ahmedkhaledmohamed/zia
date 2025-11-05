@@ -27,7 +27,12 @@ struct SignInWithAppleButtonView: View {
                         print("[SignInView] Called session.signIn()")
                     } catch {
                         print("[SignInView] Sign in error: \(error.localizedDescription)")
-                        errorMessage = error.localizedDescription
+                        let nsError = error as NSError
+                        if nsError.domain == "com.apple.AuthenticationServices.AuthorizationError" && nsError.code == 1001 {
+                            errorMessage = "Sign in was canceled. Please try again or use Dev Mode below for testing."
+                        } else {
+                            errorMessage = error.localizedDescription
+                        }
                         showError = true
                     }
                     isLoading = false
