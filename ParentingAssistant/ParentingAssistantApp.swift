@@ -8,7 +8,6 @@ struct ParentingAssistantApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                let _ = print("[App] isAuthenticated: \(session.isAuthenticated), userId: \(String(describing: session.userId))")
                 if session.isAuthenticated && session.userId != nil {
                     TabView {
                         MealsView()

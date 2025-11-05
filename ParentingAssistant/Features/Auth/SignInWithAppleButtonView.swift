@@ -17,16 +17,11 @@ struct SignInWithAppleButtonView: View {
 
             Button {
                 Task {
-                    print("[SignInView] Button tapped")
                     isLoading = true
                     do {
-                        print("[SignInView] Calling auth.signInWithApple()")
                         let result = try await auth.signInWithApple()
-                        print("[SignInView] Got result - userId: \(result.userId), jwt length: \(result.jwt.count)")
                         session.signIn(userId: result.userId, jwt: result.jwt)
-                        print("[SignInView] Called session.signIn()")
                     } catch {
-                        print("[SignInView] Sign in error: \(error.localizedDescription)")
                         let nsError = error as NSError
                         if nsError.domain == "com.apple.AuthenticationServices.AuthorizationError" && nsError.code == 1001 {
                             errorMessage = "Sign in was canceled. Please try again or use Dev Mode below for testing."
@@ -36,7 +31,6 @@ struct SignInWithAppleButtonView: View {
                         showError = true
                     }
                     isLoading = false
-                    print("[SignInView] isLoading set to false")
                 }
             } label: {
                 SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }
@@ -48,7 +42,6 @@ struct SignInWithAppleButtonView: View {
 
             #if DEBUG
             Button {
-                print("[SignInView] Dev Mode - bypassing Apple Sign In, disabling AI for offline mode")
                 FeatureFlags.aiAssistEnabled = false
                 session.signIn(userId: 999, jwt: "dev-mode-jwt-token")
             } label: {
