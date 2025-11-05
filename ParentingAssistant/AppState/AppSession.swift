@@ -19,11 +19,13 @@ final class AppSession: ObservableObject {
     }
 
     func signIn(userId: Int, jwt: String) {
+        print("[AppSession] signIn called with userId: \(userId)")
         self.userId = userId
         self.jwt = jwt
         self.isAuthenticated = true
         Keychain.set(Data("\(userId)".utf8), for: "userId")
         Keychain.set(Data(jwt.utf8), for: "jwt")
+        print("[AppSession] After signIn - isAuthenticated: \(isAuthenticated), userId: \(String(describing: userId))")
     }
 
     func signOut() {

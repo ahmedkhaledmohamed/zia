@@ -17,16 +17,21 @@ struct SignInWithAppleButtonView: View {
 
             Button {
                 Task {
+                    print("[SignInView] Button tapped")
                     isLoading = true
                     do {
+                        print("[SignInView] Calling auth.signInWithApple()")
                         let result = try await auth.signInWithApple()
+                        print("[SignInView] Got result - userId: \(result.userId), jwt length: \(result.jwt.count)")
                         session.signIn(userId: result.userId, jwt: result.jwt)
+                        print("[SignInView] Called session.signIn()")
                     } catch {
-                        print("Sign in error: \(error.localizedDescription)")
+                        print("[SignInView] Sign in error: \(error.localizedDescription)")
                         errorMessage = error.localizedDescription
                         showError = true
                     }
                     isLoading = false
+                    print("[SignInView] isLoading set to false")
                 }
             } label: {
                 SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }
