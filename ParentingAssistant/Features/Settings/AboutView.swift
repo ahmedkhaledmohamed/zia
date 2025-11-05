@@ -21,13 +21,10 @@ Applied AI = capability + context + continuity + consequences.
                     set: { aiOn = $0; FeatureFlags.aiAssistEnabled = $0 }
                 ))
             }
-<<<<<<< HEAD
             Section(header: Text("API")) {
                 Text(AppConfig.baseURL.absoluteString)
                     .font(.footnote).foregroundStyle(.secondary)
             }
-=======
->>>>>>> origin/feature/chores-routines-notifications
             Section {
                 Button(action: {
                     session.signOut()
