@@ -22,6 +22,12 @@
 		AA0001000000000000000013 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000013 /* AboutView.swift */; };
 		AA0001000000000000000014 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000014 /* AppSession.swift */; };
 		AA0001000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* Assets.xcassets */; };
+		FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */; };
+		FA8222AF2EBA51EB00B15D19 /* RoutinesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AC2EBA51EB00B15D19 /* RoutinesView.swift */; };
+		FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */; };
+		FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B12EBA51FD00B15D19 /* Notifications.swift */; };
+		FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */; };
+		FA8222B72EBA520B00B15D19 /* ChoresModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B42EBA520B00B15D19 /* ChoresModels.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,6 +49,12 @@
 		AA0002000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0002000000000000000017 /* ParentingAssistant.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ParentingAssistant.entitlements; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* ParentingAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ParentingAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
+		FA8222AC2EBA51EB00B15D19 /* RoutinesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesView.swift; sourceTree = "<group>"; };
+		FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
+		FA8222B12EBA51FD00B15D19 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		FA8222B42EBA520B00B15D19 /* ChoresModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresModels.swift; sourceTree = "<group>"; };
+		FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesModels.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -99,6 +111,8 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */,
+				FA8222B12EBA51FD00B15D19 /* Notifications.swift */,
 				AA0002000000000000000003 /* Keychain.swift */,
 				AA0002000000000000000004 /* AuthService.swift */,
 				AA0002000000000000000005 /* APIClient.swift */,
@@ -110,6 +124,8 @@
 		AA0005000000000000000006 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FA8222B42EBA520B00B15D19 /* ChoresModels.swift */,
+				FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */,
 				AA0002000000000000000007 /* UserModels.swift */,
 				AA0002000000000000000008 /* MealsModels.swift */,
 			);
@@ -119,6 +135,8 @@
 		AA0005000000000000000007 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				FA8222AB2EBA51EB00B15D19 /* Chores */,
+				FA8222AD2EBA51EB00B15D19 /* Routines */,
 				AA0005000000000000000009 /* Auth */,
 				AA0005000000000000000010 /* Meals */,
 				AA0005000000000000000011 /* Settings */,
@@ -158,6 +176,22 @@
 				AA0002000000000000000013 /* AboutView.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		FA8222AB2EBA51EB00B15D19 /* Chores */ = {
+			isa = PBXGroup;
+			children = (
+				FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */,
+			);
+			path = Chores;
+			sourceTree = "<group>";
+		};
+		FA8222AD2EBA51EB00B15D19 /* Routines */ = {
+			isa = PBXGroup;
+			children = (
+				FA8222AC2EBA51EB00B15D19 /* RoutinesView.swift */,
+			);
+			path = Routines;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -231,10 +265,16 @@
 			files = (
 				AA0001000000000000000001 /* ParentingAssistantApp.swift in Sources */,
 				AA0001000000000000000002 /* AppConfig.swift in Sources */,
+				FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */,
+				FA8222AF2EBA51EB00B15D19 /* RoutinesView.swift in Sources */,
 				AA0001000000000000000003 /* Keychain.swift in Sources */,
+				FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */,
+				FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				AA0001000000000000000005 /* APIClient.swift in Sources */,
 				AA0001000000000000000006 /* SSEClient.swift in Sources */,
+				FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */,
+				FA8222B72EBA520B00B15D19 /* ChoresModels.swift in Sources */,
 				AA0001000000000000000007 /* UserModels.swift in Sources */,
 				AA0001000000000000000008 /* MealsModels.swift in Sources */,
 				AA0001000000000000000009 /* SignInWithAppleButtonView.swift in Sources */,
@@ -455,4 +495,3 @@
 	};
 	rootObject = AA0010000000000000000001 /* Project object */;
 }
-

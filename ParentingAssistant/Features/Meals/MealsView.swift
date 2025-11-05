@@ -22,6 +22,17 @@ final class MealsVM: ObservableObject {
         groups = []
         status = "Starting…"
 
+        if FeatureFlags.aiAssistEnabled == false {
+            // local fallback: deterministic weekly rotation
+            planText = "Weekly Plan (Offline Mode):\n" +
+                FeatureFlags.sampleMeals.enumerated().map { "Day \($0.offset + 1): \($0.element)" }.joined(separator: "\n")
+            groups = [GroceryAisleGroup(aisle: "Pantry",
+                                        items: FeatureFlags.sampleMeals.map { GroceryItem(name: $0, aisle: "Pantry") })]
+            streaming = false
+            status = "AI Assist disabled — using local plan."
+            return
+        }
+
         let body = AssistRequest(user_id: userId, goal: "Plan dinners next week kid-friendly, avoid nuts", mode: "meals")
         sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
             Task { @MainActor in
@@ -47,6 +58,9 @@ final class MealsVM: ObservableObject {
                     self.planText = "Refusal: \(msg)"
                     self.streaming = false
                     self.status = "Refused"
+                case .error(let e):
+                    self.status = "Error: \(e)"
+                    self.streaming = false
                 case .done:
                     self.streaming = false
                 case .context, .toolCall, .toolResult, .unknown:

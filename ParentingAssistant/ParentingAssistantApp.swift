@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct ParentingAssistantApp: App {
@@ -11,9 +12,14 @@ struct ParentingAssistantApp: App {
                     TabView {
                         MealsView()
                             .tabItem { Label("Meals", systemImage: "fork.knife") }
+                        ChoresView()
+                            .tabItem { Label("Chores", systemImage: "checklist") }
+                        RoutinesView()
+                            .tabItem { Label("Routines", systemImage: "figure.walk") }
                         AboutView()
                             .tabItem { Label("Settings", systemImage: "gearshape") }
                     }
+                    .task { _ = await Notifier.requestPermission() }
                 } else {
                     SignInWithAppleButtonView()
                 }
