@@ -11,23 +11,31 @@ final class AuthService: NSObject, ObservableObject, ASAuthorizationControllerDe
 
     func signInWithApple() async throws -> (userId: Int, jwt: String) {
         print("[AuthService] signInWithApple() started")
+        print("[AuthService] Running on simulator: \(TARGET_OS_SIMULATOR != 0)")
         return try await withCheckedThrowingContinuation { cont in
             self.continuation = cont
             let provider = ASAuthorizationAppleIDProvider()
             let request = provider.createRequest()
-            request.requestedScopes = [.fullName, .email] // optional, token doesn't depend on scopes
+            request.requestedScopes = [.fullName, .email]
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
             controller.presentationContextProvider = self
+            print("[AuthService] Controller configured - delegate: \(controller.delegate != nil), presentationProvider: \(controller.presentationContextProvider != nil)")
             print("[AuthService] Calling controller.performRequests()")
             controller.performRequests()
+            print("[AuthService] controller.performRequests() returned")
         }
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first?.keyWindow ?? UIWindow()
+        print("[AuthService] presentationAnchor requested")
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first else {
+            print("[AuthService] WARNING: Could not find key window, creating fallback")
+            return UIWindow()
+        }
+        print("[AuthService] Returning window: \(window)")
+        return window
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
