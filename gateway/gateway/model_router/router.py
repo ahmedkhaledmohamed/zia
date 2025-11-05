@@ -1,10 +1,21 @@
 from typing import Optional, Literal, Any
 from pydantic import BaseModel
 import os, asyncio
+import time
 
 from .providers.openai import OpenAIClient
 from .providers.anthropic import AnthropicClient
 from gateway.observability.spans import aspan
+from gateway.observability.metrics import (
+    llm_requests_total,
+    llm_tokens_total,
+    llm_cost_usd_total,
+    llm_latency_seconds,
+    llm_errors_total,
+)
+from gateway.observability.logging import get_logger
+
+logger = get_logger(__name__)
 
 ProviderName = Literal["openai","anthropic","together","hf"]
 
@@ -43,13 +54,72 @@ class ModelRouter:
     def _cost_ok(self, tokens: int, budget_cents: int) -> bool:
         return tokens * TOKEN_TO_CENT <= budget_cents
 
-    async def _gen_once(self, provider: str, model: str, params: GenerateParams) -> dict[str, Any]:
-        async with aspan("llm.generate", provider=provider, model=model):
-            if provider == "anthropic":
-                return await self.anthropic.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
-            if provider == "openai":
-                return await self.openai.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
-            return {"provider":"stub","model":"stub-0","output_text":"(stubbed provider)"}
+    async def _gen_once(self, provider: str, model: str, params: GenerateParams, phase: str = "planning") -> dict[str, Any]:
+        start_time = time.perf_counter()
+
+        try:
+            async with aspan("llm.generate", provider=provider, model=model):
+                llm_requests_total.labels(provider=provider, model=model, phase=phase).inc()
+
+                if provider == "anthropic":
+                    result = await self.anthropic.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
+                elif provider == "openai":
+                    result = await self.openai.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
+                else:
+                    result = {"provider":"stub","model":"stub-0","output_text":"(stubbed provider)"}
+
+                # Extract token usage from result if available
+                usage = result.get("usage", {})
+                input_tokens = usage.get("input_tokens", 0) or usage.get("prompt_tokens", 0)
+                output_tokens = usage.get("output_tokens", 0) or usage.get("completion_tokens", 0)
+                total_tokens = usage.get("total_tokens", 0) or (input_tokens + output_tokens)
+
+                # Track tokens
+                if input_tokens > 0:
+                    llm_tokens_total.labels(provider=provider, model=model, token_type="input").inc(input_tokens)
+                if output_tokens > 0:
+                    llm_tokens_total.labels(provider=provider, model=model, token_type="output").inc(output_tokens)
+                if total_tokens > 0:
+                    llm_tokens_total.labels(provider=provider, model=model, token_type="total").inc(total_tokens)
+
+                # Estimate cost (rough approximation - should be refined per model)
+                cost_usd = total_tokens * TOKEN_TO_CENT / 100
+                if cost_usd > 0:
+                    llm_cost_usd_total.labels(provider=provider, model=model).inc(cost_usd)
+
+                # Track latency
+                duration = time.perf_counter() - start_time
+                llm_latency_seconds.labels(provider=provider, model=model).observe(duration)
+
+                # Log structured event
+                logger.info(
+                    "llm_generate_complete",
+                    provider=provider,
+                    model=model,
+                    phase=phase,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    total_tokens=total_tokens,
+                    cost_usd=round(cost_usd, 6),
+                    duration_s=round(duration, 3),
+                )
+
+                return result
+
+        except Exception as e:
+            # Track error
+            error_type = type(e).__name__
+            llm_errors_total.labels(provider=provider, model=model, error_type=error_type).inc()
+
+            logger.error(
+                "llm_generate_error",
+                provider=provider,
+                model=model,
+                phase=phase,
+                error_type=error_type,
+                error_message=str(e),
+            )
+            raise
 
     async def generate(self, params: GenerateParams, phase: Literal["planning","synthesis"]="planning",
                        allowed_models: Optional[list[str]] = None) -> dict[str, Any]:
@@ -66,7 +136,7 @@ class ModelRouter:
                 approx_tokens = len(params.prompt) // 4 + params.max_tokens
                 if not self._cost_ok(approx_tokens, params.budget_cents):
                     continue
-                return await self._gen_once(provider, model, params)
+                return await self._gen_once(provider, model, params, phase=phase)
             except Exception as e:
                 # try next
                 continue
