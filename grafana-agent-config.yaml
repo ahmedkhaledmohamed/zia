@@ -1,0 +1,33 @@
+metrics:
+  wal_directory: /tmp/grafana-agent-wal
+  global:
+    scrape_interval: 15s
+    external_labels:
+      env: 'production'
+      service: 'parenting-assistant'
+      platform: 'digitalocean'
+    remote_write:
+      # TODO: Replace with your actual credentials
+      # Get these from: Grafana Cloud → Connections → Hosted Prometheus
+      - url: https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push
+        basic_auth:
+          username: YOUR_PROMETHEUS_USERNAME  # This is usually a numeric ID like "123456"
+          password: YOUR_GRAFANA_CLOUD_API_TOKEN  # Generate from Grafana Cloud → Access Policies
+
+  configs:
+    - name: parenting-assistant-metrics
+      scrape_configs:
+        # Scrape metrics from local API
+        - job_name: 'api-local'
+          static_configs:
+            - targets: ['host.docker.internal:8000']
+          metrics_path: '/v1/metrics'
+          scrape_interval: 15s
+
+        # Scrape metrics from production API (optional)
+        - job_name: 'api-production'
+          static_configs:
+            - targets: ['parenting-assistant-platform-39b47.ondigitalocean.app:443']
+          metrics_path: '/v1/metrics'
+          scheme: https
+          scrape_interval: 30s  # Less frequent for production
