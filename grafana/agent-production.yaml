@@ -16,9 +16,10 @@ metrics:
             username: ${GRAFANA_PROMETHEUS_USERNAME}
             password: ${GRAFANA_PROMETHEUS_PASSWORD}
       scrape_configs:
-        # Scrape the API service within DigitalOcean internal network
+        # Scrape the API service via public HTTPS endpoint
         - job_name: 'api-internal'
+          scheme: https
           static_configs:
-            - targets: ['${API_INTERNAL_URL}']
+            - targets: ['${API_SCRAPE_TARGET}']
           metrics_path: '/v1/metrics'
           scrape_interval: 30s
