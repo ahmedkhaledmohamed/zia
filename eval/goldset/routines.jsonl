@@ -1,0 +1,1 @@
+{"id":"routine_01","prompt":"Design a bedtime routine for a 3-year-old who resists brushing teeth.","context":{"age":3},"expect":{"must_include":["teeth brushing","calming step"],"style":"stepwise"}}
