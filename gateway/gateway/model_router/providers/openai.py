@@ -15,7 +15,17 @@ class OpenAIClient:
             model=model, messages=msgs, max_tokens=max_tokens, temperature=temperature
         )
         out = resp.choices[0].message.content or ""
-        return {"provider":"openai", "model":model, "output_text": out}
+
+        # Extract usage information
+        usage = {}
+        if resp.usage:
+            usage = {
+                "prompt_tokens": resp.usage.prompt_tokens,
+                "completion_tokens": resp.usage.completion_tokens,
+                "total_tokens": resp.usage.total_tokens
+            }
+
+        return {"provider":"openai", "model":model, "output_text": out, "usage": usage}
 
     async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
         resp = await self.client.embeddings.create(model=model, input=texts)

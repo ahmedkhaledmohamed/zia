@@ -38,3 +38,14 @@ eval.run:
 
 eval.push:
 	python -m eval.export_metrics $(FILE) $(PUSHGW)
+
+# Step 14: Usage tracking
+usage.user:
+	@curl -s "localhost:8000/v1/users/$(USER_ID)/usage?days=$(DAYS)" | jq
+
+usage.admin:
+	@curl -s "localhost:8000/v1/admin/stats?days=$(DAYS)" | jq
+
+usage.db:
+	@docker compose exec db psql -U app -d parenting -c \
+		"SELECT user_id, COUNT(*) as runs, SUM(total_tokens) as tokens, SUM(cost_cents) as cost_cents FROM agent_runs GROUP BY user_id ORDER BY tokens DESC;"

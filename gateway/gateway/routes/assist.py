@@ -73,14 +73,43 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
                 yield ev
 
         elapsed = int((time.perf_counter()-start)*1000)
-        # naive cost placeholder (upgrade later from router metadata)
-        cost_cents = 1
-        # persist run metric
+
+        # Calculate cost from actual token usage
+        cost_cents = max(1, int(router_instance.total_tokens * 0.00005))
+
+        # Persist agent run with token tracking
         try:
-            rm = RunMetric(run_id=0, latency_ms=elapsed, cost_cents=cost_cents, model_meta={"mode": inp.mode})
+            agent_run = AgentRun(
+                user_id=inp.user_id,
+                graph=mode,
+                state={"goal": inp.goal, "mode": mode},
+                cost_cents=cost_cents,
+                duration_ms=elapsed,
+                input_tokens=router_instance.input_tokens,
+                output_tokens=router_instance.output_tokens,
+                total_tokens=router_instance.total_tokens,
+                models_used=router_instance.models_used
+            )
             with SessionLocal() as s:
-                s.add(rm); s.commit()
-        except Exception:
-            pass
+                s.add(agent_run)
+                s.commit()
+                s.refresh(agent_run)
+                run_id = agent_run.id
+
+            # Also persist run metric for backwards compatibility
+            rm = RunMetric(
+                run_id=run_id,
+                latency_ms=elapsed,
+                cost_cents=cost_cents,
+                model_meta={"mode": mode, "tokens": router_instance.total_tokens}
+            )
+            with SessionLocal() as s:
+                s.add(rm)
+                s.commit()
+        except Exception as e:
+            # Log but don't fail the request
+            import traceback
+            traceback.print_exc()
+
         yield json.dumps({"event":"done","elapsed_ms": elapsed})
     return StreamingResponse(event_gen(), media_type="text/event-stream")
