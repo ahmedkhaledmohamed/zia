@@ -10,6 +10,15 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - Kid-friendly meal suggestions based on family profile
 - Mediterranean and Italian cuisine focus
 
+### 📚 Knowledge Base & RAG
+- **39 embeddings** across 6 content types (recipes + parenting knowledge)
+- **Safety**: Choking hazards, home childproofing, emergency preparedness
+- **Discipline**: Positive strategies, time-outs, age-appropriate techniques
+- **Routines**: Bedtime routines for ages 0-10, sleep tips
+- **Development**: Comprehensive milestones (0-5 years) with red flags
+- **Tips**: Picky eating solutions, nutritional guidance
+- Semantic search across all knowledge with optional filtering by type
+
 ### 🧹 Chore Scheduling
 - Recurring chore scheduling with weekday patterns
 - 2-week planning with customizable time slots
@@ -107,10 +116,11 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
    make migrate
    ```
 
-5. **Seed database & ingest recipes**
+5. **Seed database & ingest knowledge**
    ```bash
    make seed_context
-   make ingest_recipes
+   docker compose exec api python -m gateway.rag.ingest
+   # This ingests 5 recipes + 34 parenting knowledge chunks (39 total embeddings)
    ```
 
 6. **Verify health**
@@ -177,6 +187,43 @@ Content-Type: application/json
 GET /v1/health
 ```
 
+### RAG Knowledge Search
+```bash
+# Search recipes
+GET /v1/rag/search/recipes?q=healthy%20dinner&k=3
+
+# Search parenting knowledge
+GET /v1/rag/search/knowledge?q=bedtime%20routine&k=3
+
+# Search knowledge by type (safety, discipline, routines, development, tips)
+GET /v1/rag/search/knowledge?q=choking%20hazards&kind=safety&k=2
+
+# Search all content
+GET /v1/rag/search/all?q=positive%20parenting&k=5
+```
+
+**Response**:
+```json
+{
+  "query": "bedtime routine",
+  "results": [
+    {
+      "meta": {
+        "doc_id": "bedtime-routine",
+        "chunk_index": 1,
+        "title": "Bedtime Routines by Age",
+        "kind": "routines",
+        "file": "routines/bedtime-routine.md",
+        "text": "**Duration**: 30-45 minutes..."
+      },
+      "distance": 0.83,
+      "kind": null
+    }
+  ],
+  "count": 1
+}
+```
+
 ## Development
 
 ### Makefile Commands
@@ -189,7 +236,7 @@ GET /v1/health
 | `make migrate` | Run database migrations |
 | `make seed` | Seed users and households |
 | `make seed_context` | Seed context data |
-| `make ingest_recipes` | Ingest recipes into vector DB |
+| `docker compose exec api python -m gateway.rag.ingest` | Ingest recipes + knowledge (39 embeddings) |
 | `make smoke_meals` | Test meals mode |
 | `make smoke_chores` | Test chores mode |
 | `make smoke_routines` | Test routines mode |
@@ -202,11 +249,19 @@ GET /v1/health
 parenting-assistant-platform/
 ├── gateway/                    # FastAPI application
 │   ├── gateway/
-│   │   ├── routes/            # API endpoints
+│   │   ├── routes/            # API endpoints (assist, feedback, rag, etc.)
 │   │   ├── orchestrator/      # Planner logic
 │   │   ├── model_router/      # LLM abstraction
 │   │   ├── tools/             # Recipes, chores, routines
 │   │   ├── rag/               # Vector search & ingestion
+│   │   ├── data/              # Content for RAG
+│   │   │   ├── seed/          # Parenting knowledge (markdown)
+│   │   │   │   ├── safety/    # Choking hazards, home safety
+│   │   │   │   ├── discipline/# Positive strategies, time-outs
+│   │   │   │   ├── routines/  # Bedtime, morning routines
+│   │   │   │   ├── development/# Milestones, red flags
+│   │   │   │   └── tips/      # Picky eating, nutrition
+│   │   │   └── recipes_seed.json  # Recipe data
 │   │   ├── safety/            # Policy engine
 │   │   ├── context/           # User context builder
 │   │   ├── observability/     # OpenTelemetry
@@ -306,6 +361,8 @@ GitHub Actions workflow runs on PR:
 - [x] Step 3: Meals planner with RAG
 - [x] Step 4: Safety, budgets, multi-mode
 - [x] Step 5: Feedback, evals, observability
+- [x] Step 11: Observability & Monitoring (Grafana Cloud, Prometheus metrics)
+- [x] Step 12: Data Ingestion & RAG Warm-Up (39 embeddings: recipes + parenting knowledge)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
 - [ ] Step 7+: Advanced features (chat history, personalization, etc.)
 
