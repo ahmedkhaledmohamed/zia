@@ -81,6 +81,6 @@ workers:
       - key: GRAFANA_PROMETHEUS_URL
         value: https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push
         scope: RUN_TIME
-      - key: API_INTERNAL_URL
-        value: api:8000
+      - key: API_SCRAPE_TARGET
+        value: parenting-assistant-platform-39b47.ondigitalocean.app
         scope: RUN_TIME
