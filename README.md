@@ -40,6 +40,10 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - Feedback API for user signals (up/down/edit)
 - Run metrics tracking (latency, cost, model metadata)
 - RAGAS evaluation harness for RAG quality
+- **Token usage tracking**: Per-request input/output/total token counts
+- **Cost analytics**: Real-time cost calculation based on actual usage
+- **Usage quotas**: Configurable monthly limits per user (default: 10 requests/month)
+- **Admin dashboard**: Web-based UI for monitoring platform usage and costs
 
 ### 🔄 Multi-Provider LLM Support
 - Anthropic Claude 3.5 Sonnet for planning
@@ -224,6 +228,74 @@ GET /v1/rag/search/all?q=positive%20parenting&k=5
 }
 ```
 
+### Usage Analytics
+
+```bash
+# Get user usage stats
+GET /v1/users/{user_id}/usage?days=30
+```
+
+**Response**:
+```json
+{
+  "user_id": 1,
+  "period_days": 30,
+  "total_runs": 5,
+  "total_tokens": 1780,
+  "input_tokens": 625,
+  "output_tokens": 1155,
+  "total_cost_cents": 5,
+  "total_cost_usd": 0.05,
+  "avg_tokens_per_run": 356.0,
+  "models_used": {
+    "openai/gpt-4o-mini": 10
+  }
+}
+```
+
+```bash
+# Get platform-wide admin stats
+GET /v1/admin/stats?days=30
+```
+
+**Response**:
+```json
+{
+  "period_days": 30,
+  "total_users": 15,
+  "total_runs": 247,
+  "total_tokens": 89234,
+  "total_cost_cents": 247,
+  "total_cost_usd": 2.47,
+  "top_users": [
+    {
+      "user_id": 1,
+      "total_tokens": 15620,
+      "total_cost_cents": 42,
+      "total_cost_usd": 0.42
+    }
+  ],
+  "models_breakdown": {
+    "openai/gpt-4o-mini": 380,
+    "anthropic/claude-3-5-sonnet-latest": 114
+  }
+}
+```
+
+### Admin Dashboard
+
+```bash
+# Web-based admin dashboard
+GET /v1/admin/dashboard
+```
+
+Access the admin dashboard at `http://localhost:8000/v1/admin/dashboard` to view:
+- Real-time platform metrics (users, requests, tokens, costs)
+- Top users by token usage
+- Model usage breakdown
+- Period selector (7/30/90 days)
+- Auto-refresh functionality
+
 ## Development
 
 ### Makefile Commands
@@ -242,6 +314,10 @@ GET /v1/rag/search/all?q=positive%20parenting&k=5
 | `make smoke_routines` | Test routines mode |
 | `make evals` | Run RAGAS evaluations |
 | `make tests` | Run pytest suite |
+| `make usage.user USER_ID=1 DAYS=30` | Query user usage stats |
+| `make usage.admin DAYS=30` | Query admin platform stats |
+| `make usage.db` | Direct database query for usage |
+| `make eval.run` | Run evaluation harness |
 
 ### Project Structure
 
@@ -301,6 +377,7 @@ RUN_BUDGET_CENTS_DEFAULT=10
 RUN_TOKEN_LIMIT_DEFAULT=2000
 SAFETY_ENABLE=true
 SAFETY_PII_REDACT=true
+USER_MONTHLY_QUOTA=10  # Monthly request limit per user
 ```
 
 ### Observability (Optional)
@@ -316,7 +393,9 @@ OTEL_SERVICE_ENV=dev
 ### Core Tables
 - **users**: Apple SSO authentication
 - **households**: Family profiles (adults, kids ages, allergies, cuisines)
-- **agent_runs**: Execution tracking (graph, state, cost, duration)
+- **agent_runs**: Execution tracking (graph, state, cost, duration, **token counts**, models used)
+  - `input_tokens`, `output_tokens`, `total_tokens`: Per-request token tracking
+  - `models_used`: JSON map of which models were called (e.g., `{"openai/gpt-4o-mini": 2}`)
 - **vectors**: pgvector embeddings for RAG
 
 ### Feedback & Metrics
@@ -363,6 +442,8 @@ GitHub Actions workflow runs on PR:
 - [x] Step 5: Feedback, evals, observability
 - [x] Step 11: Observability & Monitoring (Grafana Cloud, Prometheus metrics)
 - [x] Step 12: Data Ingestion & RAG Warm-Up (39 embeddings: recipes + parenting knowledge)
+- [x] Step 13: Evaluation Harness & Quality Scoring (LLM judge, benchmarks)
+- [x] Step 14: Token Tracking & Usage Analytics (cost monitoring, quotas, admin dashboard)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
 - [ ] Step 7+: Advanced features (chat history, personalization, etc.)
 
