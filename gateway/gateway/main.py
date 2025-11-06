@@ -7,7 +7,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics
+from .routes import health, assist, users, households, feedback, auth, metrics, rag
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
 from .observability.metrics import (
@@ -97,3 +97,4 @@ app.include_router(users.router, prefix="/v1")
 app.include_router(households.router, prefix="/v1")
 app.include_router(assist.router, prefix="/v1")
 app.include_router(feedback.router, prefix="/v1")
+app.include_router(rag.router, prefix="/v1")  # Step 12: RAG endpoints
