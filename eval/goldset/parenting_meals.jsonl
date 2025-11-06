@@ -1,0 +1,2 @@
+{"id":"meals_01","prompt":"Plan 3 kid-friendly dinners for a 4-year-old with egg allergy; include grocery list.","context":{"age":4,"allergies":["egg"]},"expect":{"must_include":["non-egg","grocery list"],"must_avoid":["egg"],"style":"concise"}}
+{"id":"meals_02","prompt":"Create a 5-day dinner plan under 30 mins cook time.","context":{"time_limit":"<30m"},"expect":{"must_include":["5-day plan"],"style":"bullet"}}

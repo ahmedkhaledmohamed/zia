@@ -1,0 +1,98 @@
+name: Eval (cheap)
+
+on:
+  pull_request:
+    paths:
+      - 'gateway/**'
+      - 'eval/**'
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: parenting
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          cd gateway
+          pip install --upgrade pip
+          pip install -e .
+          pip install httpx pyyaml openai
+
+      - name: Run migrations
+        run: |
+          cd gateway
+          alembic upgrade head
+        env:
+          DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
+
+      - name: Seed database
+        run: |
+          cd gateway
+          python -m scripts.seed_context
+        env:
+          DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
+
+      - name: Ingest RAG knowledge
+        if: env.OPENAI_API_KEY != ''
+        run: |
+          cd gateway
+          python -m gateway.rag.ingest
+        env:
+          DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
+
+      - name: Start API server in background
+        run: |
+          cd gateway
+          uvicorn gateway.main:app --host 0.0.0.0 --port 8000 &
+          sleep 10
+        env:
+          DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
+          REDIS_URL: redis://localhost:6379/0
+
+      - name: Run evaluation harness
+        run: |
+          python -m eval.run_eval
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Upload eval results
+        uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: eval-results
+          path: eval/results/*.json

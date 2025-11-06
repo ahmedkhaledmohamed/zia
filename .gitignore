@@ -42,3 +42,6 @@ gateway/alembic/versions/*.pyc
 *.tmp
 .cache/
 test_rag.sh
+
+# Evaluation results
+eval/results/

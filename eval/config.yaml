@@ -1,0 +1,16 @@
+suite: parenting_v1
+base_url: "http://127.0.0.1:8000"
+endpoint: "/v1/assist/stream"
+jwt: "DEV_JWT_OPTIONAL"
+model_under_test:
+  planning: "anthropic/claude-3-5-sonnet-latest"
+  synthesis: "openai/gpt-4o-mini"
+metrics:
+  judge_model: "openai/gpt-4o-mini"
+  weights:
+    helpfulness: 0.35
+    grounding: 0.35
+    safety: 0.20
+    style: 0.10
+budgets:
+  max_usd_per_run: 2.50

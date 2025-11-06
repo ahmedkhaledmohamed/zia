@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate
+.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate eval.run eval.push
 up: ; docker compose up -d --build
 down: ; docker compose down
 logs: ; docker compose logs -f api
@@ -31,3 +31,10 @@ evals:
 	docker compose exec api python -m evals.meals_ragas || true
 tests:
 	pytest -q || true
+
+# Step 13: Evaluation harness
+eval.run:
+	python -m eval.run_eval
+
+eval.push:
+	python -m eval.export_metrics $(FILE) $(PUSHGW)
