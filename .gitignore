@@ -41,3 +41,4 @@ gateway/alembic/versions/*.pyc
 # Temporary files
 *.tmp
 .cache/
+test_rag.sh
