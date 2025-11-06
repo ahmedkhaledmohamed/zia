@@ -11,6 +11,7 @@ from gateway.model_router import ModelRouter, GenerateParams
 from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_stream, plan_routines_stream
 from gateway.safety.engine import precheck, postcheck
 from gateway.rate_limit import rate_limiter
+from gateway.usage_limits import check_user_quota
 
 router = APIRouter(tags=["assist"])
 
@@ -40,6 +41,23 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
             yield json.dumps({"event":"refusal","data":pc["refusal_text"]})
             yield json.dumps({"event":"done","elapsed_ms": 0})
         return StreamingResponse(refusal_gen(), media_type="text/event-stream")
+
+    # Usage quota check
+    quota_status = check_user_quota(db, inp.user_id)
+    if not quota_status["allowed"]:
+        async def quota_exceeded_gen():
+            yield json.dumps({"event":"context","data":context})
+            yield json.dumps({
+                "event":"quota_exceeded",
+                "data":{
+                    "message": f"Monthly quota exceeded. You've used {quota_status['used']}/{quota_status['quota']} requests.",
+                    "quota": quota_status["quota"],
+                    "used": quota_status["used"],
+                    "reset_date": quota_status["reset_date"]
+                }
+            })
+            yield json.dumps({"event":"done","elapsed_ms": 0})
+        return StreamingResponse(quota_exceeded_gen(), media_type="text/event-stream")
 
     router_instance = ModelRouter()
 
