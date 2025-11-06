@@ -24,6 +24,10 @@ class AgentRun(Base):
     state: Mapped[dict] = mapped_column(JSON)
     cost_cents: Mapped[int] = mapped_column(Integer, default=0)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    models_used: Mapped[Optional[dict]] = mapped_column(JSON, default=None)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 # Optional ORM wrapper for vectors (we will mostly use SQL for ANN queries)

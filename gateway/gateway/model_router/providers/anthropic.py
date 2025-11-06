@@ -16,4 +16,14 @@ class AnthropicClient:
             temperature=temperature,
         )
         out = "".join([c.text for c in resp.content if hasattr(c, "text")])
-        return {"provider":"anthropic", "model":model, "output_text": out}
+
+        # Extract usage information
+        usage = {}
+        if resp.usage:
+            usage = {
+                "input_tokens": resp.usage.input_tokens,
+                "output_tokens": resp.usage.output_tokens,
+                "total_tokens": resp.usage.input_tokens + resp.usage.output_tokens
+            }
+
+        return {"provider":"anthropic", "model":model, "output_text": out, "usage": usage}

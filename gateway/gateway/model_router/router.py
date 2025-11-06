@@ -44,6 +44,12 @@ class ModelRouter:
         self.model_synthesis = os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini")
         self.token_limit = int(os.getenv("RUN_TOKEN_LIMIT_DEFAULT","2000"))
 
+        # Token tracking for the current run
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.total_tokens = 0
+        self.models_used = {}  # {provider/model: count}
+
     def _parse(self, spec: str) -> tuple[str, str]:
         # "openai/gpt-4o-mini" -> ("openai","gpt-4o-mini")
         parts = spec.split("/", 1)
@@ -74,13 +80,22 @@ class ModelRouter:
                 output_tokens = usage.get("output_tokens", 0) or usage.get("completion_tokens", 0)
                 total_tokens = usage.get("total_tokens", 0) or (input_tokens + output_tokens)
 
-                # Track tokens
+                # Track tokens in Prometheus
                 if input_tokens > 0:
                     llm_tokens_total.labels(provider=provider, model=model, token_type="input").inc(input_tokens)
                 if output_tokens > 0:
                     llm_tokens_total.labels(provider=provider, model=model, token_type="output").inc(output_tokens)
                 if total_tokens > 0:
                     llm_tokens_total.labels(provider=provider, model=model, token_type="total").inc(total_tokens)
+
+                # Track tokens in router instance for database persistence
+                self.input_tokens += input_tokens
+                self.output_tokens += output_tokens
+                self.total_tokens += total_tokens
+
+                # Track model usage
+                model_key = f"{provider}/{model}"
+                self.models_used[model_key] = self.models_used.get(model_key, 0) + 1
 
                 # Estimate cost (rough approximation - should be refined per model)
                 cost_usd = total_tokens * TOKEN_TO_CENT / 100
