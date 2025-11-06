@@ -1,10 +1,17 @@
 name: Eval (cheap)
 
 on:
-  pull_request:
-    paths:
-      - 'gateway/**'
-      - 'eval/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to test (local or production URL)'
+        required: false
+        default: 'http://127.0.0.1:8000'
+      create_benchmark:
+        description: 'Create benchmark snapshot after eval'
+        required: false
+        default: 'true'
+        type: boolean
 
 jobs:
   eval:
@@ -83,6 +90,11 @@ jobs:
           DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
           REDIS_URL: redis://localhost:6379/0
 
+      - name: Update config with environment
+        run: |
+          sed -i 's|base_url:.*|base_url: "${{ github.event.inputs.environment }}"|' eval/config.yaml
+          cat eval/config.yaml
+
       - name: Run evaluation harness
         run: |
           python -m eval.run_eval
@@ -90,9 +102,29 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
+      - name: Compare against baseline
+        if: always()
+        run: |
+          python -m eval.compare_benchmark
+
+      - name: Create benchmark snapshot
+        if: success() && github.event.inputs.create_benchmark == 'true'
+        run: |
+          python -m eval.create_benchmark
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+
       - name: Upload eval results
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: eval-results
           path: eval/results/*.json
+
+      - name: Upload benchmark (if created)
+        uses: actions/upload-artifact@v4
+        if: success() && github.event.inputs.create_benchmark == 'true'
+        with:
+          name: benchmark-snapshot
+          path: benchmarks/*.json

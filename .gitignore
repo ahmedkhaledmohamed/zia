@@ -45,3 +45,7 @@ test_rag.sh
 
 # Evaluation results
 eval/results/
+
+# Test scripts (temporary)
+test_production_eval.sh
+quick_eval.sh
