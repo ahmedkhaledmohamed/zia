@@ -123,6 +123,46 @@ curl -X POST https://your-api.com/v1/assist/stream \
 # Record result in benchmarks/YYYY-MM-DD-production-spot.json
 ```
 
+### Option 4: Automated CI Workflow (Recommended)
+
+Run the evaluation workflow manually from GitHub Actions to automatically create benchmarks:
+
+**Steps:**
+1. Go to **Actions** → **Eval (cheap)** in GitHub
+2. Click **Run workflow**
+3. Configure inputs:
+   - **Environment**: URL to test (default: `http://127.0.0.1:8000` for CI, or use production URL)
+   - **Create benchmark**: `true` to save benchmark snapshot
+4. Click **Run workflow**
+
+**What it does:**
+- ✅ Runs full evaluation suite against specified environment
+- 📊 Compares results against latest production baseline
+- 📈 Shows regression detection (latency/quality changes)
+- 💾 Creates benchmark snapshot in `benchmarks/YYYY-MM-DD-ci-{sha}.json`
+- 📦 Uploads artifacts for review
+
+**Comparison Output Example:**
+```
+============================================================
+📊 BENCHMARK COMPARISON
+============================================================
+Metric                         Current      Baseline     Change
+------------------------------------------------------------
+Avg Latency (ms)               11200        11572        -3.2%
+P95 Latency (ms)               12500        13067
+Quality Score                  0.94         0.92         +0.02
+Test Cases                     2
+============================================================
+✅ PASSED - Metrics within acceptable thresholds
+```
+
+**Thresholds:**
+- Latency regression: >15% increase → ⚠️ Warning
+- Quality drop: >0.10 decrease → ⚠️ Warning
+
+**Cost:** ~$0.10-0.25 per run (OpenAI API usage for LLM judge)
+
 ## When to Create Benchmarks
 
 ### Required
