@@ -3,6 +3,11 @@ region: tor1
 services:
   - name: api
     environment_slug: docker
+    github:
+      repo: ParentingAssistant/parenting-assistant-platform
+      branch: main
+      deploy_on_push: true
+    source_dir: gateway
     dockerfile_path: Dockerfile
     instance_size_slug: basic-xxs
     instance_count: 1
@@ -67,6 +72,10 @@ services:
 workers:
   - name: grafana-agent
     environment_slug: docker
+    github:
+      repo: ParentingAssistant/parenting-assistant-platform
+      branch: main
+      deploy_on_push: true
     instance_size_slug: basic-xxs
     instance_count: 1
     dockerfile_path: grafana/Dockerfile
@@ -88,6 +97,10 @@ workers:
   # Step 14: Online evaluation worker
   - name: eval-worker
     environment_slug: docker
+    github:
+      repo: ParentingAssistant/parenting-assistant-platform
+      branch: main
+      deploy_on_push: true
     instance_size_slug: basic-xxs
     instance_count: 1
     dockerfile_path: docker/worker/Dockerfile
