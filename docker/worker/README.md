@@ -19,10 +19,12 @@ In DigitalOcean App Platform:
 2. Select: **Worker**
 3. Configure:
    - **Name**: `eval-worker`
-   - **Source Directory**: `/gateway`
+   - **Source Directory**: `/` ⚠️ **IMPORTANT - repository root**
    - **Dockerfile Path**: `docker/worker/Dockerfile`
    - **Instance Size**: Basic (512MB RAM is sufficient)
    - **Instance Count**: 1
+
+**Critical**: The Source Directory MUST be `/` (repository root). This sets the Docker build context so the Dockerfile can access `gateway/pyproject.toml`, `gateway/gateway/`, and `gateway/alembic/` directories.
 
 ### 2. Environment Variables
 
@@ -46,8 +48,8 @@ After adding the component, deploy the app. The worker will:
 ## Local Testing
 
 ```bash
-# Build worker image
-docker build -f gateway/docker/worker/Dockerfile -t eval-worker .
+# Build worker image (from repository root)
+docker build -f docker/worker/Dockerfile -t eval-worker .
 
 # Run worker (requires Redis and Postgres)
 docker run --rm \

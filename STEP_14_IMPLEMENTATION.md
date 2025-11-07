@@ -150,13 +150,15 @@ In DigitalOcean App Platform:
 - Components → Add Component
 - Type: **Worker**
 - Name: `eval-worker`
-- Source Directory: `/gateway`
-- Dockerfile Path: `docker/worker/Dockerfile`
+- **Source Directory**: `/` ⚠️ **CRITICAL - repository root**
+- **Dockerfile Path**: `docker/worker/Dockerfile`
 - Instance Size: Basic (512MB RAM)
 - Instance Count: 1
 - Environment: Inherit from app (needs `OPENAI_API_KEY`, `REDIS_URL`, `DATABASE_URL`, `EVAL_JUDGE_MODEL`)
 
-See `gateway/docker/worker/README.md` for detailed deployment instructions.
+**Important**: Source Directory sets the Docker build context. It MUST be `/` (repository root) so the Dockerfile can access `gateway/pyproject.toml`, `gateway/gateway/`, and `gateway/alembic/` directories.
+
+See `docker/worker/README.md` for detailed deployment instructions.
 
 ### 4. Deploy Application
 ```bash

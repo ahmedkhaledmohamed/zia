@@ -5,6 +5,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y build-essential && rm -rf /var/lib/apt/lists/*
 
 # Copy and install Python dependencies
+# Build context is repository root (/), so use gateway/ prefix
 COPY gateway/pyproject.toml ./
 RUN pip install --upgrade pip && pip install -U pip-tools && pip install -e .
 
