@@ -84,3 +84,16 @@ workers:
       - key: API_SCRAPE_TARGET
         value: parenting-assistant-platform-39b47.ondigitalocean.app
         scope: RUN_TIME
+
+  # Step 14: Online evaluation worker
+  - name: eval-worker
+    environment_slug: docker
+    instance_size_slug: basic-xxs
+    instance_count: 1
+    dockerfile_path: docker/worker/Dockerfile
+    # Note: source_dir defaults to / (repo root) when not specified
+    envs:
+      # Inherits DATABASE_URL, REDIS_URL, OPENAI_API_KEY from app
+      - key: EVAL_JUDGE_MODEL
+        value: openai/gpt-4o-mini
+        scope: RUN_TIME
