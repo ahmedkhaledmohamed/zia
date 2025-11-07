@@ -19,10 +19,12 @@ In DigitalOcean App Platform:
 2. Select: **Worker**
 3. Configure:
    - **Name**: `eval-worker`
-   - **Source Directory**: `/gateway`
+   - **Source Directory**: `/gateway` ⚠️ **IMPORTANT**
    - **Dockerfile Path**: `docker/worker/Dockerfile`
    - **Instance Size**: Basic (512MB RAM is sufficient)
    - **Instance Count**: 1
+
+**Critical**: The Source Directory MUST be `/gateway` (not the root `/` or `/gateway/docker/worker`). This sets the build context so the Dockerfile can access `pyproject.toml`, `gateway/`, and `alembic/` directories.
 
 ### 2. Environment Variables
 
