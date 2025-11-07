@@ -2,7 +2,6 @@ name: parenting-assistant-api
 region: tor1
 services:
   - name: api
-    environment_slug: docker
     github:
       repo: ParentingAssistant/parenting-assistant-platform
       branch: main
@@ -71,7 +70,6 @@ services:
 
 workers:
   - name: grafana-agent
-    environment_slug: docker
     github:
       repo: ParentingAssistant/parenting-assistant-platform
       branch: main
@@ -96,7 +94,6 @@ workers:
 
   # Step 14: Online evaluation worker
   - name: eval-worker
-    environment_slug: docker
     github:
       repo: ParentingAssistant/parenting-assistant-platform
       branch: main
