@@ -98,10 +98,10 @@ workers:
       repo: ParentingAssistant/parenting-assistant-platform
       branch: main
       deploy_on_push: true
+    source_dir: .
     instance_size_slug: basic-xxs
     instance_count: 1
     dockerfile_path: docker/worker/Dockerfile
-    # Note: source_dir defaults to / (repo root) when not specified
     envs:
       # Inherits DATABASE_URL, REDIS_URL, OPENAI_API_KEY from app
       - key: EVAL_JUDGE_MODEL
