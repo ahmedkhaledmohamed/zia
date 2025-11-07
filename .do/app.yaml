@@ -103,7 +103,15 @@ workers:
     instance_count: 1
     dockerfile_path: docker/worker/Dockerfile
     envs:
-      # Inherits DATABASE_URL, REDIS_URL, OPENAI_API_KEY from app
+      # Required environment variables
+      - key: DATABASE_URL
+        scope: RUN_TIME
+      - key: REDIS_URL
+        scope: RUN_TIME
+      - key: OPENAI_API_KEY
+        scope: RUN_TIME
+      - key: ANTHROPIC_API_KEY
+        scope: RUN_TIME
       - key: EVAL_JUDGE_MODEL
         value: openai/gpt-4o-mini
         scope: RUN_TIME
