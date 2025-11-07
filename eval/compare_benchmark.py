@@ -12,15 +12,20 @@ import json
 import glob
 import sys
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Union, List
 
 # Thresholds for regression detection
 LATENCY_INCREASE_PCT = 15  # Fail if >15% slower
 QUALITY_DROP = 0.10         # Fail if score drops >0.10
 
 
-def load_latest_results() -> Optional[Dict[str, Any]]:
-    """Load the most recent eval results."""
+def load_latest_results() -> Optional[Union[List[Dict[str, Any]], Dict[str, Any]]]:
+    """Load the most recent eval results.
+
+    Returns either:
+    - List of test cases (current format from run_eval.py)
+    - Dict with test_cases key (legacy format)
+    """
     results_dir = Path(__file__).parent / "results"
     if not results_dir.exists():
         print("❌ No eval results found")
@@ -57,25 +62,36 @@ def load_baseline() -> Optional[Dict[str, Any]]:
     return baseline
 
 
-def calculate_metrics(results: Dict[str, Any]) -> Dict[str, float]:
-    """Extract metrics from eval results."""
-    cases = results.get("test_cases", [])
+def calculate_metrics(results) -> Dict[str, float]:
+    """Extract metrics from eval results.
+
+    Handles two formats:
+    1. List of test cases: [{case1}, {case2}, ...]
+    2. Dict with test_cases: {"test_cases": [...], "summary": {...}}
+    """
+    # Handle both list and dict formats
+    if isinstance(results, list):
+        cases = results
+    elif isinstance(results, dict):
+        cases = results.get("test_cases", [])
+    else:
+        return {"avg_latency_ms": 0, "avg_quality": 0, "test_count": 0, "p95_latency_ms": 0}
 
     if not cases:
-        return {"avg_latency_ms": 0, "avg_quality": 0}
+        return {"avg_latency_ms": 0, "avg_quality": 0, "test_count": 0, "p95_latency_ms": 0}
 
     latencies = [c.get("latency_ms", 0) for c in cases if "latency_ms" in c]
-    qualities = [c.get("quality_score", 0) for c in cases if "quality_score" in c]
+    qualities = [c.get("weighted", 0) for c in cases if "weighted" in c]
 
     return {
         "avg_latency_ms": sum(latencies) / len(latencies) if latencies else 0,
-        "p95_latency_ms": sorted(latencies)[int(len(latencies) * 0.95)] if latencies else 0,
+        "p95_latency_ms": sorted(latencies)[int(len(latencies) * 0.95)] if len(latencies) > 1 else (latencies[0] if latencies else 0),
         "avg_quality": sum(qualities) / len(qualities) if qualities else 0,
         "test_count": len(cases)
     }
 
 
-def compare(results: Dict[str, Any], baseline: Dict[str, Any]) -> bool:
+def compare(results: Union[List[Dict[str, Any]], Dict[str, Any]], baseline: Dict[str, Any]) -> bool:
     """Compare results against baseline. Returns True if within thresholds."""
     current = calculate_metrics(results)
     base = baseline.get("summary", {})
