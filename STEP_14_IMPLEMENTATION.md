@@ -149,9 +149,14 @@ Add the above env vars to DigitalOcean App Platform:
 In DigitalOcean App Platform:
 - Components → Add Component
 - Type: **Worker**
-- Source: Same repo
-- Run Command: `python -m gateway.eval.online_worker`
-- Environment: Inherit from app (needs `OPENAI_API_KEY`, `REDIS_URL`, `DATABASE_URL`)
+- Name: `eval-worker`
+- Source Directory: `/gateway`
+- Dockerfile Path: `docker/worker/Dockerfile`
+- Instance Size: Basic (512MB RAM)
+- Instance Count: 1
+- Environment: Inherit from app (needs `OPENAI_API_KEY`, `REDIS_URL`, `DATABASE_URL`, `EVAL_JUDGE_MODEL`)
+
+See `gateway/docker/worker/README.md` for detailed deployment instructions.
 
 ### 4. Deploy Application
 ```bash
