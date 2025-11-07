@@ -10,11 +10,16 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Union, List
 
 
-def load_latest_results() -> Optional[Dict[str, Any]]:
-    """Load the most recent eval results."""
+def load_latest_results() -> Optional[Union[List[Dict[str, Any]], Dict[str, Any]]]:
+    """Load the most recent eval results.
+
+    Returns either:
+    - List of test cases (current format from run_eval.py)
+    - Dict with test_cases key (legacy format)
+    """
     results_dir = Path(__file__).parent / "results"
     if not results_dir.exists():
         print("❌ No eval results found")
@@ -40,17 +45,29 @@ def load_config() -> Dict[str, Any]:
         return yaml.safe_load(f)
 
 
-def extract_benchmark(results: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, Any]:
-    """Extract benchmark data from eval results."""
-    cases = results.get("test_cases", [])
+def extract_benchmark(results: Union[List[Dict[str, Any]], Dict[str, Any]], config: Dict[str, Any]) -> Dict[str, Any]:
+    """Extract benchmark data from eval results.
+
+    Handles two formats:
+    1. List of test cases: [{case1}, {case2}, ...]
+    2. Dict with test_cases: {"test_cases": [...], "summary": {...}}
+    """
+    # Handle both list and dict formats
+    if isinstance(results, list):
+        cases = results
+    elif isinstance(results, dict):
+        cases = results.get("test_cases", [])
+    else:
+        cases = []
 
     # Calculate summary metrics
     latencies = [c.get("latency_ms", 0) for c in cases if "latency_ms" in c]
-    qualities = [c.get("quality_score", 0) for c in cases if "quality_score" in c]
+    # Use 'weighted' field which is what run_eval.py actually saves
+    qualities = [c.get("weighted", 0) for c in cases if "weighted" in c]
     costs = [c.get("cost_usd", 0) for c in cases if "cost_usd" in c]
 
     avg_latency = sum(latencies) / len(latencies) if latencies else 0
-    p95_latency = sorted(latencies)[int(len(latencies) * 0.95)] if latencies else 0
+    p95_latency = sorted(latencies)[int(len(latencies) * 0.95)] if len(latencies) > 1 else (latencies[0] if latencies else 0)
     avg_quality = sum(qualities) / len(qualities) if qualities else 0
     total_cost = sum(costs)
 
@@ -72,11 +89,11 @@ def extract_benchmark(results: Dict[str, Any], config: Dict[str, Any]) -> Dict[s
         "test_cases": [
             {
                 "id": c.get("id", "unknown"),
-                "description": c.get("prompt", "")[:50] + "...",
+                "description": c.get("prompt", "")[:50] + "..." if c.get("prompt") else "No description",
                 "mode": c.get("mode", "unknown"),
                 "metrics": {
                     "latency_ms": c.get("latency_ms", 0),
-                    "quality_score": c.get("quality_score", 0),
+                    "quality_score": c.get("weighted", 0),  # Use 'weighted' which is what run_eval.py saves
                     "cost_usd": c.get("cost_usd", 0)
                 }
             }
