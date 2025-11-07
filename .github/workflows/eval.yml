@@ -95,7 +95,17 @@ jobs:
           sed -i 's|base_url:.*|base_url: "${{ github.event.inputs.environment }}"|' eval/config.yaml
           cat eval/config.yaml
 
+      - name: Check API keys
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "⚠️  OPENAI_API_KEY is not set. Evaluation will be skipped."
+            echo "To run evaluations, add OPENAI_API_KEY to GitHub repository secrets."
+          else
+            echo "✅ API keys are configured. Running evaluation..."
+          fi
+
       - name: Run evaluation harness
+        if: env.OPENAI_API_KEY != ''
         run: |
           python -m eval.run_eval
         env:
@@ -103,12 +113,12 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
       - name: Compare against baseline
-        if: always()
+        if: always() && env.OPENAI_API_KEY != ''
         run: |
           python -m eval.compare_benchmark
 
       - name: Create benchmark snapshot
-        if: success() && github.event.inputs.create_benchmark == 'true'
+        if: success() && github.event.inputs.create_benchmark == 'true' && env.OPENAI_API_KEY != ''
         run: |
           python -m eval.create_benchmark
         env:
@@ -117,14 +127,14 @@ jobs:
 
       - name: Upload eval results
         uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.OPENAI_API_KEY != ''
         with:
           name: eval-results
           path: eval/results/*.json
 
       - name: Upload benchmark (if created)
         uses: actions/upload-artifact@v4
-        if: success() && github.event.inputs.create_benchmark == 'true'
+        if: success() && github.event.inputs.create_benchmark == 'true' && env.OPENAI_API_KEY != ''
         with:
           name: benchmark-snapshot
           path: benchmarks/*.json
