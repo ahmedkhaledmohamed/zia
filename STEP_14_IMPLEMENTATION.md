@@ -150,11 +150,13 @@ In DigitalOcean App Platform:
 - Components → Add Component
 - Type: **Worker**
 - Name: `eval-worker`
-- Source Directory: `/gateway`
-- Dockerfile Path: `docker/worker/Dockerfile`
+- **Source Directory**: `/gateway` ⚠️ Important!
+- **Dockerfile Path**: `docker/worker/Dockerfile`
 - Instance Size: Basic (512MB RAM)
 - Instance Count: 1
 - Environment: Inherit from app (needs `OPENAI_API_KEY`, `REDIS_URL`, `DATABASE_URL`, `EVAL_JUDGE_MODEL`)
+
+**Note**: Source directory must be `/gateway` (not `/gateway/docker/worker`) for correct build context.
 
 See `gateway/docker/worker/README.md` for detailed deployment instructions.
 

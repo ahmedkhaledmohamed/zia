@@ -24,6 +24,8 @@ In DigitalOcean App Platform:
    - **Instance Size**: Basic (512MB RAM is sufficient)
    - **Instance Count**: 1
 
+**Important**: The source directory must be `/gateway` (not `/gateway/docker/worker`) so the build context includes `pyproject.toml`, `gateway/`, and `alembic/`.
+
 ### 2. Environment Variables
 
 The worker inherits environment variables from the app. Required:

@@ -5,13 +5,14 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y build-essential && rm -rf /var/lib/apt/lists/*
 
 # Copy and install Python dependencies
-COPY gateway/pyproject.toml ./
+# Build context should be /gateway (parent of docker/worker/)
+COPY pyproject.toml ./
 RUN pip install --upgrade pip && pip install -U pip-tools && pip install -e .
 
 # Copy application code
-COPY gateway/gateway ./gateway
-COPY gateway/alembic.ini ./
-COPY gateway/alembic ./alembic
+COPY gateway ./gateway
+COPY alembic.ini ./
+COPY alembic ./alembic
 
 # Set environment
 ENV PYTHONUNBUFFERED=1
