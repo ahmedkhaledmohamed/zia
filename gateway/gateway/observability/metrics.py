@@ -116,6 +116,30 @@ rate_limit_hits_total = Counter(
     ["endpoint"]
 )
 
+# Step 14: Experiment and Safety Metrics
+experiment_assignments_total = Counter(
+    "experiment_assignments_total",
+    "Total experiment variant assignments",
+    ["experiment", "variant"]
+)
+
+moderation_blocks_total = Counter(
+    "moderation_blocks_total",
+    "Total requests blocked by safety guardrails",
+    ["reason"]  # medical, age_inappropriate, budget_exceeded
+)
+
+online_eval_scored_total = Counter(
+    "online_eval_scored_total",
+    "Total online evaluations scored",
+    ["model_plan"]  # Track by planning model
+)
+
+online_eval_queue_size = Gauge(
+    "online_eval_queue_size",
+    "Current size of online eval queue"
+)
+
 
 def get_metrics():
     """Return Prometheus metrics in text format."""
