@@ -42,8 +42,10 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - RAGAS evaluation harness for RAG quality
 - **Token usage tracking**: Per-request input/output/total token counts
 - **Cost analytics**: Real-time cost calculation based on actual usage
+- **Daily cost tracking**: Automatic tracking in Redis with Prometheus metrics
 - **Usage quotas**: Configurable monthly limits per user (default: 10 requests/month)
 - **Admin dashboard**: Web-based UI for monitoring platform usage and costs
+- **Admin endpoints**: Secure ops endpoints for experiments, health checks, and cost reporting
 
 ### 🔄 Multi-Provider LLM Support
 - Anthropic Claude 3.5 Sonnet for planning
@@ -296,6 +298,76 @@ Access the admin dashboard at `http://localhost:8000/v1/admin/dashboard` to view
 - Period selector (7/30/90 days)
 - Auto-refresh functionality
 
+### Admin Ops Endpoints (Allowlist Protected)
+
+Secure admin-only endpoints for operational monitoring:
+
+```bash
+# View experiment configuration and sampling rates
+GET /v1/admin/experiments
+Authorization: Bearer <JWT>
+```
+
+**Response**:
+```json
+{
+  "experiments": {
+    "sonnet4_test": {
+      "name": "sonnet4_test",
+      "variants": [...],
+      "traffic_pct": 10.0
+    }
+  },
+  "online_eval_sample_pct": 0.05,
+  "variant_counts": {}
+}
+```
+
+```bash
+# Comprehensive health checks (DB, Redis, providers)
+GET /v1/admin/healthz
+Authorization: Bearer <JWT>
+```
+
+**Response**:
+```json
+{
+  "status": "ok",
+  "checks": {
+    "db": true,
+    "redis": true,
+    "providers": {
+      "openai": true,
+      "anthropic": true,
+      "together": false
+    },
+    "response_time_ms": 42.3
+  }
+}
+```
+
+```bash
+# Daily cost aggregation from Redis
+GET /v1/admin/costs?days=14
+Authorization: Bearer <JWT>
+```
+
+**Response**:
+```json
+{
+  "days": 14,
+  "total_usd": 12.3456,
+  "daily": [
+    {"date": "2025-11-08", "usd": 0.8234},
+    {"date": "2025-11-07", "usd": 0.9012}
+  ]
+}
+```
+
+**Security**: All `/v1/admin/*` endpoints require:
+1. Valid JWT authentication
+2. User ID must be in `ADMIN_ALLOWLIST_USER_IDS` environment variable
+
 ## Development
 
 ### Makefile Commands
@@ -380,6 +452,12 @@ SAFETY_PII_REDACT=true
 USER_MONTHLY_QUOTA=10  # Monthly request limit per user
 ```
 
+### Admin & Operations
+```bash
+ADMIN_ALLOWLIST_USER_IDS=1,2  # Comma-separated list of admin user IDs
+ONLINE_EVAL_SAMPLE_PCT=0.05   # Percentage of requests to evaluate (Step 14)
+```
+
 ### Observability (Optional)
 ```bash
 OTEL_ENABLE=true
@@ -444,6 +522,7 @@ GitHub Actions workflow runs on PR:
 - [x] Step 12: Data Ingestion & RAG Warm-Up (39 embeddings: recipes + parenting knowledge)
 - [x] Step 13: Evaluation Harness & Quality Scoring (LLM judge, benchmarks)
 - [x] Step 14: Token Tracking & Usage Analytics (cost monitoring, quotas, admin dashboard)
+- [x] Step 15: Admin & Ops Endpoints (experiments, health checks, daily cost tracking)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
 - [ ] Step 7+: Advanced features (chat history, personalization, etc.)
 
