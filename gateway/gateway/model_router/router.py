@@ -5,6 +5,7 @@ import time
 
 from .providers.openai import OpenAIClient
 from .providers.anthropic import AnthropicClient
+from .providers.oss import OSSClient
 from gateway.observability.spans import aspan
 from gateway.observability.metrics import (
     llm_requests_total,
@@ -17,7 +18,7 @@ from gateway.observability.logging import get_logger
 
 logger = get_logger(__name__)
 
-ProviderName = Literal["openai","anthropic","together","hf"]
+ProviderName = Literal["openai","anthropic","together","hf","oss","oss_hf_api","oss_hf_endpoint","oss_tgi","oss_together"]
 
 class GenerateParams(BaseModel):
     system: Optional[str] = None
@@ -40,6 +41,7 @@ class ModelRouter:
     def __init__(self):
         self.openai = OpenAIClient(api_key=os.getenv("OPENAI_API_KEY"))
         self.anthropic = AnthropicClient(api_key=os.getenv("ANTHROPIC_API_KEY"))
+        self.oss = OSSClient(api_key=os.getenv("HF_API_TOKEN") or os.getenv("TOGETHER_API_KEY"))
         self.model_planning = os.getenv("MODEL_PLANNING", "anthropic/claude-3-5-sonnet-latest")
         self.model_synthesis = os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini")
         self.token_limit = int(os.getenv("RUN_TOKEN_LIMIT_DEFAULT","2000"))
@@ -71,6 +73,8 @@ class ModelRouter:
                     result = await self.anthropic.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
                 elif provider == "openai":
                     result = await self.openai.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
+                elif provider.startswith("oss"):
+                    result = await self.oss.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
                 else:
                     result = {"provider":"stub","model":"stub-0","output_text":"(stubbed provider)"}
 
@@ -164,4 +168,6 @@ class ModelRouter:
             provider, m = self._parse(model)
             if provider == "openai":
                 return await self.openai.embed(m, texts)
-            raise NotImplementedError("Embedding only wired for OpenAI.")
+            elif provider.startswith("oss") or provider == "hf":
+                return await self.oss.embed(m, texts)
+            raise NotImplementedError(f"Embedding not supported for provider: {provider}")
