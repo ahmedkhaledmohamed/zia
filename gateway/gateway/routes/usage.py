@@ -175,6 +175,7 @@ async def admin_dashboard():
         .refresh-btn:hover { background: #0077ed; }
         .status-healthy { color: #34c759; }
         .status-warning { color: #ff9500; }
+        .status-error { color: #ff3b30; }
         .period-selector {
             display: inline-block;
             margin-left: 16px;
@@ -191,6 +192,40 @@ async def admin_dashboard():
             color: #1d1d1f;
             cursor: pointer;
         }
+        .health-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .health-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px;
+            background: #f5f5f7;
+            border-radius: 8px;
+        }
+        .health-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .health-dot.ok { background: #34c759; }
+        .health-dot.error { background: #ff3b30; }
+        .cost-table { font-size: 13px; }
+        .cost-table td { padding: 8px 12px; }
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            background: #f5f5f7;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1d1d1f;
+        }
+        .badge.active { background: #34c759; color: white; }
     </style>
 </head>
 <body>
@@ -198,7 +233,7 @@ async def admin_dashboard():
         <h1>📊 Admin Dashboard</h1>
         <p class="subtitle">Platform usage and cost monitoring</p>
 
-        <button class="refresh-btn" onclick="loadStats()">Refresh Data</button>
+        <button class="refresh-btn" onclick="loadAll()">Refresh Data</button>
         <div class="period-selector">
             <label>Period:</label>
             <select id="periodSelect" onchange="loadStats()">
@@ -227,6 +262,61 @@ async def admin_dashboard():
                 <div class="metric-value" id="totalCost">-</div>
                 <div class="metric-subtext" id="avgCost"></div>
             </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">System Health</h2>
+            <div class="health-grid">
+                <div class="health-item">
+                    <div class="health-dot" id="healthDb"></div>
+                    <span>Database</span>
+                </div>
+                <div class="health-item">
+                    <div class="health-dot" id="healthRedis"></div>
+                    <span>Redis</span>
+                </div>
+                <div class="health-item">
+                    <div class="health-dot" id="healthOpenAI"></div>
+                    <span>OpenAI</span>
+                </div>
+                <div class="health-item">
+                    <div class="health-dot" id="healthAnthropic"></div>
+                    <span>Anthropic</span>
+                </div>
+            </div>
+            <p style="margin-top:12px;font-size:13px;color:#86868b;">
+                Overall: <span id="healthStatus" class="status-healthy">●</span>
+                <span id="healthStatusText">Healthy</span>
+                <span style="margin-left:16px;">Response time: <strong id="healthResponseTime">-</strong></span>
+            </p>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Experiments & Config</h2>
+            <p style="font-size:14px;color:#1d1d1f;margin-bottom:8px;">
+                <strong>Online Eval Sampling:</strong> <span id="evalSamplePct">-</span>%
+            </p>
+            <p style="font-size:14px;color:#1d1d1f;">
+                <strong>Active Experiments:</strong> <span id="activeExperiments">-</span>
+            </p>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">Daily Costs (Last 14 Days)</h2>
+            <table class="cost-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Cost (USD)</th>
+                    </tr>
+                </thead>
+                <tbody id="dailyCostsTable">
+                    <tr><td colspan="2" style="text-align:center;color:#86868b;">Loading...</td></tr>
+                </tbody>
+            </table>
+            <p style="margin-top:12px;font-size:14px;color:#1d1d1f;">
+                <strong>14-Day Total:</strong> $<span id="dailyCostsTotal">-</span>
+            </p>
         </div>
 
         <div class="section">
@@ -298,14 +388,169 @@ async def admin_dashboard():
             document.getElementById('modelsTable').innerHTML = modelsHtml || '<tr><td colspan="2" style="text-align:center;color:#86868b;">No data</td></tr>';
         }
 
-        // Load stats on page load
-        loadStats();
+        async function loadHealth() {
+            try {
+                const response = await fetch('/v1/admin/dashboard/health');
+                const data = await response.json();
+
+                // Update health indicators
+                document.getElementById('healthDb').className = 'health-dot ' + (data.checks.db ? 'ok' : 'error');
+                document.getElementById('healthRedis').className = 'health-dot ' + (data.checks.redis ? 'ok' : 'error');
+                document.getElementById('healthOpenAI').className = 'health-dot ' + (data.checks.providers.openai ? 'ok' : 'error');
+                document.getElementById('healthAnthropic').className = 'health-dot ' + (data.checks.providers.anthropic ? 'ok' : 'error');
+
+                // Update overall status
+                const isHealthy = data.status === 'ok';
+                const statusEl = document.getElementById('healthStatus');
+                statusEl.className = isHealthy ? 'status-healthy' : 'status-error';
+                document.getElementById('healthStatusText').textContent = isHealthy ? 'Healthy' : 'Degraded';
+                document.getElementById('healthResponseTime').textContent = data.checks.response_time_ms.toFixed(1) + 'ms';
+            } catch (err) {
+                console.error('Failed to load health:', err);
+            }
+        }
+
+        async function loadExperiments() {
+            try {
+                const response = await fetch('/v1/admin/dashboard/experiments');
+                const data = await response.json();
+
+                document.getElementById('evalSamplePct').textContent = (data.online_eval_sample_pct * 100).toFixed(1);
+                const experimentCount = Object.keys(data.experiments || {}).length;
+                document.getElementById('activeExperiments').textContent = experimentCount;
+            } catch (err) {
+                console.error('Failed to load experiments:', err);
+            }
+        }
+
+        async function loadDailyCosts() {
+            try {
+                const response = await fetch('/v1/admin/dashboard/costs?days=14');
+                const data = await response.json();
+
+                // Update table
+                const costsHtml = data.daily.map(d => `
+                    <tr>
+                        <td>${d.date}</td>
+                        <td>$${d.usd.toFixed(4)}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('dailyCostsTable').innerHTML = costsHtml || '<tr><td colspan="2" style="text-align:center;color:#86868b;">No data</td></tr>';
+
+                // Update total
+                document.getElementById('dailyCostsTotal').textContent = data.total_usd.toFixed(4);
+            } catch (err) {
+                console.error('Failed to load daily costs:', err);
+            }
+        }
+
+        async function loadAll() {
+            await Promise.all([
+                loadStats(),
+                loadHealth(),
+                loadExperiments(),
+                loadDailyCosts()
+            ]);
+        }
+
+        // Load all data on page load
+        loadAll();
     </script>
 </body>
 </html>
     """
 
     return HTMLResponse(content=html)
+
+
+@router.get("/admin/dashboard/health")
+async def dashboard_health():
+    """Dashboard-specific health check endpoint (no auth required)."""
+    import os
+    import time
+    import redis
+    from gateway.db.session import engine
+
+    checks = {
+        "db": False,
+        "redis": False,
+        "providers": {},
+        "response_time_ms": None
+    }
+    t0 = time.perf_counter()
+
+    # Database check
+    try:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+        checks["db"] = True
+    except Exception:
+        pass
+
+    # Redis check
+    try:
+        r = redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+        r.ping()
+        checks["redis"] = True
+    except Exception:
+        pass
+
+    # Provider keys presence check
+    checks["providers"] = {
+        "openai": bool(os.getenv("OPENAI_API_KEY")),
+        "anthropic": bool(os.getenv("ANTHROPIC_API_KEY")),
+        "together": bool(os.getenv("TOGETHER_API_KEY")),
+    }
+
+    checks["response_time_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+
+    # Determine overall status
+    status = "ok" if all([checks["db"], checks["redis"]]) else "degraded"
+
+    return {"status": status, "checks": checks}
+
+
+@router.get("/admin/dashboard/experiments")
+async def dashboard_experiments():
+    """Dashboard-specific experiments endpoint (no auth required)."""
+    import os
+    from gateway.experiments.config import load_experiments
+
+    exps = load_experiments()
+    sampling = float(os.getenv("ONLINE_EVAL_SAMPLE_PCT", "0.0"))
+
+    return {
+        "experiments": {k: e.model_dump() for k, e in exps.items()},
+        "online_eval_sample_pct": sampling,
+        "variant_counts": {}
+    }
+
+
+@router.get("/admin/dashboard/costs")
+async def dashboard_costs(days: int = Query(14, description="Number of days to look back")):
+    """Dashboard-specific costs endpoint (no auth required)."""
+    import os
+    import redis
+    from datetime import datetime, timedelta, timezone
+
+    r = redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+    today = datetime.now(timezone.utc).date()
+    series = []
+    total = 0.0
+
+    for i in range(days - 1, -1, -1):
+        d = today - timedelta(days=i)
+        k = f"cost:{d.isoformat()}"
+        v = r.get(k)
+        usd = float(v) if v is not None else 0.0
+        total += usd
+        series.append({"date": d.isoformat(), "usd": round(usd, 6)})
+
+    return {
+        "days": days,
+        "total_usd": round(total, 4),
+        "daily": series
+    }
 
 
 @router.get("/admin/stats")
