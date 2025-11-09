@@ -181,6 +181,74 @@ http_request_duration_seconds{endpoint="/v1/admin/healthz"} > 1
 ✅ Redis cost tracking active on every request
 ✅ Documentation complete
 ✅ Environment variables documented
+✅ **Production deployment verified and tested**
+
+## ✨ Production Verification (2025-11-09)
+
+All admin endpoints have been successfully deployed and tested in production:
+
+### Environment Configuration
+- **Environment**: DigitalOcean App Platform
+- **URL**: `https://parenting-assistant-platform-39b47.ondigitalocean.app`
+- **Admin Users**: User IDs `1,2` (configured via `ADMIN_ALLOWLIST_USER_IDS`)
+- **JWT Keys**: Properly configured and functional
+
+### Test Results
+
+#### ✅ `/v1/admin/healthz`
+```json
+{
+  "status": "ok",
+  "checks": {
+    "db": true,
+    "redis": true,
+    "providers": {
+      "openai": true,
+      "anthropic": true,
+      "together": false
+    },
+    "response_time_ms": 1006.39
+  }
+}
+```
+
+#### ✅ `/v1/admin/experiments`
+```json
+{
+  "experiments": {},
+  "online_eval_sample_pct": 0.0,
+  "variant_counts": {}
+}
+```
+
+#### ✅ `/v1/admin/costs?days=7`
+```json
+{
+  "days": 7,
+  "total_usd": 0.0,
+  "daily": [
+    {"date": "2025-11-03", "usd": 0.0},
+    {"date": "2025-11-04", "usd": 0.0},
+    ...
+  ]
+}
+```
+
+#### ✅ Access Control Verified
+- Admin users (1,2): **Access granted**
+- Non-admin users (e.g., 999): **Access denied** with `{"detail":"Admin only"}`
+
+### Production Deployment Notes
+
+**Issues Resolved:**
+1. JWT keys required proper formatting (newlines as `\n`) in DigitalOcean environment variables
+2. `ADMIN_ALLOWLIST_USER_IDS` must use numeric user IDs (e.g., `1,2`), not Apple sub identifiers
+
+**Current Status:**
+- All endpoints operational
+- Cost tracking active and ready
+- Access control enforced
+- Prometheus metrics exported
 
 ## 🚀 Next Steps
 
