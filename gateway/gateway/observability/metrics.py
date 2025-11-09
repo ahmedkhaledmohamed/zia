@@ -140,6 +140,12 @@ online_eval_queue_size = Gauge(
     "Current size of online eval queue"
 )
 
+# Step 15: Daily cost tracking
+cost_total_usd_today = Gauge(
+    "cost_total_usd_today",
+    "Total USD model cost for today"
+)
+
 
 def get_metrics():
     """Return Prometheus metrics in text format."""
