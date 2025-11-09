@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends, Body
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import asyncio, json, time, os, random
+from datetime import datetime, timezone
 from pydantic import BaseModel
+import redis
 
 from gateway.db.session import SessionLocal
 from gateway.db.models import RunMetric, AgentRun
@@ -18,13 +20,29 @@ from gateway.experiments.config import load_experiments
 from gateway.experiments.bucketer import bucket
 from gateway.safety.moderation import ensure_safe_prompt, enforce_budget
 from gateway.eval.queue import enqueue_eval
-from gateway.observability.metrics import experiment_assignments_total, moderation_blocks_total
+from gateway.observability.metrics import experiment_assignments_total, moderation_blocks_total, cost_total_usd_today
 
 router = APIRouter(tags=["assist"])
 
 # Load experiments at module level
 EXPERIMENTS = load_experiments()
 ONLINE_EVAL_SAMPLE_PCT = float(os.getenv("ONLINE_EVAL_SAMPLE_PCT", "0.05"))
+
+# Step 15: Redis helper for cost tracking
+def _redis():
+    """Get Redis client for cost tracking."""
+    return redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+
+def _incr_cost(cost_usd: float):
+    """Increment daily cost counter in Redis and update Prometheus gauge."""
+    try:
+        k = "cost:" + datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        r = _redis()
+        new_total = r.incrbyfloat(k, round(cost_usd, 6))
+        # Update Prometheus gauge with new total
+        cost_total_usd_today.set(float(new_total))
+    except Exception:
+        pass  # Don't fail requests if Redis cost tracking fails
 
 def get_db():
     db = SessionLocal()
@@ -176,6 +194,9 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
 
         # Calculate cost from actual token usage
         cost_cents = max(1, int(router_instance.total_tokens * 0.00005))
+
+        # Step 15: Track daily cost in Redis
+        _incr_cost(cost_cents / 100.0)
 
         # Persist agent run with token tracking
         try:
