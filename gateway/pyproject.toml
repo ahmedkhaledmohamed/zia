@@ -29,6 +29,10 @@ dependencies = [
   "structlog>=24.1",
   "prometheus-client>=0.19",
   "requests>=2.32.3",
+  "pypdf>=4.2.0",
+  "unstructured>=0.15.9",
+  "numpy>=1.26.4",
+  "tiktoken>=0.7.0",
 ]
 
 [project.optional-dependencies]
