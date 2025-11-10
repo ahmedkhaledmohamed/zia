@@ -8,6 +8,10 @@ seed: ; docker compose exec api python -m scripts.seed
 seed_context: ; docker compose exec api python -m scripts.seed_context
 ingest_recipes: ; docker compose exec api python -m gateway.rag.ingest
 
+# Step 16: RAG Ingestion v2
+rag.ingest:
+	@INGEST_SRC=${SRC:-gateway/data/seed} docker compose exec -e INGEST_SRC api python -m gateway.rag.ingest
+
 # Step 8: Production-like deployment
 run-prod: ; docker compose -f docker-compose.yml up -d --build api
 

@@ -1,87 +1,96 @@
-from sqlalchemy import text
-from gateway.db.session import engine
-from typing import List, Dict, Optional
+"""
+RAG retrieval helper using pgvector similarity search.
+"""
+
+import os
+import psycopg
+from typing import List, Dict, Any, Optional
 
 
-def search_recipes(query_vec: list[float], k: int = 8) -> list[Dict]:
+def connect():
+    """Get database connection."""
+    dsn = os.getenv("DATABASE_URL")
+    # Strip SQLAlchemy-style driver prefix if present
+    if dsn and dsn.startswith("postgresql+psycopg://"):
+        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
+    return psycopg.connect(dsn, autocommit=True)
+
+
+def search_by_embedding(
+    query_emb: list[float],
+    k: int = 5,
+    domain: str | None = None
+) -> list[dict]:
+    """
+    Search for similar documents using vector similarity.
+
+    Args:
+        query_emb: Query embedding vector
+        k: Number of results to return
+        domain: Optional domain filter (e.g., "meal_planning", "sleep")
+
+    Returns:
+        List of results with content, metadata, and distance
+    """
+    where = "TRUE"
+    params: List[Any] = [query_emb, k]
+
+    if domain:
+        where = "meta->>'domain' = %s"
+        params = [domain, query_emb, k]
+
+    sql = f"""
+        SELECT content, meta, (embedding <-> %s::vector) AS distance
+        FROM rag_documents
+        WHERE {where}
+        ORDER BY embedding <-> %s::vector
+        LIMIT %s
+    """
+
+    with connect().cursor() as cur:
+        if domain:
+            cur.execute(sql, (query_emb, domain, query_emb, k))
+        else:
+            cur.execute(sql, (query_emb, query_emb, k))
+        rows = cur.fetchall()
+
+    return [
+        {
+            "content": r[0],
+            "meta": r[1],
+            "distance": float(r[2])
+        }
+        for r in rows
+    ]
+
+
+# Backward compatibility functions for existing code
+def search_recipes(query_emb: list[float], k: int = 5) -> list[dict]:
     """Search for recipes using vector similarity."""
-    sql = """
-    SELECT meta, (cast(embedding as vector) <-> cast(:q as vector)) AS dist
-    FROM vectors
-    WHERE kind='recipe'
-    ORDER BY cast(embedding as vector) <-> cast(:q as vector)
-    LIMIT :k
-    """
-    q = f"[{','.join(map(str, query_vec))}]"
-    out = []
-    with engine.begin() as conn:
-        rows = conn.execute(text(sql), {"q": q, "k": k}).mappings()
-        for r in rows:
-            out.append({"meta": r["meta"], "distance": float(r["dist"])})
-    return out
+    return search_by_embedding(query_emb, k=k, domain="meal_planning")
 
 
-def search_knowledge(query_vec: list[float], k: int = 5, kind: Optional[str] = None) -> list[Dict]:
-    """
-    Search for parenting knowledge using vector similarity.
+def search_knowledge(query_emb: list[float], k: int = 5, kind: str | None = None) -> list[dict]:
+    """Search for parenting knowledge using vector similarity."""
+    results = search_by_embedding(query_emb, k=k)
 
-    Args:
-        query_vec: Query embedding vector
-        k: Number of results to return
-        kind: Optional filter by content type (safety, discipline, routines, development, tips)
-
-    Returns:
-        List of matching knowledge chunks with metadata and distance
-    """
+    # Filter by kind if specified
     if kind:
-        sql = """
-        SELECT meta, (cast(embedding as vector) <-> cast(:q as vector)) AS dist
-        FROM vectors
-        WHERE kind = :kind
-        ORDER BY cast(embedding as vector) <-> cast(:q as vector)
-        LIMIT :k
-        """
-        params = {"q": f"[{','.join(map(str, query_vec))}]", "k": k, "kind": kind}
-    else:
-        # Search across all knowledge types (exclude recipes)
-        sql = """
-        SELECT meta, (cast(embedding as vector) <-> cast(:q as vector)) AS dist
-        FROM vectors
-        WHERE kind != 'recipe'
-        ORDER BY cast(embedding as vector) <-> cast(:q as vector)
-        LIMIT :k
-        """
-        params = {"q": f"[{','.join(map(str, query_vec))}]", "k": k}
+        results = [r for r in results if r.get("meta", {}).get("domain") == kind]
 
-    out = []
-    with engine.begin() as conn:
-        rows = conn.execute(text(sql), params).mappings()
-        for r in rows:
-            out.append({"meta": r["meta"], "distance": float(r["dist"])})
-    return out
+    # Add 'kind' field for compatibility
+    for r in results:
+        r["kind"] = r.get("meta", {}).get("domain", "general")
+
+    return results
 
 
-def search_all(query_vec: list[float], k: int = 10) -> list[Dict]:
-    """
-    Search across all content types (recipes + knowledge).
+def search_all(query_emb: list[float], k: int = 10) -> list[dict]:
+    """Search across all content using vector similarity."""
+    results = search_by_embedding(query_emb, k=k)
 
-    Args:
-        query_vec: Query embedding vector
-        k: Number of results to return
+    # Add 'kind' field for compatibility
+    for r in results:
+        r["kind"] = r.get("meta", {}).get("domain", "general")
 
-    Returns:
-        List of matching content with metadata and distance
-    """
-    sql = """
-    SELECT meta, kind, (cast(embedding as vector) <-> cast(:q as vector)) AS dist
-    FROM vectors
-    ORDER BY cast(embedding as vector) <-> cast(:q as vector)
-    LIMIT :k
-    """
-    q = f"[{','.join(map(str, query_vec))}]"
-    out = []
-    with engine.begin() as conn:
-        rows = conn.execute(text(sql), {"q": q, "k": k}).mappings()
-        for r in rows:
-            out.append({"meta": r["meta"], "kind": r["kind"], "distance": float(r["dist"])})
-    return out
+    return results
