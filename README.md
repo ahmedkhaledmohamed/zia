@@ -10,14 +10,18 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - Kid-friendly meal suggestions based on family profile
 - Mediterranean and Italian cuisine focus
 
-### 📚 Knowledge Base & RAG
-- **39 embeddings** across 6 content types (recipes + parenting knowledge)
-- **Safety**: Choking hazards, home childproofing, emergency preparedness
-- **Discipline**: Positive strategies, time-outs, age-appropriate techniques
-- **Routines**: Bedtime routines for ages 0-10, sleep tips
-- **Development**: Comprehensive milestones (0-5 years) with red flags
-- **Tips**: Picky eating solutions, nutritional guidance
-- Semantic search across all knowledge with optional filtering by type
+### 📚 Knowledge Base & RAG (Step 16)
+- **15 document chunks** across 5 parenting domains using pgvector
+- **OpenAI text-embedding-3-large** embeddings (3072 dimensions)
+- **Safety**: Feeding safety, choking hazards, age-appropriate foods
+- **Development**: Developmental milestones across age groups
+- **Discipline**: Positive discipline strategies and techniques
+- **Routines**: Bedtime routines for toddlers with sleep tips
+- **Tips**: Picky eating solutions and nutritional guidance
+- **Meals**: Quick healthy dinners and meal planning ideas
+- Idempotent ingestion pipeline with word-based chunking (900 words, 150 overlap)
+- Semantic search with L2 distance and optional domain filtering
+- Backward compatible with existing recipe search functions
 
 ### 🧹 Chore Scheduling
 - Recurring chore scheduling with weekday patterns
@@ -127,9 +131,9 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 
 5. **Seed database & ingest knowledge**
    ```bash
-   make seed_context
+   make seed
    docker compose exec api python -m gateway.rag.ingest
-   # This ingests 5 recipes + 34 parenting knowledge chunks (39 total embeddings)
+   # This ingests 6 markdown files → 15 chunks across parenting domains
    ```
 
 6. **Verify health**
@@ -382,8 +386,8 @@ Authorization: Bearer <JWT>
 | `make logs` | Tail API logs |
 | `make migrate` | Run database migrations |
 | `make seed` | Seed users and households |
-| `make seed_context` | Seed context data |
-| `docker compose exec api python -m gateway.rag.ingest` | Ingest recipes + knowledge (39 embeddings) |
+| `make rag.ingest` | Ingest knowledge base (6 files → 15 chunks) |
+| `make rag.ingest SRC=path/to/docs` | Ingest from custom directory |
 | `make smoke_meals` | Test meals mode |
 | `make smoke_chores` | Test chores mode |
 | `make smoke_routines` | Test routines mode |
@@ -449,7 +453,14 @@ TOGETHER_API_KEY=tgp_...       # Optional (free tier OSS models)
 # Proprietary models
 MODEL_PLANNING=openai/gpt-4o-mini
 MODEL_SYNTHESIS=openai/gpt-4o-mini
-EMBEDDING_MODEL=openai/text-embedding-3-large
+EMBEDDING_MODEL=text-embedding-3-large  # Note: no provider prefix
+
+# RAG Ingestion (Step 16)
+EMBEDDING_PROVIDER=openai
+EMBEDDING_DIM=3072
+INGEST_CHUNK_SIZE=900
+INGEST_CHUNK_OVERLAP=150
+INGEST_MIN_WORDS=15
 
 # Open-source models (use oss/ prefix)
 # MODEL_SYNTHESIS=oss/meta-llama/Llama-3.1-8B-Instruct-Turbo
@@ -500,7 +511,11 @@ OTEL_SERVICE_ENV=dev
 - **agent_runs**: Execution tracking (graph, state, cost, duration, **token counts**, models used)
   - `input_tokens`, `output_tokens`, `total_tokens`: Per-request token tracking
   - `models_used`: JSON map of which models were called (e.g., `{"openai/gpt-4o-mini": 2}`)
-- **vectors**: pgvector embeddings for RAG
+- **rag_documents** (Step 16): pgvector embeddings for knowledge base
+  - `doc_id`, `chunk_id`: Composite key for idempotent re-ingestion
+  - `content`: Chunk text
+  - `meta`: JSONB metadata (domain, source_path, version)
+  - `embedding`: vector(3072) for similarity search
 
 ### Feedback & Metrics
 - **feedback**: User signals (up/down/edit) with comments
@@ -551,7 +566,8 @@ GitHub Actions workflow runs on PR:
 - [x] Step 13: Evaluation Harness & Quality Scoring (LLM judge, benchmarks)
 - [x] Step 14: Token Tracking & Usage Analytics (cost monitoring, quotas, admin dashboard)
 - [x] Step 15: Admin & Ops Endpoints (experiments, health checks, daily cost tracking)
-- [x] Step 16: Open-Source Model Integration (Together AI, HuggingFace, TGI, vLLM support)
+- [x] Step 16a: Open-Source Model Integration (Together AI, HuggingFace, TGI, vLLM support)
+- [x] Step 16b: RAG Ingestion v2 (pgvector, idempotent chunking, 3072-dim embeddings)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
 - [ ] Step 7+: Advanced features (chat history, personalization, etc.)
 
