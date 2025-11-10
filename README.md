@@ -48,10 +48,12 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Admin endpoints**: Secure ops endpoints for experiments, health checks, and cost reporting
 
 ### 🔄 Multi-Provider LLM Support
-- Anthropic Claude 3.5 Sonnet for planning
-- OpenAI GPT-4o-mini for synthesis
+- **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
+- **Open-Source Models**: Together AI, HuggingFace API, self-hosted TGI/vLLM
+- Unified routing with `oss/` prefix for open-source models
 - Automatic fallback chains for resilience
 - Budget enforcement with token estimation
+- Cost optimization: Use OSS models for development/testing
 
 ## Architecture
 
@@ -94,8 +96,9 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 
 ### Prerequisites
 - Docker & Docker Compose
-- OpenAI API key
-- Anthropic API key
+- OpenAI API key (required for embeddings, optional for LLM)
+- Anthropic API key (optional)
+- Together AI or HuggingFace API key (optional, for OSS models)
 - Python 3.11+ (for local development)
 
 ### Setup
@@ -399,7 +402,7 @@ parenting-assistant-platform/
 │   ├── gateway/
 │   │   ├── routes/            # API endpoints (assist, feedback, rag, etc.)
 │   │   ├── orchestrator/      # Planner logic
-│   │   ├── model_router/      # LLM abstraction
+│   │   ├── model_router/      # LLM abstraction & OSS provider integration
 │   │   ├── tools/             # Recipes, chores, routines
 │   │   ├── rag/               # Vector search & ingestion
 │   │   ├── data/              # Content for RAG
@@ -432,15 +435,38 @@ parenting-assistant-platform/
 ```bash
 DATABASE_URL=postgresql+psycopg://app:app@db:5432/parenting
 REDIS_URL=redis://redis:6379/0
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+
+# At least one LLM provider API key required:
+OPENAI_API_KEY=sk-...          # Required for embeddings, optional for LLM
+# OR
+ANTHROPIC_API_KEY=sk-ant-...   # Optional
+# OR
+TOGETHER_API_KEY=tgp_...       # Optional (free tier OSS models)
 ```
 
 ### LLM Configuration
 ```bash
-MODEL_PLANNING=anthropic/claude-3-5-sonnet-latest
+# Proprietary models
+MODEL_PLANNING=openai/gpt-4o-mini
 MODEL_SYNTHESIS=openai/gpt-4o-mini
 EMBEDDING_MODEL=openai/text-embedding-3-large
+
+# Open-source models (use oss/ prefix)
+# MODEL_SYNTHESIS=oss/meta-llama/Llama-3.1-8B-Instruct-Turbo
+
+# OSS Provider Selection: hf_api | hf_endpoint | tgi | together
+OSS_MODEL_PROVIDER=together
+
+# HuggingFace Inference API (serverless)
+HF_API_TOKEN=hf_xxx
+HF_TEXT_MODEL=meta-llama/Llama-3.1-8B-Instruct
+
+# Together AI
+TOGETHER_API_KEY=tgp_xxx
+TOGETHER_MODEL=meta-llama/Llama-3.1-8B-Instruct-Turbo
+
+# Self-hosted TGI/vLLM (optional)
+TGI_BASE_URL=https://your-tgi-host:port
 ```
 
 ### Safety & Budget
@@ -508,7 +534,9 @@ GitHub Actions workflow runs on PR:
 
 **Cost Optimization**:
 - Token estimation with budget enforcement
-- Fallback chains (Anthropic ↔ OpenAI)
+- Fallback chains (Anthropic ↔ OpenAI ↔ OSS)
+- Open-source models for development/testing (~free with Together AI)
+- OpenAI GPT-4o-mini for production (~$0.00014/request)
 - Caching via Redis (planned)
 - Vector search reduces LLM calls
 
@@ -523,6 +551,7 @@ GitHub Actions workflow runs on PR:
 - [x] Step 13: Evaluation Harness & Quality Scoring (LLM judge, benchmarks)
 - [x] Step 14: Token Tracking & Usage Analytics (cost monitoring, quotas, admin dashboard)
 - [x] Step 15: Admin & Ops Endpoints (experiments, health checks, daily cost tracking)
+- [x] Step 16: Open-Source Model Integration (Together AI, HuggingFace, TGI, vLLM support)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
 - [ ] Step 7+: Advanced features (chat history, personalization, etc.)
 
