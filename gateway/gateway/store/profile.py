@@ -109,9 +109,14 @@ def upsert_memory(
     ttl = ttl_days if ttl_days is not None else TTL_DAYS
     exp = (dt.datetime.utcnow() + dt.timedelta(days=ttl)) if ttl > 0 else None
 
-    # Encrypt value
-    payload = json.dumps(value).encode("utf-8")
-    enc = maybe_encrypt(payload)
+    # Encrypt value if FIELD_ENC_KEY is set, otherwise use JSONB directly
+    import os
+    if os.getenv("FIELD_ENC_KEY"):
+        payload = json.dumps(value).encode("utf-8")
+        enc = maybe_encrypt(payload)
+    else:
+        # No encryption - store as JSONB
+        enc = json.dumps(value)
 
     with conn().cursor() as cur:
         if key:
