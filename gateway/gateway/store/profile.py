@@ -1,0 +1,222 @@
+"""User profile and memory storage layer.
+
+Provides CRUD operations for user profiles and long-term memories.
+Uses raw psycopg connections for direct database access.
+"""
+import os
+import json
+import psycopg
+import datetime as dt
+from typing import Any, Dict, Optional, List
+
+from gateway.crypto.field_enc import maybe_encrypt, maybe_decrypt
+
+TTL_DAYS = int(os.getenv("MEMORY_TTL_DAYS", "90"))
+
+
+def conn():
+    """Get database connection."""
+    dsn = os.getenv("DATABASE_URL")
+    # Strip SQLAlchemy-style driver prefix if present
+    if dsn and dsn.startswith("postgresql+psycopg://"):
+        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
+    return psycopg.connect(dsn, autocommit=True)
+
+
+# -------- Profiles --------
+
+def get_or_create_profile(user_id: int) -> Dict[str, Any]:
+    """Get user profile, creating if it doesn't exist."""
+    with conn().cursor() as cur:
+        # Touch to ensure profile exists
+        cur.execute("SELECT touch_user_profile(%s)", (user_id,))
+
+        # Fetch profile
+        cur.execute("""
+            SELECT user_id, consent_ai, consent_analytics, household, pantry, schedule, preferences
+            FROM user_profiles WHERE user_id=%s
+        """, (user_id,))
+        row = cur.fetchone()
+
+    if not row:
+        # Should not happen after touch, but handle gracefully
+        return {
+            "user_id": user_id,
+            "consent_ai": True,
+            "consent_analytics": True,
+            "household": {},
+            "pantry": {},
+            "schedule": {},
+            "preferences": {},
+        }
+
+    return {
+        "user_id": row[0],
+        "consent_ai": row[1],
+        "consent_analytics": row[2],
+        "household": row[3] or {},
+        "pantry": row[4] or {},
+        "schedule": row[5] or {},
+        "preferences": row[6] or {},
+    }
+
+
+def update_profile(user_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:
+    """Update user profile with partial data."""
+    allowed = {"consent_ai", "consent_analytics", "household", "pantry", "schedule", "preferences"}
+    sets = []
+    vals = []
+
+    for k, v in patch.items():
+        if k in allowed:
+            sets.append(f"{k}=%s")
+            # Convert dicts/lists to JSON, booleans as-is
+            if isinstance(v, (dict, list)):
+                vals.append(json.dumps(v))
+            else:
+                vals.append(v)
+
+    if not sets:
+        # No valid fields to update
+        return get_or_create_profile(user_id)
+
+    # Add updated_at
+    sets.append("updated_at=NOW()")
+
+    q = f"UPDATE user_profiles SET {', '.join(sets)} WHERE user_id=%s"
+    vals.append(user_id)
+
+    with conn().cursor() as cur:
+        cur.execute(q, tuple(vals))
+
+    return get_or_create_profile(user_id)
+
+
+# -------- Memories --------
+
+def upsert_memory(
+    user_id: int,
+    kind: str,
+    key: Optional[str],
+    value: Dict[str, Any],
+    ttl_days: Optional[int] = None
+) -> int:
+    """Insert or update a memory.
+
+    If key is provided, upserts based on (user_id, key).
+    Otherwise, always inserts a new row.
+    """
+    ttl = ttl_days if ttl_days is not None else TTL_DAYS
+    exp = (dt.datetime.utcnow() + dt.timedelta(days=ttl)) if ttl > 0 else None
+
+    # Encrypt value
+    payload = json.dumps(value).encode("utf-8")
+    enc = maybe_encrypt(payload)
+
+    with conn().cursor() as cur:
+        if key:
+            # Upsert by key
+            cur.execute("""
+                INSERT INTO user_memories (user_id, kind, key, value, expires_at)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (user_id, key) DO UPDATE
+                  SET value=EXCLUDED.value,
+                      kind=EXCLUDED.kind,
+                      expires_at=EXCLUDED.expires_at,
+                      created_at=NOW()
+                RETURNING id
+            """, (user_id, kind, key, enc, exp))
+        else:
+            # Always insert new (no key means no deduplication)
+            cur.execute("""
+                INSERT INTO user_memories (user_id, kind, key, value, expires_at)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id
+            """, (user_id, kind, None, enc, exp))
+
+        row = cur.fetchone()
+        return int(row[0])
+
+
+def query_memories(
+    user_id: int,
+    kinds: Optional[List[str]] = None,
+    key_prefix: Optional[str] = None,
+    include_expired: bool = False,
+    limit: int = 100
+) -> List[Dict[str, Any]]:
+    """Query user memories with optional filters."""
+    conds = ["user_id=%s"]
+    vals = [user_id]
+
+    if kinds:
+        conds.append("kind = ANY(%s)")
+        vals.append(kinds)
+
+    if key_prefix:
+        conds.append("key LIKE %s")
+        vals.append(key_prefix + "%")
+
+    if not include_expired:
+        conds.append("(expires_at IS NULL OR expires_at > NOW())")
+
+    where = " AND ".join(conds)
+    q = f"""
+        SELECT id, kind, key, value, created_at, expires_at
+        FROM user_memories
+        WHERE {where}
+        ORDER BY id DESC
+        LIMIT %s
+    """
+    vals.append(limit)
+
+    out = []
+    with conn().cursor() as cur:
+        cur.execute(q, tuple(vals))
+        for (mid, kind, key, value, created_at, expires_at) in cur.fetchall():
+            # Decrypt value
+            if isinstance(value, memoryview):
+                raw = value.tobytes()
+            elif isinstance(value, (bytes, bytearray)):
+                raw = bytes(value)
+            else:
+                # Handle JSONB that's already decoded
+                try:
+                    obj = value if isinstance(value, dict) else json.loads(value)
+                    out.append({
+                        "id": mid,
+                        "kind": kind,
+                        "key": key,
+                        "value": obj,
+                        "created_at": str(created_at),
+                        "expires_at": str(expires_at) if expires_at else None,
+                    })
+                    continue
+                except Exception:
+                    raw = str(value).encode("utf-8")
+
+            try:
+                obj = json.loads(maybe_decrypt(raw).decode("utf-8"))
+            except Exception:
+                obj = {"text": "<unreadable>"}
+
+            out.append({
+                "id": mid,
+                "kind": kind,
+                "key": key,
+                "value": obj,
+                "created_at": str(created_at),
+                "expires_at": str(expires_at) if expires_at else None,
+            })
+
+    return out
+
+
+def delete_memory(user_id: int, mem_id: int) -> bool:
+    """Delete a memory by ID (only if owned by user_id)."""
+    with conn().cursor() as cur:
+        cur.execute(
+            "DELETE FROM user_memories WHERE id=%s AND user_id=%s",
+            (mem_id, user_id)
+        )
+        return cur.rowcount > 0
