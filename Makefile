@@ -53,3 +53,24 @@ usage.admin:
 usage.db:
 	@docker compose exec db psql -U app -d parenting -c \
 		"SELECT user_id, COUNT(*) as runs, SUM(total_tokens) as tokens, SUM(cost_cents) as cost_cents FROM agent_runs GROUP BY user_id ORDER BY tokens DESC;"
+
+# Step 17: Profile & Memory helpers
+profile.get:
+	@curl -s "localhost:8000/v1/memory/profile" -H "Authorization: Bearer $(TOKEN)" | jq
+
+profile.update:
+	@curl -s -X PATCH "localhost:8000/v1/memory/profile" -H "Authorization: Bearer $(TOKEN)" -H "Content-Type: application/json" -d '$(DATA)' | jq
+
+memory.list:
+	@curl -s -X POST "localhost:8000/v1/memory/query" -H "Authorization: Bearer $(TOKEN)" -H "Content-Type: application/json" -d '{"limit": $(LIMIT:-20)}' | jq
+
+memory.add:
+	@curl -s -X POST "localhost:8000/v1/memory/upsert" -H "Authorization: Bearer $(TOKEN)" -H "Content-Type: application/json" -d '$(DATA)' | jq
+
+profile.db:
+	@docker compose exec db psql -U app -d parenting -c \
+		"SELECT user_id, consent_ai, consent_analytics, created_at FROM user_profiles ORDER BY created_at DESC LIMIT 10;"
+
+memory.db:
+	@docker compose exec db psql -U app -d parenting -c \
+		"SELECT id, user_id, kind, key, created_at, expires_at FROM user_memories WHERE user_id=$(USER_ID) ORDER BY id DESC LIMIT 20;"
