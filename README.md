@@ -22,6 +22,7 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - Idempotent ingestion pipeline with word-based chunking (900 words, 150 overlap)
 - Semantic search with L2 distance and optional domain filtering
 - Backward compatible with existing recipe search functions
+- **Production Verified**: ✅ Ingested and tested on DigitalOcean App Platform (Nov 2025)
 
 ### 🧹 Chore Scheduling
 - Recurring chore scheduling with weekday patterns
