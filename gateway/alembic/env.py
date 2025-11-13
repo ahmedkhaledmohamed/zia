@@ -14,6 +14,10 @@ if config.config_file_name:
 target_metadata = Base.metadata
 DB_URL = os.getenv("DATABASE_URL")
 
+# Ensure we use psycopg (not psycopg2) by converting URL if needed
+if DB_URL and DB_URL.startswith("postgresql://"):
+    DB_URL = DB_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+
 def run_migrations_offline():
     context.configure(url=DB_URL, target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
