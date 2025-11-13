@@ -10,5 +10,7 @@ COPY scripts ./scripts
 # Note: secrets/ not needed in production (JWT keys provided via env vars)
 ENV PYTHONUNBUFFERED=1
 
-# Step 8: Production entrypoint with Gunicorn
-CMD ["gunicorn", "-k", "uvicorn.workers.UvicornWorker", "gateway.main:app", "--bind", "0.0.0.0:8000", "--workers", "2"]
+# Step 17: Entrypoint script for migrations + server startup
+COPY entrypoint.sh ./
+RUN chmod +x entrypoint.sh
+CMD ["./entrypoint.sh"]
