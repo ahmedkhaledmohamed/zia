@@ -52,6 +52,15 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Admin dashboard**: Web-based UI for monitoring platform usage and costs
 - **Admin endpoints**: Secure ops endpoints for experiments, health checks, and cost reporting
 
+### 👤 Personalization & Memory (Step 17)
+- **User Profiles**: Persistent storage for household composition, dietary preferences, and schedules
+- **Long-term Memory**: Store user preferences, facts, and interaction summaries with TTL support
+- **Consent Management**: User-controlled AI personalization and analytics consent gates
+- **JSONB Storage**: Flexible schema for household (children, adults), pantry, schedule, and preferences
+- **Memory Types**: fact, preference, interaction, summary with optional key-based organization
+- **Auto-expiration**: Configurable TTL for memories (default: 90 days)
+- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
 - **Open-Source Models**: Together AI, HuggingFace API, self-hosted TGI/vLLM
@@ -376,6 +385,133 @@ Authorization: Bearer <JWT>
 1. Valid JWT authentication
 2. User ID must be in `ADMIN_ALLOWLIST_USER_IDS` environment variable
 
+### Memory & Personalization API (Step 17)
+
+Manage user profiles and long-term memories with consent-gated access:
+
+```bash
+# Get or create user profile
+GET /v1/memory/profile
+Authorization: Bearer <JWT>
+```
+
+**Response**:
+```json
+{
+  "user_id": 1,
+  "consent_ai": true,
+  "consent_analytics": true,
+  "household": {
+    "children": [
+      {"name": "Alice", "age": 5, "dietary_restrictions": ["peanuts"]},
+      {"name": "Bob", "age": 2, "dietary_restrictions": []}
+    ],
+    "adults": 2
+  },
+  "pantry": {
+    "staples": ["rice", "pasta", "olive oil"],
+    "fresh": ["eggs", "milk", "chicken"]
+  },
+  "schedule": {
+    "dinner_time": "18:00",
+    "bedtime": "20:00"
+  },
+  "preferences": {
+    "cuisine": ["italian", "mexican"],
+    "cooking_time": "30min",
+    "complexity": "easy"
+  }
+}
+```
+
+```bash
+# Update user profile (partial)
+PATCH /v1/memory/profile
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "household": {
+    "children": [{"name": "Alice", "age": 5, "dietary_restrictions": ["peanuts"]}],
+    "adults": 2
+  },
+  "preferences": {
+    "cuisine": ["italian"]
+  }
+}
+```
+
+```bash
+# Create or update a memory
+POST /v1/memory/upsert
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "kind": "preference",
+  "key": "favorite_meal",
+  "value": {
+    "meal": "spaghetti carbonara",
+    "reason": "Alice loves it and easy to make"
+  },
+  "ttl_days": 90
+}
+```
+
+**Response**:
+```json
+{
+  "ok": true,
+  "id": 1
+}
+```
+
+```bash
+# Query user memories
+POST /v1/memory/query
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "kinds": ["preference", "fact"],
+  "key_prefix": "favorite_",
+  "limit": 10
+}
+```
+
+**Response**:
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "kind": "preference",
+      "key": "favorite_meal",
+      "value": {
+        "meal": "spaghetti carbonara",
+        "reason": "Alice loves it and easy to make"
+      },
+      "created_at": "2025-11-14T01:07:51.310051+00:00",
+      "expires_at": "2026-02-12T01:07:51.283510+00:00"
+    }
+  ]
+}
+```
+
+```bash
+# Delete a memory
+DELETE /v1/memory/delete/{mem_id}
+Authorization: Bearer <JWT>
+```
+
+**Memory Types**:
+- `fact`: Factual information about the user/household
+- `preference`: User preferences and likes/dislikes
+- `interaction`: Notable past interactions or conversations
+- `summary`: Synthesized summaries of user behavior
+
+**Consent Gates**: All memory writes require `consent_ai: true` in user profile.
+
 ## Development
 
 ### Makefile Commands
@@ -494,6 +630,7 @@ USER_MONTHLY_QUOTA=10  # Monthly request limit per user
 ```bash
 ADMIN_ALLOWLIST_USER_IDS=1,2  # Comma-separated list of admin user IDs
 ONLINE_EVAL_SAMPLE_PCT=0.05   # Percentage of requests to evaluate (Step 14)
+MEMORY_TTL_DAYS=90            # Default TTL for user memories (Step 17)
 ```
 
 ### Observability (Optional)
@@ -517,6 +654,22 @@ OTEL_SERVICE_ENV=dev
   - `content`: Chunk text
   - `meta`: JSONB metadata (domain, source_path, version)
   - `embedding`: vector(3072) for similarity search
+
+### Personalization & Memory (Step 17)
+- **user_profiles**: User preferences and household data
+  - `user_id`: Primary key, foreign key to users
+  - `consent_ai`, `consent_analytics`: Boolean consent flags
+  - `household`: JSONB (children, adults, dietary restrictions)
+  - `pantry`: JSONB (staples, fresh items)
+  - `schedule`: JSONB (dinner_time, bedtime, etc.)
+  - `preferences`: JSONB (cuisine, cooking_time, complexity)
+- **user_memories**: Long-term memory storage with TTL
+  - `id`: Auto-incrementing primary key
+  - `user_id`: Foreign key to user_profiles (CASCADE delete)
+  - `kind`: Memory type (fact, preference, interaction, summary)
+  - `key`: Optional key for organization
+  - `value`: JSONB memory content
+  - `created_at`, `expires_at`: Timestamp fields for TTL management
 
 ### Feedback & Metrics
 - **feedback**: User signals (up/down/edit) with comments
@@ -569,8 +722,9 @@ GitHub Actions workflow runs on PR:
 - [x] Step 15: Admin & Ops Endpoints (experiments, health checks, daily cost tracking)
 - [x] Step 16a: Open-Source Model Integration (Together AI, HuggingFace, TGI, vLLM support)
 - [x] Step 16b: RAG Ingestion v2 (pgvector, idempotent chunking, 3072-dim embeddings)
+- [x] Step 17: Personalization & Memory API (user profiles, long-term memories, consent management)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
-- [ ] Step 7+: Advanced features (chat history, personalization, etc.)
+- [ ] Step 7+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
 
