@@ -61,6 +61,19 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Auto-expiration**: Configurable TTL for memories (default: 90 days)
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
+### 🤖 Multi-Agent Orchestrator (Step 18)
+- **Intent-Based Routing**: Automatically routes user requests to specialized agents
+- **Three Specialized Agents**:
+  - **MealPlannerAgent**: RAG-powered recipe search and meal planning
+  - **RoutineAgent**: Age-appropriate daily routine generation (bedtime, morning, etc.)
+  - **GenericParentingAgent**: General parenting advice using knowledge base retrieval
+- **Two-Phase LLM Strategy**:
+  - Planning phase: Low temperature (0.1) for structured outputs
+  - Synthesis phase: Moderate temperature (0.3) for natural language generation
+- **Profile Integration**: Agents automatically fetch and use user profiles for personalization
+- **RAG Integration**: Domain-filtered semantic search for each agent type
+- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
 - **Open-Source Models**: Together AI, HuggingFace API, self-hosted TGI/vLLM
@@ -81,13 +94,27 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 ┌─────────────────────────────────────────────────────────────┐
 │                     FastAPI Gateway                         │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │ /v1/assist   │  │ /v1/feedback │  │ /v1/health   │     │
-│  │  /stream     │  │              │  │              │     │
+│  │ /v1/assist   │  │ /v1/memory   │  │ /v1/admin    │     │
+│  │  /stream     │  │ /profile     │  │ /dashboard   │     │
 │  └──────────────┘  └──────────────┘  └──────────────┘     │
 │                                                             │
 │  ┌──────────────────────────────────────────────────────┐  │
-│  │           Orchestrator (Simple Planner)              │  │
-│  │   • Meals  • Chores  • Routines                      │  │
+│  │       Multi-Agent Orchestrator (Step 18)             │  │
+│  │                                                        │  │
+│  │   ┌─────────────┐    ┌────────────────────┐         │  │
+│  │   │   Intent    │───▶│  MealPlannerAgent  │         │  │
+│  │   │ Classifier  │    │  (RAG + Planning)  │         │  │
+│  │   └─────────────┘    └────────────────────┘         │  │
+│  │         │                                             │  │
+│  │         ├───────────▶ ┌────────────────────┐         │  │
+│  │         │             │   RoutineAgent     │         │  │
+│  │         │             │  (2-Phase LLM)     │         │  │
+│  │         │             └────────────────────┘         │  │
+│  │         │                                             │  │
+│  │         └───────────▶ ┌────────────────────┐         │  │
+│  │                       │ GenericParentAgent │         │  │
+│  │                       │  (Knowledge RAG)   │         │  │
+│  │                       └────────────────────┘         │  │
 │  └──────────────────────────────────────────────────────┘  │
 │                                                             │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
@@ -101,7 +128,11 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 │                   Data & Infrastructure                     │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
 │  │ PostgreSQL   │  │ Redis        │  │ OpenTelemetry│     │
-│  │ (pgvector)   │  │              │  │ (OTLP)       │     │
+│  │ (pgvector)   │  │ (costs/cache)│  │ (OTLP)       │     │
+│  │              │  │              │  │              │     │
+│  │ • profiles   │  │ • daily cost │  │ • tracing    │     │
+│  │ • memories   │  │ • quotas     │  │ • metrics    │     │
+│  │ • knowledge  │  │              │  │              │     │
 │  └──────────────┘  └──────────────┘  └──────────────┘     │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -541,8 +572,15 @@ Authorization: Bearer <JWT>
 parenting-assistant-platform/
 ├── gateway/                    # FastAPI application
 │   ├── gateway/
-│   │   ├── routes/            # API endpoints (assist, feedback, rag, etc.)
-│   │   ├── orchestrator/      # Planner logic
+│   │   ├── routes/            # API endpoints (assist, feedback, rag, memory, admin)
+│   │   ├── agents/            # Multi-agent orchestrator (Step 18)
+│   │   │   ├── orchestrator.py    # Main orchestrator with intent routing
+│   │   │   ├── intent.py          # Intent classification
+│   │   │   ├── meal_agent.py      # Meal planning agent
+│   │   │   ├── routine_agent.py   # Daily routine agent
+│   │   │   ├── generic_agent.py   # General parenting agent
+│   │   │   ├── llm_runtime.py     # Unified LLM interface
+│   │   │   └── base.py            # Base agent class
 │   │   ├── model_router/      # LLM abstraction & OSS provider integration
 │   │   ├── tools/             # Recipes, chores, routines
 │   │   ├── rag/               # Vector search & ingestion
@@ -723,6 +761,7 @@ GitHub Actions workflow runs on PR:
 - [x] Step 16a: Open-Source Model Integration (Together AI, HuggingFace, TGI, vLLM support)
 - [x] Step 16b: RAG Ingestion v2 (pgvector, idempotent chunking, 3072-dim embeddings)
 - [x] Step 17: Personalization & Memory API (user profiles, long-term memories, consent management)
+- [x] Step 18: Multi-Agent Orchestrator (intent routing, specialized agents, 2-phase LLM)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
 - [ ] Step 7+: Advanced features (chat history, multi-turn conversations, etc.)
 
