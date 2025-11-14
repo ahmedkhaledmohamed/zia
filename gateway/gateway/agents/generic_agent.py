@@ -86,13 +86,15 @@ Guidelines:
 - If the question involves medical concerns, gently suggest consulting a pediatrician
 - Keep responses concise but helpful (3-5 paragraphs max)"""
 
+        # Build knowledge string outside f-string to avoid backslash issue
+        knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
+
         synthesis_user = f"""User question: {prompt}
 
 Child ages: {child_ages if child_ages else "not specified"}
 
 Relevant knowledge from our database:
-{"".join([f"- {s}\n" for s in knowledge_snippets])}
-
+{knowledge_str}
 Provide helpful parenting advice."""
 
         synthesis_result = run_synthesis(

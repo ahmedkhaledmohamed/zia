@@ -122,14 +122,16 @@ Include:
 
 Keep it age-appropriate, calm, and screen-free."""
 
+        # Build knowledge string outside f-string to avoid backslash issue
+        knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
+
         synthesis_user = f"""User request: {prompt}
 
 Routine type: {routine_type}
 Child ages: {child_ages if child_ages else "general"}
 
 Relevant knowledge:
-{"".join([f"- {s}\n" for s in knowledge_snippets])}
-
+{knowledge_str}
 Create a helpful routine guide."""
 
         synthesis_result = run_synthesis(
