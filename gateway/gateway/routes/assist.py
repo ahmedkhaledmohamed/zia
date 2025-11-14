@@ -15,6 +15,9 @@ from gateway.safety.engine import precheck, postcheck
 from gateway.rate_limit import rate_limiter
 from gateway.usage_limits import check_user_quota
 
+# Step 18: Agent orchestrator
+from gateway.agents import ParentingOrchestrator
+
 # Step 14: Experiments, guardrails, online eval
 from gateway.experiments.config import load_experiments
 from gateway.experiments.bucketer import bucket
@@ -144,51 +147,52 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         yield json.dumps({"event":"context","data":context})
         await asyncio.sleep(0.05)
 
-        # Track final answer for eval sampling
-        final_answer = ""
+        # Step 18: Use agent orchestrator instead of direct planner calls
+        orchestrator = ParentingOrchestrator(db)
 
-        mode = (inp.mode or "meals").lower()
-        if mode == "meals":
-            async for ev in plan_meals_stream(pc["goal_sanitized"], context, router_instance):
-                # postcheck only for final text events
-                try:
-                    data = json.loads(ev)
-                    if data.get("event") == "final" and "plan_text" in data["data"]:
-                        chk = postcheck(mode, data["data"]["plan_text"])
-                        data["data"]["plan_text"] = chk["text"]
-                        final_answer = chk["text"]  # Capture for eval
-                        ev = json.dumps(data)
-                except Exception:
-                    pass
-                yield ev
-        elif mode == "chores":
-            async for ev in plan_chores_stream(pc["goal_sanitized"], context, router_instance):
-                try:
-                    data = json.loads(ev)
-                    if data.get("event") == "final":
-                        final_answer = data["data"].get("summary", "")
-                except Exception:
-                    pass
-                yield ev
-        elif mode == "routines":
-            async for ev in plan_routines_stream(pc["goal_sanitized"], context, router_instance):
-                try:
-                    data = json.loads(ev)
-                    if data.get("event") == "final":
-                        final_answer = json.dumps(data["data"])
-                except Exception:
-                    pass
-                yield ev
-        else:
-            yield json.dumps({"event":"token","data":"Unknown mode; defaulting to meals."})
-            async for ev in plan_meals_stream(pc["goal_sanitized"], context, router_instance):
-                try:
-                    data = json.loads(ev)
-                    if data.get("event") == "final" and "plan_text" in data["data"]:
-                        final_answer = data["data"]["plan_text"]
-                except Exception:
-                    pass
-                yield ev
+        # Emit progress token
+        yield json.dumps({"event":"token","data":"Planning your request..."})
+
+        try:
+            # Call orchestrator (it handles intent routing internally)
+            result = await orchestrator.run(
+                user_id=inp.user_id,
+                prompt=pc["goal_sanitized"],
+                context={"mode": inp.mode} if inp.mode else {}
+            )
+
+            # Apply safety postcheck
+            final_text = result["text"]
+            mode = result["meta"].get("intent", inp.mode or "generic")
+            chk = postcheck(mode, final_text)
+            final_text = chk["text"]
+
+            # Track for eval sampling
+            final_answer = final_text
+
+            # Emit final event with agent response
+            yield json.dumps({
+                "event":"final",
+                "data":{
+                    "plan_text": final_text,
+                    "meta": result["meta"]
+                }
+            })
+
+            # Update router_instance token counts for metrics tracking
+            router_instance.input_tokens = result["usage"]["input_tokens"]
+            router_instance.output_tokens = result["usage"]["output_tokens"]
+            router_instance.total_tokens = result["usage"]["total_tokens"]
+
+        except Exception as e:
+            # Error handling - emit error event
+            import traceback
+            traceback.print_exc()
+            yield json.dumps({
+                "event":"error",
+                "data": str(e)
+            })
+            final_answer = ""
 
         elapsed = int((time.perf_counter()-start)*1000)
 
