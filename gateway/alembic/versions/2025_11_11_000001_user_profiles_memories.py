@@ -17,45 +17,52 @@ depends_on = None
 
 
 def upgrade():
-    # User profiles table
-    op.create_table(
-        'user_profiles',
-        sa.Column('user_id', sa.BigInteger(), nullable=False),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-        sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-        sa.Column('consent_ai', sa.Boolean(), nullable=False, server_default=sa.text('true')),
-        sa.Column('consent_analytics', sa.Boolean(), nullable=False, server_default=sa.text('true')),
-        sa.Column('household', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
-        sa.Column('pantry', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
-        sa.Column('schedule', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
-        sa.Column('preferences', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
-        sa.PrimaryKeyConstraint('user_id')
-    )
+    # Check if user_profiles table exists before creating
+    conn = op.get_bind()
+    inspector = sa.inspect(conn)
+    existing_tables = inspector.get_table_names()
 
-    # User memories table
-    op.create_table(
-        'user_memories',
-        sa.Column('id', sa.BigInteger(), autoincrement=True, nullable=False),
-        sa.Column('user_id', sa.BigInteger(), nullable=False),
-        sa.Column('kind', sa.Text(), nullable=False),
-        sa.Column('key', sa.Text(), nullable=True),
-        sa.Column('value', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-        sa.Column('expires_at', sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(['user_id'], ['user_profiles.user_id'], ondelete='CASCADE'),
-        sa.PrimaryKeyConstraint('id')
-    )
+    if 'user_profiles' not in existing_tables:
+        # User profiles table
+        op.create_table(
+            'user_profiles',
+            sa.Column('user_id', sa.BigInteger(), nullable=False),
+            sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+            sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+            sa.Column('consent_ai', sa.Boolean(), nullable=False, server_default=sa.text('true')),
+            sa.Column('consent_analytics', sa.Boolean(), nullable=False, server_default=sa.text('true')),
+            sa.Column('household', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
+            sa.Column('pantry', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
+            sa.Column('schedule', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
+            sa.Column('preferences', postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default=sa.text("'{}'::jsonb")),
+            sa.PrimaryKeyConstraint('user_id')
+        )
 
-    # Indexes for user_memories
-    op.create_index('idx_mem_user', 'user_memories', ['user_id'])
-    op.create_index('idx_mem_kind', 'user_memories', ['kind'])
-    op.create_index('idx_mem_key', 'user_memories', ['key'])
-    op.create_index('idx_mem_exp', 'user_memories', ['expires_at'])
+    if 'user_memories' not in existing_tables:
+        # User memories table
+        op.create_table(
+            'user_memories',
+            sa.Column('id', sa.BigInteger(), autoincrement=True, nullable=False),
+            sa.Column('user_id', sa.BigInteger(), nullable=False),
+            sa.Column('kind', sa.Text(), nullable=False),
+            sa.Column('key', sa.Text(), nullable=True),
+            sa.Column('value', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+            sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+            sa.Column('expires_at', sa.DateTime(timezone=True), nullable=True),
+            sa.ForeignKeyConstraint(['user_id'], ['user_profiles.user_id'], ondelete='CASCADE'),
+            sa.PrimaryKeyConstraint('id')
+        )
 
-    # Add unique constraint for upsert by key
-    op.create_unique_constraint('uq_user_memory_key', 'user_memories', ['user_id', 'key'])
+        # Indexes for user_memories (only if table was just created)
+        op.create_index('idx_mem_user', 'user_memories', ['user_id'])
+        op.create_index('idx_mem_kind', 'user_memories', ['kind'])
+        op.create_index('idx_mem_key', 'user_memories', ['key'])
+        op.create_index('idx_mem_exp', 'user_memories', ['expires_at'])
 
-    # Create helper function for touch_user_profile
+        # Add unique constraint for upsert by key
+        op.create_unique_constraint('uq_user_memory_key', 'user_memories', ['user_id', 'key'])
+
+    # Create helper function for touch_user_profile (CREATE OR REPLACE is idempotent)
     op.execute("""
         CREATE OR REPLACE FUNCTION touch_user_profile(p_user_id BIGINT) RETURNS VOID AS $$
         BEGIN
