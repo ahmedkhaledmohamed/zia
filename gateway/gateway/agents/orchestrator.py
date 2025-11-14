@@ -12,7 +12,8 @@ from gateway.agents.intent import classify_intent
 from gateway.agents.meal_agent import MealPlannerAgent
 from gateway.agents.routine_agent import RoutineAgent
 from gateway.agents.generic_agent import GenericParentingAgent
-from gateway.db.models import User, UserProfile
+from gateway.db.models import User
+from sqlalchemy import text
 
 
 class ParentingOrchestrator:
@@ -101,25 +102,25 @@ class ParentingOrchestrator:
             Profile dictionary with household, pantry, schedule, preferences
         """
         try:
-            # Check if user exists
-            user = self.db.query(User).filter(User.id == user_id).first()
-            if not user:
-                return self._default_profile()
+            # Query user_profiles table directly using raw SQL
+            # (UserProfile model class doesn't exist yet)
+            result = self.db.execute(
+                text("SELECT user_id, consent_ai, consent_analytics, household, pantry, schedule, preferences FROM user_profiles WHERE user_id = :user_id"),
+                {"user_id": user_id}
+            ).first()
 
-            # Check if profile exists
-            profile = self.db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
-            if not profile:
+            if not result:
                 return self._default_profile()
 
             # Return profile data
             return {
-                "user_id": profile.user_id,
-                "consent_ai": profile.consent_ai,
-                "consent_analytics": profile.consent_analytics,
-                "household": profile.household or {},
-                "pantry": profile.pantry or {},
-                "schedule": profile.schedule or {},
-                "preferences": profile.preferences or {},
+                "user_id": result[0],
+                "consent_ai": result[1],
+                "consent_analytics": result[2],
+                "household": result[3] or {},
+                "pantry": result[4] or {},
+                "schedule": result[5] or {},
+                "preferences": result[6] or {},
             }
 
         except Exception as e:
