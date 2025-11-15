@@ -6,10 +6,12 @@ or routine categories. It uses RAG to retrieve relevant parenting knowledge
 and synthesizes helpful advice.
 """
 import os
+import json
 from typing import Dict, Any
 
 from gateway.agents.base import BaseAgent
-from gateway.agents.llm_runtime import run_synthesis, embed_and_retrieve
+from gateway.agents.llm_runtime import embed_and_retrieve
+from gateway.agents.routing import run_synthesis_routed
 
 
 class GenericParentingAgent(BaseAgent):
@@ -45,8 +47,6 @@ class GenericParentingAgent(BaseAgent):
                 "meta": {"topics": [...]}
             }
         """
-        model_synthesis = os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini")
-
         # Extract household info from profile
         household = profile.get("household", {})
         children = household.get("children", [])
@@ -97,12 +97,16 @@ Relevant knowledge from our database:
 {knowledge_str}
 Provide helpful parenting advice."""
 
-        synthesis_result = run_synthesis(
-            model=model_synthesis,
+        synthesis_result = run_synthesis_routed(
+            intent="generic",
+            user_prompt=synthesis_user,
             system=synthesis_system,
-            user=synthesis_user,
+            profile_snippet=json.dumps(profile),
             max_tokens=800,
         )
+
+        # Aggregate routing/cache metadata
+        synthesis_meta = synthesis_result.get("meta", {})
 
         return {
             "text": synthesis_result["text"],
@@ -111,5 +115,7 @@ Provide helpful parenting advice."""
             "meta": {
                 "topics": list(topics),
                 "num_knowledge_items": len(knowledge),
+                "synthesis_model": synthesis_meta.get("routed_model"),
+                "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
             },
         }

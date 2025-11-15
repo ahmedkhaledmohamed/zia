@@ -11,7 +11,8 @@ import json
 from typing import Dict, Any
 
 from gateway.agents.base import BaseAgent
-from gateway.agents.llm_runtime import run_planner, run_synthesis, embed_and_retrieve
+from gateway.agents.llm_runtime import embed_and_retrieve
+from gateway.agents.routing import run_planner_routed, run_synthesis_routed
 
 
 class MealPlannerAgent(BaseAgent):
@@ -49,9 +50,6 @@ class MealPlannerAgent(BaseAgent):
                 "meta": {"recipes": [...], "query": str}
             }
         """
-        model_planning = os.getenv("MODEL_PLANNING", "openai/gpt-4o-mini")
-        model_synthesis = os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini")
-
         # Extract preferences from profile
         household = profile.get("household", {})
         pantry = profile.get("pantry", {})
@@ -89,10 +87,11 @@ Household info:
 
 Generate a search query to find appropriate recipes."""
 
-        planning_result = run_planner(
-            model=model_planning,
+        planning_result = run_planner_routed(
+            intent="meal_planning",
+            user_prompt=planning_user,
             system=planning_system,
-            user=planning_user,
+            profile_snippet=json.dumps(profile),
             max_tokens=300,
         )
 
@@ -134,10 +133,11 @@ Dietary restrictions to consider: {dietary_restrictions if dietary_restrictions 
 
 Create a helpful meal plan response."""
 
-        synthesis_result = run_synthesis(
-            model=model_synthesis,
+        synthesis_result = run_synthesis_routed(
+            intent="meal_planning",
+            user_prompt=synthesis_user,
             system=synthesis_system,
-            user=synthesis_user,
+            profile_snippet=json.dumps(profile),
             max_tokens=800,
         )
 
@@ -150,6 +150,10 @@ Create a helpful meal plan response."""
 
         total_cost = planning_result["cost_usd"] + synthesis_result["cost_usd"]
 
+        # Aggregate routing/cache metadata
+        planning_meta = planning_result.get("meta", {})
+        synthesis_meta = synthesis_result.get("meta", {})
+
         return {
             "text": synthesis_result["text"],
             "usage": total_usage,
@@ -159,5 +163,9 @@ Create a helpful meal plan response."""
                 "filters": filters,
                 "recipes": recipe_titles,
                 "num_recipes_retrieved": len(recipes),
+                "planning_model": planning_meta.get("routed_model"),
+                "planning_cache_hit": planning_meta.get("cache_hit", False),
+                "synthesis_model": synthesis_meta.get("routed_model"),
+                "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
             },
         }
