@@ -11,7 +11,8 @@ import json
 from typing import Dict, Any
 
 from gateway.agents.base import BaseAgent
-from gateway.agents.llm_runtime import run_planner, run_synthesis, embed_and_retrieve
+from gateway.agents.llm_runtime import embed_and_retrieve
+from gateway.agents.routing import run_planner_routed, run_synthesis_routed
 
 
 class RoutineAgent(BaseAgent):
@@ -49,9 +50,6 @@ class RoutineAgent(BaseAgent):
                 "meta": {"routine_type": str, "age_range": str}
             }
         """
-        model_planning = os.getenv("MODEL_PLANNING", "openai/gpt-4o-mini")
-        model_synthesis = os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini")
-
         # Extract household info from profile
         household = profile.get("household", {})
         schedule = profile.get("schedule", {})
@@ -77,10 +75,11 @@ Schedule info: {schedule}
 
 Determine the routine type and search query."""
 
-        planning_result = run_planner(
-            model=model_planning,
+        planning_result = run_planner_routed(
+            intent="routines",
+            user_prompt=planning_user,
             system=planning_system,
-            user=planning_user,
+            profile_snippet=json.dumps(profile),
             max_tokens=200,
         )
 
@@ -134,10 +133,11 @@ Relevant knowledge:
 {knowledge_str}
 Create a helpful routine guide."""
 
-        synthesis_result = run_synthesis(
-            model=model_synthesis,
+        synthesis_result = run_synthesis_routed(
+            intent="routines",
+            user_prompt=synthesis_user,
             system=synthesis_system,
-            user=synthesis_user,
+            profile_snippet=json.dumps(profile),
             max_tokens=800,
         )
 
@@ -150,6 +150,10 @@ Create a helpful routine guide."""
 
         total_cost = planning_result["cost_usd"] + synthesis_result["cost_usd"]
 
+        # Aggregate routing/cache metadata
+        planning_meta = planning_result.get("meta", {})
+        synthesis_meta = synthesis_result.get("meta", {})
+
         return {
             "text": synthesis_result["text"],
             "usage": total_usage,
@@ -159,5 +163,9 @@ Create a helpful routine guide."""
                 "age_range": age_range,
                 "search_query": search_query,
                 "num_knowledge_items": len(knowledge),
+                "planning_model": planning_meta.get("routed_model"),
+                "planning_cache_hit": planning_meta.get("cache_hit", False),
+                "synthesis_model": synthesis_meta.get("routed_model"),
+                "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
             },
         }
