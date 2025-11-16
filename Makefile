@@ -78,3 +78,10 @@ memory.db:
 # Step 20: Figma → Design Tokens Export
 figma.tokens:
 	python3 tools/figma_export_tokens.py
+
+# Step 21: Generate DesignSystem.swift from tokens
+designsystem.swift:
+	python3 tools/gen_designsystem_swift.py
+
+# Combined: Figma → Swift in one command
+designsystem.all: figma.tokens designsystem.swift
