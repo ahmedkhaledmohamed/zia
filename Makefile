@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate eval.run eval.push
+.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate eval.run eval.push figma.tokens
 up: ; docker compose up -d --build
 down: ; docker compose down
 logs: ; docker compose logs -f api
@@ -74,3 +74,7 @@ profile.db:
 memory.db:
 	@docker compose exec db psql -U app -d parenting -c \
 		"SELECT id, user_id, kind, key, created_at, expires_at FROM user_memories WHERE user_id=$(USER_ID) ORDER BY id DESC LIMIT 20;"
+
+# Step 20: Figma → Design Tokens Export
+figma.tokens:
+	python3 tools/figma_export_tokens.py
