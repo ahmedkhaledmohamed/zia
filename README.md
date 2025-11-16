@@ -86,6 +86,19 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Graceful Degradation**: System works without Redis (caching disabled, routing still functions)
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
+### 🎨 Design System Integration (Steps 20-22)
+- **Figma → Design Tokens Export**: Automated extraction of design tokens from Figma via REST API
+- **Swift Code Generation**: Auto-generate `DesignSystem.swift` from tokens.json with SwiftUI-compatible code
+- **Figma Plugin**: Development plugin for programmatic UI screen generation
+- **Design Token Categories**:
+  - Colors: bgPrimary, bgSurface, accent, textPrimary, textSecondary (9 tokens)
+  - Spacing: xs, sm, md, lg, xl, xxl (6 values)
+  - Radius: sm, md, lg, pill (4 corner radius values)
+  - Typography: title, subtitle, body, caption (4 text styles)
+- **Generated UI Screens**: Home, AI Chat, Meal Planner, Bedtime Routine (iPhone 15 size: 390x844)
+- **Workflow Pipeline**: Figma design → tokens.json → DesignSystem.swift → SwiftUI implementation
+- **Makefile Commands**: `make figma.tokens`, `make designsystem.swift`, `make designsystem.all`
+
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
 - **Open-Source Models**: Together AI, HuggingFace API, self-hosted TGI/vLLM
@@ -577,6 +590,9 @@ Authorization: Bearer <JWT>
 | `make usage.admin DAYS=30` | Query admin platform stats |
 | `make usage.db` | Direct database query for usage |
 | `make eval.run` | Run evaluation harness |
+| `make figma.tokens` | Export design tokens from Figma (requires env vars) |
+| `make designsystem.swift` | Generate DesignSystem.swift from tokens.json |
+| `make designsystem.all` | Complete Figma → Swift pipeline |
 
 ### Project Structure
 
@@ -615,6 +631,18 @@ parenting-assistant-platform/
 │   ├── goldens/               # Test datasets
 │   └── meals_ragas.py         # RAGAS eval script
 ├── tests/                     # Pytest tests
+├── design/                    # Design system & tooling (Steps 20-22)
+│   └── figma-plugin-parenting/  # Figma plugin for UI generation
+│       ├── manifest.json      # Plugin configuration
+│       └── code.js            # Plugin logic (generates 4 screens)
+├── tools/                     # Design token tooling
+│   ├── figma_export_tokens.py # Export tokens from Figma API
+│   └── gen_designsystem_swift.py # Generate DesignSystem.swift
+├── ios/DesignSystem/          # iOS design system
+│   ├── tokens.json            # Design tokens from Figma
+│   └── DesignSystem.swift     # Auto-generated SwiftUI design system
+├── backend/design/            # Backend design tokens
+│   └── tokens.json            # Design tokens (backend copy)
 ├── docker-compose.yml         # Service definitions
 ├── Makefile                   # Dev commands
 └── .env.example               # Environment template
@@ -695,6 +723,16 @@ ROUTING_SYNTH_CHEAP_THRESHOLD_CHARS=160
 CACHE_ENABLE=true
 CACHE_TTL_S=300
 CACHE_MAX_PROMPT_CHARS=1200
+```
+
+### Design System Integration (Steps 20-22)
+```bash
+# Figma API Credentials (for Step 20: token export)
+FIGMA_ACCESS_TOKEN=figd_xxx          # Figma personal access token
+FIGMA_FILE_KEY=xxx                   # Figma file ID from URL
+FIGMA_TOKENS_FRAME_NAME=TokensExport # Frame name containing tokens JSON
+
+# Note: Step 21 (Swift generation) and Step 22 (Figma plugin) require no env vars
 ```
 
 ### Observability (Optional)
@@ -790,8 +828,12 @@ GitHub Actions workflow runs on PR:
 - [x] Step 17: Personalization & Memory API (user profiles, long-term memories, consent management)
 - [x] Step 18: Multi-Agent Orchestrator (intent routing, specialized agents, 2-phase LLM)
 - [x] Step 19: Cost & Latency Controls (model routing, Redis caching, 99% latency reduction)
+- [x] Step 20: Figma → Design Tokens Export (automated token extraction from Figma API)
+- [x] Step 21: Swift Design System Generator (auto-generate DesignSystem.swift from tokens)
+- [x] Step 22: Figma Plugin for UI Generation (programmatic screen creation in Figma)
 - [ ] Step 6: iOS client (Swift/SwiftUI)
-- [ ] Step 7+: Advanced features (chat history, multi-turn conversations, etc.)
+- [ ] Step 23: SwiftUI Implementation (mirror Figma screens using DS.* tokens)
+- [ ] Step 24+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
 
