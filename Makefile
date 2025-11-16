@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate eval.run eval.push figma.tokens
+.PHONY: up down logs migrate autogen seed seed_context ingest_recipes smoke_meals smoke_chores smoke_routines evals tests run-prod test-rate eval.run eval.push figma.tokens designsystem.swift designsystem.all
 up: ; docker compose up -d --build
 down: ; docker compose down
 logs: ; docker compose logs -f api
