@@ -1,0 +1,17 @@
+{
+  "name": "Parenting Assistant UI Generator",
+  "id": "parenting-assistant-ui-generator",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": [
+    "figma"
+  ],
+  "ui": "",
+  "relaunchButtons": [
+    {
+      "command": "generate-ui",
+      "name": "Regenerate Parenting Assistant UI",
+      "multipleSelection": false
+    }
+  ]
+}
