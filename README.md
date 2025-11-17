@@ -63,13 +63,15 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 
 ### 🤖 Multi-Agent Orchestrator (Step 18)
 - **Intent-Based Routing**: Automatically routes user requests to specialized agents
-- **Three Specialized Agents**:
+- **Four Specialized Agents**:
   - **MealPlannerAgent**: RAG-powered recipe search and meal planning
   - **RoutineAgent**: Age-appropriate daily routine generation (bedtime, morning, etc.)
+  - **ChoresAgent**: Household chore scheduling and task planning with family-friendly guidance
   - **GenericParentingAgent**: General parenting advice using knowledge base retrieval
 - **Two-Phase LLM Strategy**:
   - Planning phase: Low temperature (0.1) for structured outputs
   - Synthesis phase: Moderate temperature (0.3) for natural language generation
+- **Unified Response Format**: All agents return consistent `{"text": str, "usage": {...}, "cost_usd": float, "meta": {...}}` structure
 - **Profile Integration**: Agents automatically fetch and use user profiles for personalization
 - **RAG Integration**: Domain-filtered semantic search for each agent type
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
@@ -826,7 +828,7 @@ GitHub Actions workflow runs on PR:
 - [x] Step 16a: Open-Source Model Integration (Together AI, HuggingFace, TGI, vLLM support)
 - [x] Step 16b: RAG Ingestion v2 (pgvector, idempotent chunking, 3072-dim embeddings)
 - [x] Step 17: Personalization & Memory API (user profiles, long-term memories, consent management)
-- [x] Step 18: Multi-Agent Orchestrator (intent routing, specialized agents, 2-phase LLM)
+- [x] Step 18: Multi-Agent Orchestrator (intent routing, 4 specialized agents including ChoresAgent, unified response format)
 - [x] Step 19: Cost & Latency Controls (model routing, Redis caching, 99% latency reduction)
 - [x] Step 20: Figma → Design Tokens Export (automated token extraction from Figma API)
 - [x] Step 21: Swift Design System Generator (auto-generate DesignSystem.swift from tokens)

@@ -8,7 +8,7 @@ import os
 from typing import Literal, Dict, Any, Optional
 from gateway.agents.llm_runtime import call_llm_chat
 
-Intent = Literal["meal_planning", "routines", "generic"]
+Intent = Literal["meal_planning", "routines", "chores", "generic"]
 
 
 def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> Intent:
@@ -20,7 +20,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         context: Optional context (mode, household info, etc.)
 
     Returns:
-        One of: "meal_planning", "routines", "generic"
+        One of: "meal_planning", "routines", "chores", "generic"
     """
     prompt_lower = prompt.lower()
 
@@ -31,6 +31,8 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
             return "meal_planning"
         elif mode == "routines":
             return "routines"
+        elif mode == "chores":
+            return "chores"
         # Otherwise fall through to keyword matching
 
     # Meal planning keywords
@@ -43,11 +45,19 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
 
     # Routine keywords
     routine_keywords = [
-        "routine", "bedtime", "morning", "wake", "sleep", "schedule",
+        "routine", "bedtime", "morning", "wake", "sleep",
         "habit", "ritual", "nap", "bath"
     ]
     if any(kw in prompt_lower for kw in routine_keywords):
         return "routines"
+
+    # Chores keywords
+    chores_keywords = [
+        "chore", "clean", "tidy", "organize", "task", "household",
+        "laundry", "dishes", "vacuum", "schedule", "reminder"
+    ]
+    if any(kw in prompt_lower for kw in chores_keywords):
+        return "chores"
 
     # Default to generic
     return "generic"
@@ -72,6 +82,7 @@ def classify_intent_with_llm(prompt: str, context: Optional[Dict[str, Any]] = No
 Classify the user's request into one of these categories:
 - meal_planning: Requests about meals, recipes, cooking, groceries, food
 - routines: Requests about daily routines, bedtime, morning schedules
+- chores: Requests about chores, cleaning, tidying, household tasks
 - generic: General parenting questions, advice, tips
 
 Respond with ONLY the category name, nothing else."""
@@ -95,6 +106,8 @@ Respond with ONLY the category name, nothing else."""
             return "meal_planning"
         elif "routine" in intent_text:
             return "routines"
+        elif "chore" in intent_text:
+            return "chores"
         else:
             return "generic"
 
