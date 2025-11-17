@@ -88,7 +88,7 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Graceful Degradation**: System works without Redis (caching disabled, routing still functions)
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
-### 🎨 Design System Integration (Steps 20-22)
+### 🎨 Design System Integration (Steps 20-23)
 - **Figma → Design Tokens Export**: Automated extraction of design tokens from Figma via REST API
 - **Swift Code Generation**: Auto-generate `DesignSystem.swift` from tokens.json with SwiftUI-compatible code
 - **Figma Plugin**: Development plugin for programmatic UI screen generation
@@ -98,8 +98,18 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
   - Radius: sm, md, lg, pill (4 corner radius values)
   - Typography: title, subtitle, body, caption (4 text styles)
 - **Generated UI Screens**: Home, AI Chat, Meal Planner, Bedtime Routine (iPhone 15 size: 390x844)
+- **Design System Page (Step 23B)**: Extended Figma plugin to generate dedicated component library page
+  - **Buttons frame**: Primary, secondary, ghost variants with consistent styling
+  - **Cards frame**: Meal card and routine card examples with metadata
+  - **Chat frame**: User bubble (accent color) and assistant bubble (white with border)
+  - Components match iOS SwiftUI implementation from Step 23A
+  - Page name: "Parenting Assistant – Design System"
 - **Workflow Pipeline**: Figma design → tokens.json → DesignSystem.swift → SwiftUI implementation
 - **Makefile Commands**: `make figma.tokens`, `make designsystem.swift`, `make designsystem.all`
+- **Figma Plugin Usage**:
+  - Open Figma Desktop → Plugins → Development → Import plugin from manifest...
+  - Navigate to `design/figma-plugin-parenting/manifest.json`
+  - Run plugin to generate both "Parenting Assistant UI (Generated)" and "Parenting Assistant – Design System" pages
 
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
