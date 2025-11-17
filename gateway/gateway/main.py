@@ -7,7 +7,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -101,4 +101,5 @@ app.include_router(feedback.router, prefix="/v1")
 app.include_router(rag.router, prefix="/v1")  # Step 12: RAG endpoints
 app.include_router(usage.router, prefix="/v1")  # Step 14: Usage tracking
 app.include_router(memory.router, prefix="/v1/memory")  # Step 17: Personalization & Memory
+app.include_router(artifacts.router, prefix="/v1")  # Step 25: AI artifacts
 app.include_router(admin_router.router, prefix="/v1/admin")  # Step 15: Admin & ops
