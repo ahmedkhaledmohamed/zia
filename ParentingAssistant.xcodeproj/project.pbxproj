@@ -38,6 +38,9 @@
 		FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331AA2ECAB70D00560F8C /* HomeView.swift */; };
 		FA8331B32ECB8D5A00560F8C /* AssistModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B22ECB8D5A00560F8C /* AssistModels.swift */; };
 		FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B42ECB8D6600560F8C /* AssistClient.swift */; };
+		FA8331B72ECBE64F00560F8C /* ArtifactsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B62ECBE64F00560F8C /* ArtifactsClient.swift */; };
+		FA8331BA2ECBE6A400560F8C /* SavedArtifactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */; };
+		FA8331BE2ECBE6D000560F8C /* ArtifactsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -75,6 +78,9 @@
 		FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlannerView.swift; sourceTree = "<group>"; };
 		FA8331B22ECB8D5A00560F8C /* AssistModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistModels.swift; sourceTree = "<group>"; };
 		FA8331B42ECB8D6600560F8C /* AssistClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistClient.swift; sourceTree = "<group>"; };
+		FA8331B62ECBE64F00560F8C /* ArtifactsClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactsClient.swift; sourceTree = "<group>"; };
+		FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedArtifactsView.swift; sourceTree = "<group>"; };
+		FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactsModels.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +139,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331B62ECBE64F00560F8C /* ArtifactsClient.swift */,
 				FA8331B42ECB8D6600560F8C /* AssistClient.swift */,
 				FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */,
 				FA8222B12EBA51FD00B15D19 /* Notifications.swift */,
@@ -147,6 +154,7 @@
 		AA0005000000000000000006 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */,
 				FA8331B22ECB8D5A00560F8C /* AssistModels.swift */,
 				FA83319D2ECAB28200560F8C /* AnyCodable.swift */,
 				FA8222B42EBA520B00B15D19 /* ChoresModels.swift */,
@@ -160,6 +168,7 @@
 		AA0005000000000000000007 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331B92ECBE6A400560F8C /* SavedArtifacts */,
 				FA8331A72ECAB70D00560F8C /* BedtimeRoutine */,
 				FA8331A92ECAB70D00560F8C /* Chat */,
 				FA8331AB2ECAB70D00560F8C /* Home */,
@@ -264,6 +273,14 @@
 			path = MealPlanner;
 			sourceTree = "<group>";
 		};
+		FA8331B92ECBE6A400560F8C /* SavedArtifacts */ = {
+			isa = PBXGroup;
+			children = (
+				FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */,
+			);
+			path = SavedArtifacts;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -335,6 +352,8 @@
 			files = (
 				AA0001000000000000000001 /* ParentingAssistantApp.swift in Sources */,
 				AA0001000000000000000002 /* AppConfig.swift in Sources */,
+				FA8331BA2ECBE6A400560F8C /* SavedArtifactsView.swift in Sources */,
+				FA8331BE2ECBE6D000560F8C /* ArtifactsModels.swift in Sources */,
 				FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */,
 				FA8222AF2EBA51EB00B15D19 /* RoutinesView.swift in Sources */,
 				AA0001000000000000000003 /* Keychain.swift in Sources */,
@@ -343,6 +362,7 @@
 				FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */,
 				FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */,
 				FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */,
+				FA8331B72ECBE64F00560F8C /* ArtifactsClient.swift in Sources */,
 				FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */,
 				FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,

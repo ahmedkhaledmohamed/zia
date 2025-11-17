@@ -191,15 +191,11 @@ struct ArtifactCard: View {
         .padding(.horizontal, DS.Spacing.md)
     }
 
-    private func formatDate(_ dateString: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        if let date = formatter.date(from: dateString) {
-            let displayFormatter = DateFormatter()
-            displayFormatter.dateStyle = .medium
-            displayFormatter.timeStyle = .none
-            return displayFormatter.string(from: date)
-        }
-        return dateString
+    private func formatDate(_ date: Date) -> String {
+        let displayFormatter = DateFormatter()
+        displayFormatter.dateStyle = .medium
+        displayFormatter.timeStyle = .none
+        return displayFormatter.string(from: date)
     }
 }
 
@@ -223,11 +219,9 @@ struct ArtifactDetailView: View {
 
                     Spacer()
 
-                    if let dateString = artifact.createdAt as? String {
-                        Text(formatDate(dateString))
-                            .font(DS.Typography.labelMedium)
-                            .foregroundColor(DS.Colors.textSecondary)
-                    }
+                    Text(formatDate(artifact.createdAt))
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(DS.Colors.textSecondary)
                 }
 
                 // Content
@@ -324,15 +318,11 @@ struct ArtifactDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func formatDate(_ dateString: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        if let date = formatter.date(from: dateString) {
-            let displayFormatter = DateFormatter()
-            displayFormatter.dateStyle = .long
-            displayFormatter.timeStyle = .short
-            return displayFormatter.string(from: date)
-        }
-        return dateString
+    private func formatDate(_ date: Date) -> String {
+        let displayFormatter = DateFormatter()
+        displayFormatter.dateStyle = .long
+        displayFormatter.timeStyle = .short
+        return displayFormatter.string(from: date)
     }
 }
 
