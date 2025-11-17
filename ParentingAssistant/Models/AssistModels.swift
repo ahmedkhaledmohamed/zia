@@ -1,0 +1,79 @@
+import Foundation
+
+// MARK: - Assist API Models
+// Mirrors backend models from gateway/routes/assist.py
+// Note: AssistRequest is defined in MealsView.swift to avoid duplication
+
+/// Streaming response event types from SSE endpoint
+/// These mirror the events emitted by event_gen() in assist.py
+enum AssistStreamEvent {
+    case context([String: Any])
+    case token(String)
+    case toolCall([String: Any])
+    case toolResult([String: Any])
+    case final(AssistFinalData)
+    case refusal(String)
+    case quotaExceeded(QuotaExceededData)
+    case error(String)
+    case done(Int)  // elapsed_ms
+    case unknown(String, Data)
+}
+
+/// Final event data structure
+/// Python: {"event":"final", "data":{"plan_text": str, "meta": dict}}
+struct AssistFinalData: Codable {
+    let planText: String
+    let meta: [String: AnyCodable]  // Agent-specific metadata
+
+    enum CodingKeys: String, CodingKey {
+        case planText = "plan_text"
+        case meta
+    }
+}
+
+/// Quota exceeded event data
+/// Python: {"event":"quota_exceeded", "data":{...}}
+struct QuotaExceededData: Codable {
+    let message: String
+    let quota: Int
+    let used: Int
+    let resetDate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case message
+        case quota
+        case used
+        case resetDate = "reset_date"
+    }
+}
+
+// MARK: - Structured Response Models
+
+/// Meal plan response from MealPlanner agent
+/// Parsed from meta field in final event
+struct MealPlanResponse: Codable {
+    let days: [MealPlanDay]
+    let grocery: GroceryList?
+}
+
+struct MealPlanDay: Codable, Identifiable {
+    var id: String { title }
+    let title: String
+    let description: String
+    let metadata: String?
+}
+
+struct GroceryList: Codable {
+    let aisles: [String: [String]]
+}
+
+// Note: RoutineStep and RoutineResponse are defined in RoutinesModels.swift
+
+// MARK: - Agent Mode Constants
+
+enum AssistMode {
+    static let meals = "meals"
+    static let chores = "chores"
+    static let routines = "routines"
+    static let generic: String? = nil  // nil for generic agent
+}

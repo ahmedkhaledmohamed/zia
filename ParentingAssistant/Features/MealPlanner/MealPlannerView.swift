@@ -1,42 +1,22 @@
 import SwiftUI
 
-// MARK: - Mock Meal Model
-
-struct MockMeal: Identifiable {
-    let id = UUID()
-    let day: String
-    let title: String
-    let description: String
-    let prepTime: String
-}
-
 // MARK: - MealPlannerView
 
 struct MealPlannerView: View {
+    @StateObject private var assistClient = AssistClient()
     @State private var showGroceryList = false
     @State private var isGenerating = false
+    @State private var statusMessage = ""
+    @State private var errorMessage: String?
 
-    // Mock data for 3 dinners
-    private let mockMeals: [MockMeal] = [
-        MockMeal(
-            day: "Monday",
-            title: "Chicken Tacos",
-            description: "Soft shell tacos with grilled chicken, mild salsa, cheese, and lettuce. Kid-friendly and easy to prepare.",
-            prepTime: "25 min"
-        ),
-        MockMeal(
-            day: "Wednesday",
-            title: "Spaghetti & Meatballs",
-            description: "Classic Italian favorite with turkey meatballs and marinara sauce. Serve with garlic bread.",
-            prepTime: "30 min"
-        ),
-        MockMeal(
-            day: "Friday",
-            title: "Homemade Pizza Night",
-            description: "Mini pizzas with cheese and pepperoni. Kids can help top their own pizzas!",
-            prepTime: "20 min"
-        )
-    ]
+    // Dynamic meal data from backend
+    @State private var meals: [MealPlanDay] = []
+    @State private var planText: String = ""
+    @State private var groceryList: GroceryList?
+
+    // User inputs for meal generation
+    @State private var numberOfDays: String = "3"
+    @State private var specialRequests: String = ""
 
     var body: some View {
         NavigationStack {
@@ -44,60 +24,86 @@ struct MealPlannerView: View {
                 VStack(alignment: .leading, spacing: DS.Spacing.lg) {
                     // Header
                     VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        Text("This Week's Dinners")
+                        Text("Meal Planner")
                             .font(DS.Typography.displayMedium)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        Text("3 kid-friendly meals planned for you")
-                            .font(DS.Typography.bodyLarge)
-                            .foregroundColor(DS.Colors.textSecondary)
+                        if meals.isEmpty && !isGenerating {
+                            Text("Generate a meal plan to get started")
+                                .font(DS.Typography.bodyLarge)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        } else if !meals.isEmpty {
+                            Text("\(meals.count) meals planned for you")
+                                .font(DS.Typography.bodyLarge)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
                     }
                     .padding(.top, DS.Spacing.md)
 
-                    // Meal Cards
-                    ForEach(mockMeals) { meal in
-                        DSCard(title: meal.day, subtitle: meal.title) {
+                    // Loading indicator
+                    if isGenerating {
+                        HStack {
+                            ProgressView()
+                                .padding(.trailing, DS.Spacing.sm)
+                            Text(statusMessage.isEmpty ? "Generating meal plan..." : statusMessage)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+                                .italic()
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
+                    // Error message
+                    if let error = errorMessage {
+                        HStack {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(.red)
+                            Text(error)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(.red)
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
+                    // Meal Cards (from backend)
+                    ForEach(meals) { meal in
+                        DSCard(title: meal.title, subtitle: meal.metadata ?? "") {
                             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 Text(meal.description)
                                     .font(DS.Typography.bodyMedium)
                                     .foregroundColor(DS.Colors.textSecondary)
-                                    .lineLimit(3)
-
-                                HStack {
-                                    Image(systemName: "clock")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 14))
-                                    Text(meal.prepTime)
-                                        .font(DS.Typography.labelMedium)
-                                        .foregroundColor(DS.Colors.textSecondary)
-
-                                    Spacer()
-
-                                    Text("View Recipe")
-                                        .font(DS.Typography.labelMedium)
-                                        .foregroundColor(DS.Colors.primary)
-                                }
+                                    .lineLimit(nil)
                             }
                         }
                     }
 
                     // Action Buttons
                     VStack(spacing: DS.Spacing.sm) {
-                        DSButton(
-                            "Generate Grocery List",
-                            icon: "cart.fill",
-                            style: .primary
-                        ) {
-                            showGroceryList = true
+                        // Show grocery list button only if we have grocery data
+                        if let _ = groceryList {
+                            DSButton(
+                                "View Grocery List",
+                                icon: "cart.fill",
+                                style: .primary
+                            ) {
+                                showGroceryList = true
+                            }
                         }
 
                         DSButton(
-                            "Regenerate Meal Plan",
-                            icon: "arrow.clockwise",
-                            style: .secondary
+                            meals.isEmpty ? "Generate Meal Plan" : "Regenerate Meal Plan",
+                            icon: meals.isEmpty ? "sparkles" : "arrow.clockwise",
+                            style: meals.isEmpty ? .primary : .secondary
                         ) {
                             regenerateMeals()
                         }
+                        .disabled(isGenerating)
                     }
                     .padding(.top, DS.Spacing.sm)
                 }
@@ -107,18 +113,51 @@ struct MealPlannerView: View {
             .navigationTitle("Meal Planner")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showGroceryList) {
-                GroceryListSheet()
+                GroceryListSheet(groceryList: groceryList)
             }
         }
     }
 
     private func regenerateMeals() {
+        guard !isGenerating else { return }
+
         isGenerating = true
-        // TODO: Step 24 - Wire to real /v1/assist/stream API with mode="meals"
-        // For now, just simulate loading
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            isGenerating = false
+        statusMessage = ""
+        errorMessage = nil
+
+        // Build goal from user inputs
+        let days = numberOfDays.isEmpty ? "3" : numberOfDays
+        var goal = "Plan \(days) kid-friendly dinners"
+        if !specialRequests.isEmpty {
+            goal += ". \(specialRequests)"
         }
+
+        // Call MealPlanner agent via AssistClient
+        assistClient.generateMealPlan(
+            goal: goal,
+            onProgress: { progress in
+                statusMessage = progress
+            },
+            completion: { result in
+                isGenerating = false
+                statusMessage = ""
+
+                switch result {
+                case .success(let data):
+                    // Update UI with meal plan data
+                    planText = data.planText
+                    meals = data.meals
+                    groceryList = data.grocery
+                    errorMessage = nil
+
+                case .failure(let error):
+                    // Show error message
+                    errorMessage = "Could not generate meal plan: \(error.localizedDescription)"
+                    meals = []
+                    groceryList = nil
+                }
+            }
+        )
     }
 }
 
@@ -126,41 +165,51 @@ struct MealPlannerView: View {
 
 struct GroceryListSheet: View {
     @Environment(\.dismiss) private var dismiss
-
-    // Mock grocery items
-    private let mockGroceries: [(aisle: String, items: [String])] = [
-        ("Produce", ["Lettuce", "Tomatoes", "Onions"]),
-        ("Meat", ["Chicken breast", "Ground turkey"]),
-        ("Dairy", ["Shredded cheese", "Mozzarella"]),
-        ("Pantry", ["Taco shells", "Spaghetti", "Marinara sauce", "Pizza dough"])
-    ]
+    let groceryList: GroceryList?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Spacing.lg) {
-                    ForEach(mockGroceries, id: \.aisle) { section in
-                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                            Text(section.aisle)
-                                .font(DS.Typography.titleSmall)
-                                .foregroundColor(DS.Colors.textPrimary)
-
-                            ForEach(section.items, id: \.self) { item in
-                                HStack {
-                                    Image(systemName: "circle")
-                                        .foregroundColor(DS.Colors.textTertiary)
-                                        .font(.system(size: 12))
-                                    Text(item)
-                                        .font(DS.Typography.bodyMedium)
+                    if let grocery = groceryList {
+                        // Display backend-provided grocery list organized by aisle
+                        ForEach(grocery.aisles.keys.sorted(), id: \.self) { aisle in
+                            if let items = grocery.aisles[aisle], !items.isEmpty {
+                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                    Text(aisle.capitalized)
+                                        .font(DS.Typography.titleSmall)
                                         .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
+
+                                    ForEach(items, id: \.self) { item in
+                                        HStack {
+                                            Image(systemName: "circle")
+                                                .foregroundColor(DS.Colors.textTertiary)
+                                                .font(.system(size: 12))
+                                            Text(item)
+                                                .font(DS.Typography.bodyMedium)
+                                                .foregroundColor(DS.Colors.textPrimary)
+                                            Spacer()
+                                        }
+                                        .padding(.vertical, DS.Spacing.xxs)
+                                    }
                                 }
-                                .padding(.vertical, DS.Spacing.xxs)
+                                .padding(DS.Spacing.md)
+                                .background(DS.Colors.surface)
+                                .cornerRadius(DS.Radius.md)
                             }
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
+                    } else {
+                        // Empty state
+                        VStack(spacing: DS.Spacing.md) {
+                            Image(systemName: "cart")
+                                .font(.system(size: 48))
+                                .foregroundColor(DS.Colors.textTertiary)
+                            Text("No grocery list available")
+                                .font(DS.Typography.bodyLarge)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(DS.Spacing.xl)
                     }
                 }
                 .padding(DS.Spacing.md)
@@ -184,6 +233,15 @@ struct GroceryListSheet: View {
     MealPlannerView()
 }
 
-#Preview("Grocery Sheet") {
-    GroceryListSheet()
+#Preview("Grocery Sheet - With Data") {
+    GroceryListSheet(groceryList: GroceryList(aisles: [
+        "produce": ["Lettuce", "Tomatoes", "Onions"],
+        "meat": ["Chicken breast"],
+        "dairy": ["Shredded cheese"],
+        "pantry": ["Pasta", "Marinara sauce"]
+    ]))
+}
+
+#Preview("Grocery Sheet - Empty") {
+    GroceryListSheet(groceryList: nil)
 }

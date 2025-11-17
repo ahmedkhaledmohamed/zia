@@ -1,15 +1,30 @@
 import Foundation
 
+// MARK: - Routine Models (Step 24)
+// Updated to match backend RoutineAgent response structure
+
 struct RoutineStep: Identifiable, Codable, Hashable {
-    var id: UUID { UUID() }
-    var title: String
-    var duration_min: Int?
-    var note: String?
+    var id: String { "\(timeLabel)-\(title)" }
+    let timeLabel: String
+    let title: String
+    let description: String
 
     enum CodingKeys: String, CodingKey {
+        case timeLabel = "time_label"
         case title
-        case duration_min
-        case note
+        case description
+    }
+}
+
+/// Bedtime routine response from Routine agent
+/// Used in AssistClient.generateBedtimeRoutine() completion handler
+struct RoutineResponse: Codable {
+    let steps: [RoutineStep]
+    let totalDuration: Int?  // minutes
+
+    enum CodingKeys: String, CodingKey {
+        case steps
+        case totalDuration = "total_duration"
     }
 }
 

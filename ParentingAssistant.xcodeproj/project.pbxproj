@@ -29,6 +29,15 @@
 		FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */; };
 		FA8222B72EBA520B00B15D19 /* ChoresModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B42EBA520B00B15D19 /* ChoresModels.swift */; };
 		FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA83319D2ECAB28200560F8C /* AnyCodable.swift */; };
+		FA8331A32ECAB6DF00560F8C /* DesignSystemComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A02ECAB6DF00560F8C /* DesignSystemComponents.swift */; };
+		FA8331A42ECAB6DF00560F8C /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA83319F2ECAB6DF00560F8C /* DesignSystem.swift */; };
+		FA8331A52ECAB6DF00560F8C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A22ECAB6DF00560F8C /* RootView.swift */; };
+		FA8331AE2ECAB70D00560F8C /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A82ECAB70D00560F8C /* ChatView.swift */; };
+		FA8331AF2ECAB70D00560F8C /* MealPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */; };
+		FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A62ECAB70D00560F8C /* BedtimeRoutineView.swift */; };
+		FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331AA2ECAB70D00560F8C /* HomeView.swift */; };
+		FA8331B32ECB8D5A00560F8C /* AssistModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B22ECB8D5A00560F8C /* AssistModels.swift */; };
+		FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B42ECB8D6600560F8C /* AssistClient.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,6 +66,15 @@
 		FA8222B42EBA520B00B15D19 /* ChoresModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresModels.swift; sourceTree = "<group>"; };
 		FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesModels.swift; sourceTree = "<group>"; };
 		FA83319D2ECAB28200560F8C /* AnyCodable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnyCodable.swift; sourceTree = "<group>"; };
+		FA83319F2ECAB6DF00560F8C /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		FA8331A02ECAB6DF00560F8C /* DesignSystemComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemComponents.swift; sourceTree = "<group>"; };
+		FA8331A22ECAB6DF00560F8C /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		FA8331A62ECAB70D00560F8C /* BedtimeRoutineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BedtimeRoutineView.swift; sourceTree = "<group>"; };
+		FA8331A82ECAB70D00560F8C /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		FA8331AA2ECAB70D00560F8C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlannerView.swift; sourceTree = "<group>"; };
+		FA8331B22ECB8D5A00560F8C /* AssistModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistModels.swift; sourceTree = "<group>"; };
+		FA8331B42ECB8D6600560F8C /* AssistClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistClient.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +99,8 @@
 		AA0005000000000000000002 /* ParentingAssistant */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331A12ECAB6DF00560F8C /* DesignSystem */,
+				FA8331A22ECAB6DF00560F8C /* RootView.swift */,
 				AA0002000000000000000001 /* ParentingAssistantApp.swift */,
 				AA0005000000000000000004 /* Config */,
 				AA0005000000000000000005 /* Services */,
@@ -113,6 +133,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331B42ECB8D6600560F8C /* AssistClient.swift */,
 				FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */,
 				FA8222B12EBA51FD00B15D19 /* Notifications.swift */,
 				AA0002000000000000000003 /* Keychain.swift */,
@@ -126,6 +147,7 @@
 		AA0005000000000000000006 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331B22ECB8D5A00560F8C /* AssistModels.swift */,
 				FA83319D2ECAB28200560F8C /* AnyCodable.swift */,
 				FA8222B42EBA520B00B15D19 /* ChoresModels.swift */,
 				FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */,
@@ -138,6 +160,10 @@
 		AA0005000000000000000007 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331A72ECAB70D00560F8C /* BedtimeRoutine */,
+				FA8331A92ECAB70D00560F8C /* Chat */,
+				FA8331AB2ECAB70D00560F8C /* Home */,
+				FA8331AD2ECAB70D00560F8C /* MealPlanner */,
 				FA8222AB2EBA51EB00B15D19 /* Chores */,
 				FA8222AD2EBA51EB00B15D19 /* Routines */,
 				AA0005000000000000000009 /* Auth */,
@@ -195,6 +221,47 @@
 				FA8222AC2EBA51EB00B15D19 /* RoutinesView.swift */,
 			);
 			path = Routines;
+			sourceTree = "<group>";
+		};
+		FA8331A12ECAB6DF00560F8C /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				FA83319F2ECAB6DF00560F8C /* DesignSystem.swift */,
+				FA8331A02ECAB6DF00560F8C /* DesignSystemComponents.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		FA8331A72ECAB70D00560F8C /* BedtimeRoutine */ = {
+			isa = PBXGroup;
+			children = (
+				FA8331A62ECAB70D00560F8C /* BedtimeRoutineView.swift */,
+			);
+			path = BedtimeRoutine;
+			sourceTree = "<group>";
+		};
+		FA8331A92ECAB70D00560F8C /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				FA8331A82ECAB70D00560F8C /* ChatView.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		FA8331AB2ECAB70D00560F8C /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				FA8331AA2ECAB70D00560F8C /* HomeView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		FA8331AD2ECAB70D00560F8C /* MealPlanner */ = {
+			isa = PBXGroup;
+			children = (
+				FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */,
+			);
+			path = MealPlanner;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -271,15 +338,24 @@
 				FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */,
 				FA8222AF2EBA51EB00B15D19 /* RoutinesView.swift in Sources */,
 				AA0001000000000000000003 /* Keychain.swift in Sources */,
+				FA8331AE2ECAB70D00560F8C /* ChatView.swift in Sources */,
+				FA8331AF2ECAB70D00560F8C /* MealPlannerView.swift in Sources */,
+				FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */,
+				FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */,
 				FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */,
 				FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */,
+				FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
 				AA0001000000000000000005 /* APIClient.swift in Sources */,
 				AA0001000000000000000006 /* SSEClient.swift in Sources */,
+				FA8331B32ECB8D5A00560F8C /* AssistModels.swift in Sources */,
 				FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */,
 				FA8222B72EBA520B00B15D19 /* ChoresModels.swift in Sources */,
 				AA0001000000000000000007 /* UserModels.swift in Sources */,
+				FA8331A32ECAB6DF00560F8C /* DesignSystemComponents.swift in Sources */,
+				FA8331A42ECAB6DF00560F8C /* DesignSystem.swift in Sources */,
+				FA8331A52ECAB6DF00560F8C /* RootView.swift in Sources */,
 				AA0001000000000000000008 /* MealsModels.swift in Sources */,
 				AA0001000000000000000009 /* SignInWithAppleButtonView.swift in Sources */,
 				AA0001000000000000000010 /* MealsView.swift in Sources */,

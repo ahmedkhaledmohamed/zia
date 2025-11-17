@@ -15,31 +15,15 @@ struct ChatView: View {
     @State private var messageText = ""
     @State private var messages: [ChatMessage] = [
         ChatMessage(
-            text: "Hi! I'm your parenting assistant. I can help with meal planning, bedtime routines, chores, and more. What would you like help with today?",
+            text: "Hi! I'm your parenting assistant. Ask me anything about meals, routines, or daily chaos.",
             role: .assistant,
-            timestamp: Date().addingTimeInterval(-300)
-        ),
-        ChatMessage(
-            text: "I need help planning healthy dinners for this week. My kids are picky eaters.",
-            role: .user,
-            timestamp: Date().addingTimeInterval(-240)
-        ),
-        ChatMessage(
-            text: "I'd be happy to help with that! To create the best meal plan for your family, could you tell me:\n\n1. How old are your kids?\n2. Any specific foods they don't like?\n3. Any allergies or dietary restrictions?",
-            role: .assistant,
-            timestamp: Date().addingTimeInterval(-180)
-        ),
-        ChatMessage(
-            text: "My kids are 5 and 7. They don't like mushrooms or spicy food. No allergies.",
-            role: .user,
-            timestamp: Date().addingTimeInterval(-120)
-        ),
-        ChatMessage(
-            text: "Perfect! I'll create a kid-friendly meal plan with no mushrooms or spicy ingredients. Give me a moment...",
-            role: .assistant,
-            timestamp: Date().addingTimeInterval(-60)
+            timestamp: Date()
         )
     ]
+    @State private var isLoading = false
+    @State private var statusMessage = ""
+    @State private var errorMessage: String?
+    @StateObject private var assistClient = AssistClient()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,6 +38,18 @@ struct ChatView: View {
                                 timestamp: message.timestamp
                             )
                             .id(message.id)
+                        }
+
+                        // Show loading indicator
+                        if isLoading, !statusMessage.isEmpty {
+                            HStack {
+                                Text(statusMessage)
+                                    .font(DS.Typography.bodySmall)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                                    .italic()
+                                Spacer()
+                            }
+                            .padding(.horizontal, DS.Spacing.md)
                         }
                     }
                     .padding(DS.Spacing.md)
@@ -97,27 +93,53 @@ struct ChatView: View {
     }
 
     private func sendMessage() {
-        guard !messageText.isEmpty else { return }
+        guard !messageText.isEmpty, !isLoading else { return }
+
+        let userGoal = messageText
 
         // Add user message
         let userMessage = ChatMessage(
-            text: messageText,
+            text: userGoal,
             role: .user,
             timestamp: Date()
         )
         messages.append(userMessage)
         messageText = ""
 
-        // TODO: Step 24 - Wire to real /v1/assist/stream API
-        // For now, simulate an assistant response
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            let assistantMessage = ChatMessage(
-                text: "I received your message! In Step 24, this will connect to the real API and stream responses.",
-                role: .assistant,
-                timestamp: Date()
-            )
-            messages.append(assistantMessage)
-        }
+        // Start loading state
+        isLoading = true
+        statusMessage = ""
+        errorMessage = nil
+
+        // Stream response from backend
+        assistClient.streamChat(
+            goal: userGoal,
+            onToken: { token in
+                statusMessage = token
+            },
+            onFinal: { responseText in
+                // Add assistant response
+                let assistantMessage = ChatMessage(
+                    text: responseText,
+                    role: .assistant,
+                    timestamp: Date()
+                )
+                messages.append(assistantMessage)
+                isLoading = false
+                statusMessage = ""
+            },
+            onError: { error in
+                // Show error as assistant message
+                let errorMsg = ChatMessage(
+                    text: "I'm sorry, something went wrong. \(error)",
+                    role: .assistant,
+                    timestamp: Date()
+                )
+                messages.append(errorMsg)
+                isLoading = false
+                statusMessage = ""
+            }
+        )
     }
 }
 
