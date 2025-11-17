@@ -125,6 +125,22 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Error Handling**: Callback-based error handling with user-friendly messages
 - **Loading States**: Progress indicators and status messages during streaming
 
+### 💾 AI Artifacts - Save & History (Step 25)
+- **Persistent Storage**: Save AI-generated meal plans and bedtime routines for later reference
+- **Backend Endpoints**:
+  - `POST /v1/artifacts` - Create new artifact with type, title, and JSONB payload
+  - `GET /v1/artifacts?artifact_type={type}&limit={n}` - List artifacts with filtering
+  - `GET /v1/artifacts/{id}` - Retrieve specific artifact by ID
+- **Database Schema**: `ai_artifacts` table with user_id FK, artifact_type enum, and JSONB payload
+- **iOS Features**:
+  - **Save Buttons**: One-tap save from MealPlannerView and BedtimeRoutineView
+  - **SavedArtifactsView**: List view with filtering (All / Meal Plans / Routines)
+  - **Detail View**: Full artifact display with grocery lists and routine steps
+  - **Navigation**: Folder icon in toolbar for quick access to saved items
+- **Data Structure**: Flexible JSONB storage for plan_text, structured data (meals, grocery, steps)
+- **User Scoping**: Artifacts are user-private via foreign key constraint
+- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
 - **Open-Source Models**: Together AI, HuggingFace API, self-hosted TGI/vLLM
