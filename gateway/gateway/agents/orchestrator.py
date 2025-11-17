@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from gateway.agents.intent import classify_intent
 from gateway.agents.meal_agent import MealPlannerAgent
 from gateway.agents.routine_agent import RoutineAgent
+from gateway.agents.chores_agent import ChoresAgent
 from gateway.agents.generic_agent import GenericParentingAgent
 from gateway.db.models import User
 from sqlalchemy import text
@@ -38,6 +39,7 @@ class ParentingOrchestrator:
         self.agents = {
             "meal_planning": MealPlannerAgent(),
             "routines": RoutineAgent(),
+            "chores": ChoresAgent(),
             "generic": GenericParentingAgent(),
         }
 

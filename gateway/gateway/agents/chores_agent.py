@@ -1,0 +1,160 @@
+"""
+ChoresAgent - handles chore scheduling and household task planning.
+
+Uses a two-phase approach:
+1. Planning: Determine chore type, frequency, and timing
+2. Synthesis: Generate practical chore schedule with family-friendly guidance
+"""
+import os
+import json
+from typing import Dict, Any
+
+from gateway.agents.base import BaseAgent
+from gateway.agents.routing import run_planner_routed, run_synthesis_routed
+
+
+class ChoresAgent(BaseAgent):
+    """Agent for chore scheduling and household task management."""
+
+    name = "chores_planner"
+
+    async def run(
+        self,
+        user_id: int,
+        prompt: str,
+        profile: Dict[str, Any],
+        context: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Execute chore scheduling workflow.
+
+        Steps:
+        1. Extract household info from profile
+        2. Determine chore type, frequency, and timing
+        3. Generate practical chore schedule with tips
+
+        Args:
+            user_id: User ID
+            prompt: Natural language chore request
+            profile: User profile with household info
+            context: Additional context
+
+        Returns:
+            {
+                "text": str (chore guidance),
+                "usage": {...},
+                "cost_usd": float,
+                "meta": {"chore_type": str, "frequency": str}
+            }
+        """
+        # Extract household info from profile
+        household = profile.get("household", {})
+        schedule = profile.get("schedule", {})
+
+        children = household.get("children", [])
+        child_ages = [child.get("age") for child in children if child.get("age")]
+        num_adults = household.get("adults", 2)
+
+        # Phase 1: Planning - determine chore details
+        planning_system = """You are a household chore planning assistant.
+Analyze the user's request and determine the chore details.
+
+Return ONLY a JSON object with this structure:
+{
+    "chore_type": "tidying|cleaning|organizing|cooking_prep|laundry|other",
+    "frequency": "daily|weekdays|weekly|biweekly",
+    "time_of_day": "morning|afternoon|evening",
+    "duration_minutes": 15-60
+}"""
+
+        planning_user = f"""User request: {prompt}
+
+Household info:
+- Children ages: {child_ages if child_ages else "none"}
+- Adults: {num_adults}
+- Schedule: {schedule}
+
+Determine the chore type, frequency, and timing."""
+
+        planning_result = run_planner_routed(
+            intent="chores",
+            user_prompt=planning_user,
+            system=planning_system,
+            profile_snippet=json.dumps(profile),
+            max_tokens=150,
+        )
+
+        # Parse planning output
+        try:
+            plan = json.loads(planning_result["text"])
+            chore_type = plan.get("chore_type", "tidying")
+            frequency = plan.get("frequency", "weekdays")
+            time_of_day = plan.get("time_of_day", "evening")
+            duration = plan.get("duration_minutes", 20)
+        except json.JSONDecodeError:
+            # Fallback if JSON parsing fails
+            chore_type = "tidying"
+            frequency = "weekdays"
+            time_of_day = "evening"
+            duration = 20
+
+        # Phase 2: Synthesis - generate chore schedule and guidance
+        synthesis_system = """You are a practical parenting assistant helping with household management.
+Create a warm, actionable chore routine guide.
+
+Include:
+- Brief introduction explaining the benefit
+- Step-by-step routine (5-8 steps with specific times or order)
+- Tips for getting kids involved (if applicable)
+- Suggestions for consistency and making it fun
+- Encouraging words for the parent
+
+Keep it practical, specific, and family-friendly."""
+
+        synthesis_user = f"""User request: {prompt}
+
+Chore details:
+- Type: {chore_type}
+- Frequency: {frequency}
+- Time: {time_of_day}
+- Duration: ~{duration} minutes
+- Children ages: {child_ages if child_ages else "no children mentioned"}
+
+Create a helpful chore routine guide that fits their family."""
+
+        synthesis_result = run_synthesis_routed(
+            intent="chores",
+            user_prompt=synthesis_user,
+            system=synthesis_system,
+            profile_snippet=json.dumps(profile),
+            max_tokens=800,
+        )
+
+        # Combine usage and cost
+        total_usage = {
+            "input_tokens": planning_result["usage"]["input_tokens"] + synthesis_result["usage"]["input_tokens"],
+            "output_tokens": planning_result["usage"]["output_tokens"] + synthesis_result["usage"]["output_tokens"],
+            "total_tokens": planning_result["usage"]["total_tokens"] + synthesis_result["usage"]["total_tokens"],
+        }
+
+        total_cost = planning_result["cost_usd"] + synthesis_result["cost_usd"]
+
+        # Aggregate routing/cache metadata
+        planning_meta = planning_result.get("meta", {})
+        synthesis_meta = synthesis_result.get("meta", {})
+
+        return {
+            "text": synthesis_result["text"],
+            "usage": total_usage,
+            "cost_usd": total_cost,
+            "meta": {
+                "chore_type": chore_type,
+                "frequency": frequency,
+                "time_of_day": time_of_day,
+                "duration_minutes": duration,
+                "planning_model": planning_meta.get("routed_model"),
+                "planning_cache_hit": planning_meta.get("cache_hit", False),
+                "synthesis_model": synthesis_meta.get("routed_model"),
+                "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
+            },
+        }
