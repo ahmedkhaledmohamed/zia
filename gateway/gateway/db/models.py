@@ -57,3 +57,13 @@ class RunMetric(Base):
     cost_cents: Mapped[int] = mapped_column(Integer)
     model_meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+class AIArtifact(Base):
+    __tablename__ = "ai_artifacts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    artifact_type: Mapped[str] = mapped_column(String(32), index=True)  # meal_plan, bedtime_routine
+    title: Mapped[str] = mapped_column(String(256))
+    payload: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    user = relationship("User")
