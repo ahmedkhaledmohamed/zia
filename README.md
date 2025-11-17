@@ -111,6 +111,20 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
   - Navigate to `design/figma-plugin-parenting/manifest.json`
   - Run plugin to generate both "Parenting Assistant UI (Generated)" and "Parenting Assistant – Design System" pages
 
+### 📱 iOS App Integration (Step 24)
+- **AssistClient Wrapper**: High-level Swift client for type-safe agent calls
+  - `streamChat()`: Generic parenting agent with real-time SSE streaming
+  - `generateMealPlan()`: Meal planning agent with grocery list generation
+  - `generateBedtimeRoutine()`: Routine agent with structured step output
+- **Three Screen Integrations**:
+  - **ChatView**: Real-time chat with generic parenting agent (mode: nil)
+  - **MealPlannerView**: Dynamic meal plan generation (mode: "meals")
+  - **BedtimeRoutineView**: Bedtime routine creation (mode: "routines")
+- **Swift Model Mapping**: AssistModels.swift mirrors backend Pydantic models
+- **Thread-Safe Updates**: All UI updates wrapped in `Task { @MainActor in }`
+- **Error Handling**: Callback-based error handling with user-friendly messages
+- **Loading States**: Progress indicators and status messages during streaming
+
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
 - **Open-Source Models**: Together AI, HuggingFace API, self-hosted TGI/vLLM
@@ -843,9 +857,11 @@ GitHub Actions workflow runs on PR:
 - [x] Step 20: Figma → Design Tokens Export (automated token extraction from Figma API)
 - [x] Step 21: Swift Design System Generator (auto-generate DesignSystem.swift from tokens)
 - [x] Step 22: Figma Plugin for UI Generation (programmatic screen creation in Figma)
-- [ ] Step 6: iOS client (Swift/SwiftUI)
-- [ ] Step 23: SwiftUI Implementation (mirror Figma screens using DS.* tokens)
-- [ ] Step 24+: Advanced features (chat history, multi-turn conversations, etc.)
+- [x] Step 6: iOS client (Swift/SwiftUI - Sign in with Apple, SSE streaming)
+- [x] Step 23A: SwiftUI Design System Implementation (DS tokens, shared components, 4 core screens)
+- [x] Step 23B: Figma Design System Page (component library in Figma with buttons, cards, chat bubbles)
+- [x] Step 24: Wire iOS UI to Backend Assist API (AssistClient, real streaming for Chat/Meals/Routines)
+- [ ] Step 25+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
 
