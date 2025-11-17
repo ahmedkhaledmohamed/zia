@@ -19,7 +19,12 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **DS Tokens** - Centralized colors, spacing, typography, and radius
 - **Shared Components** - DSButton, DSCard, ChatBubble with consistent styling
 - **4 Core Screens** - Home, AI Chat, Meal Planner, Bedtime Routine
-- **Mock Data** - Complete UI with placeholder data (API integration in Step 24)
+
+### 🤖 AI Agent Integration (Step 24)
+- **AssistClient** - High-level wrapper around SSEClient for type-safe agent calls
+- **Three Agent Modes** - Generic chat, Meal planning, Bedtime routines
+- **Real-time Streaming** - Live SSE streaming with status updates
+- **Backend Integration** - ChatView, MealPlannerView, and BedtimeRoutineView connected to /v1/assist/stream
 
 ### 📱 UI/UX
 - **SwiftUI** - Modern, declarative UI framework (iOS 17+)
@@ -43,11 +48,13 @@ ParentingAssistant/
 │   ├── AuthService.swift             # Sign in with Apple logic
 │   ├── APIClient.swift               # HTTP request builder
 │   ├── SSEClient.swift               # Server-Sent Events client
+│   ├── AssistClient.swift            # Step 24: High-level agent wrapper
 │   ├── FeatureFlags.swift            # Feature toggles
 │   └── Notifications.swift           # Local notification helpers
 ├── Models/
 │   ├── AnyCodable.swift              # JSON metadata helper
 │   ├── UserModels.swift              # HouseholdPrefs
+│   ├── AssistModels.swift            # Step 24: Assist API models (AssistFinalData, AssistMode)
 │   ├── MealsModels.swift             # Grocery items, meal payloads
 │   ├── ChoresModels.swift            # Chore occurrences, payloads
 │   └── RoutinesModels.swift          # Routine steps, payloads
@@ -58,12 +65,12 @@ ParentingAssistant/
     │   └── SignInWithAppleButtonView.swift
     ├── Home/                         # Step 23A: Home screen
     │   └── HomeView.swift            # Dashboard with quick actions
-    ├── Chat/                         # Step 23A: AI Chat screen
-    │   └── ChatView.swift            # Mock chat with ChatBubbles
-    ├── MealPlanner/                  # Step 23A: Meal Planner screen
-    │   └── MealPlannerView.swift     # Mock meal cards + grocery sheet
-    ├── BedtimeRoutine/               # Step 23A: Bedtime Routine screen
-    │   └── BedtimeRoutineView.swift  # Mock routine blocks
+    ├── Chat/                         # Step 24: AI Chat screen
+    │   └── ChatView.swift            # Real streaming chat with AssistClient
+    ├── MealPlanner/                  # Step 24: Meal Planner screen
+    │   └── MealPlannerView.swift     # Real meal plans from backend
+    ├── BedtimeRoutine/               # Step 24: Bedtime Routine screen
+    │   └── BedtimeRoutineView.swift  # Real routine generation
     ├── Meals/                        # Legacy (will integrate with MealPlanner)
     │   ├── MealsView.swift           # Real SSE streaming meal planning
     │   ├── MealPlanCard.swift        # Weekly plan display
@@ -274,6 +281,51 @@ func postStream<T: Encodable>(
 
 Parses `data: {...}` lines into typed `SSEEvent` enum.
 
+### AssistClient (@MainActor) - Step 24
+
+High-level wrapper around SSEClient for type-safe agent calls:
+
+```swift
+// Chat with generic parenting agent
+assistClient.streamChat(
+    goal: "How do I teach my 4 year old to tie shoes?",
+    onToken: { statusMessage in
+        // Display status: "Planning your request..."
+    },
+    onFinal: { responseText in
+        // Display complete answer
+    },
+    onError: { errorMessage in
+        // Handle errors
+    }
+)
+
+// Generate meal plan
+assistClient.generateMealPlan(
+    goal: "Plan 3 kid-friendly dinners this week",
+    onProgress: { status in /* ... */ },
+    completion: { result in
+        switch result {
+        case .success(let data):
+            // data.planText, data.meals, data.grocery
+        case .failure(let error):
+            // Handle error
+        }
+    }
+)
+
+// Generate bedtime routine
+assistClient.generateBedtimeRoutine(
+    goal: "Create bedtime routine for 5 year old",
+    onProgress: { status in /* ... */ },
+    completion: { result in
+        // result.planText, result.steps
+    }
+)
+```
+
+Automatically routes to correct backend agent based on mode (nil, "meals", "routines").
+
 ### MealsVM (@MainActor)
 
 ViewModel for meals screen:
@@ -368,11 +420,13 @@ In `Info.plist` (if needed):
   - [x] ChatView with mock messages
   - [x] MealPlannerView with mock meals
   - [x] BedtimeRoutineView with mock routine
-- [ ] **Step 24: Wire new screens to real API**
-  - [ ] Integrate ChatView with /v1/assist/stream
-  - [ ] Integrate MealPlannerView with existing MealsVM
-  - [ ] Integrate BedtimeRoutineView with RoutinesVM
-  - [ ] Replace all mock data with live streaming
+- [x] **Step 24: Wire iOS UI to Backend Assist API**
+  - [x] Created AssistModels.swift (mirroring backend Pydantic models)
+  - [x] Created AssistClient.swift (high-level wrapper with typed methods)
+  - [x] Integrated ChatView with /v1/assist/stream (generic agent)
+  - [x] Integrated MealPlannerView with /v1/assist/stream (meal agent)
+  - [x] Integrated BedtimeRoutineView with /v1/assist/stream (routine agent)
+  - [x] All screens using real SSE streaming with loading states
 - [ ] Household preferences screen
 - [ ] Error handling and retry logic
 - [ ] Real JWT signing from backend

@@ -3,7 +3,7 @@ import SwiftUI
 struct AssistRequest: Codable {
     let user_id: Int
     let goal: String
-    let mode: String
+    let mode: String?  // Optional: nil for generic agent, "meals"/"chores"/"routines" for specific agents
 }
 
 @MainActor
