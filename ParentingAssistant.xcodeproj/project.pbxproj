@@ -28,6 +28,7 @@
 		FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B12EBA51FD00B15D19 /* Notifications.swift */; };
 		FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */; };
 		FA8222B72EBA520B00B15D19 /* ChoresModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B42EBA520B00B15D19 /* ChoresModels.swift */; };
+		FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA83319D2ECAB28200560F8C /* AnyCodable.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +56,7 @@
 		FA8222B12EBA51FD00B15D19 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
 		FA8222B42EBA520B00B15D19 /* ChoresModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresModels.swift; sourceTree = "<group>"; };
 		FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesModels.swift; sourceTree = "<group>"; };
+		FA83319D2ECAB28200560F8C /* AnyCodable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnyCodable.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +126,7 @@
 		AA0005000000000000000006 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FA83319D2ECAB28200560F8C /* AnyCodable.swift */,
 				FA8222B42EBA520B00B15D19 /* ChoresModels.swift */,
 				FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */,
 				AA0002000000000000000007 /* UserModels.swift */,
@@ -271,6 +274,7 @@
 				FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */,
 				FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
+				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
 				AA0001000000000000000005 /* APIClient.swift in Sources */,
 				AA0001000000000000000006 /* SSEClient.swift in Sources */,
 				FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */,
@@ -416,6 +420,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = ParentingAssistant/ParentingAssistant.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -435,6 +440,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ParentingAssistant.ParentingAssistantiOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -447,6 +453,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = ParentingAssistant/ParentingAssistant.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -466,6 +473,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.ParentingAssistant.ParentingAssistantiOS;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

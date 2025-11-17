@@ -11,7 +11,12 @@ struct ChoreOccurrence: Identifiable, Codable, Hashable {
     }
 }
 
+// Unified response format matching backend's plan_text field
 struct ChoresFinalPayload: Codable {
-    var summary: String
-    var occurrences: [ChoreOccurrence]
+    var plan_text: String
+    var meta: [String: AnyCodable]?
+
+    // Legacy fields for backwards compatibility (optional)
+    var summary: String?
+    var occurrences: [ChoreOccurrence]?
 }

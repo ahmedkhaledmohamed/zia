@@ -13,7 +13,12 @@ struct RoutineStep: Identifiable, Codable, Hashable {
     }
 }
 
+// Unified response format matching backend's plan_text field
 struct RoutineFinalPayload: Codable {
-    var age: Int
-    var steps: [RoutineStep]
+    var plan_text: String
+    var meta: [String: AnyCodable]?
+
+    // Legacy fields for backwards compatibility (optional)
+    var age: Int?
+    var steps: [RoutineStep]?
 }
