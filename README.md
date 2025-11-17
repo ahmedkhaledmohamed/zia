@@ -15,10 +15,16 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Grocery Lists** - Automatic consolidation by aisle
 - **Kid-Friendly** - Respects dietary restrictions and family preferences
 
+### 🎨 Design System (Step 23A)
+- **DS Tokens** - Centralized colors, spacing, typography, and radius
+- **Shared Components** - DSButton, DSCard, ChatBubble with consistent styling
+- **4 Core Screens** - Home, AI Chat, Meal Planner, Bedtime Routine
+- **Mock Data** - Complete UI with placeholder data (API integration in Step 24)
+
 ### 📱 UI/UX
 - **SwiftUI** - Modern, declarative UI framework (iOS 17+)
-- **Tab Navigation** - Meals and Settings tabs
-- **Material Design** - Glassmorphic cards with shadows
+- **Tab Navigation** - 4 tabs: Home, Chat, Meals, Routine
+- **Design Tokens** - Consistent colors, spacing, and typography from DesignSystem.swift
 - **Loading States** - Real-time status updates during streaming
 
 ## Architecture
@@ -26,25 +32,46 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 ```
 ParentingAssistant/
 ├── ParentingAssistantApp.swift       # App entry point
+├── RootView.swift                    # Main TabView navigation (4 tabs)
 ├── Config/
 │   └── AppConfig.swift               # API endpoint configuration
+├── DesignSystem/                     # Step 23A: Design tokens & components
+│   ├── DesignSystem.swift            # DS.Colors, DS.Spacing, DS.Typography, DS.Radius
+│   └── DesignSystemComponents.swift  # DSButton, DSCard, ChatBubble
 ├── Services/
 │   ├── Keychain.swift                # Secure storage wrapper
 │   ├── AuthService.swift             # Sign in with Apple logic
 │   ├── APIClient.swift               # HTTP request builder
-│   └── SSEClient.swift               # Server-Sent Events client
+│   ├── SSEClient.swift               # Server-Sent Events client
+│   ├── FeatureFlags.swift            # Feature toggles
+│   └── Notifications.swift           # Local notification helpers
 ├── Models/
+│   ├── AnyCodable.swift              # JSON metadata helper
 │   ├── UserModels.swift              # HouseholdPrefs
-│   └── MealsModels.swift             # Grocery items, meal payloads
+│   ├── MealsModels.swift             # Grocery items, meal payloads
+│   ├── ChoresModels.swift            # Chore occurrences, payloads
+│   └── RoutinesModels.swift          # Routine steps, payloads
 ├── AppState/
 │   └── AppSession.swift              # Global auth state (@MainActor)
 └── Features/
     ├── Auth/
     │   └── SignInWithAppleButtonView.swift
-    ├── Meals/
-    │   ├── MealsView.swift           # Main meals screen + ViewModel
+    ├── Home/                         # Step 23A: Home screen
+    │   └── HomeView.swift            # Dashboard with quick actions
+    ├── Chat/                         # Step 23A: AI Chat screen
+    │   └── ChatView.swift            # Mock chat with ChatBubbles
+    ├── MealPlanner/                  # Step 23A: Meal Planner screen
+    │   └── MealPlannerView.swift     # Mock meal cards + grocery sheet
+    ├── BedtimeRoutine/               # Step 23A: Bedtime Routine screen
+    │   └── BedtimeRoutineView.swift  # Mock routine blocks
+    ├── Meals/                        # Legacy (will integrate with MealPlanner)
+    │   ├── MealsView.swift           # Real SSE streaming meal planning
     │   ├── MealPlanCard.swift        # Weekly plan display
     │   └── GroceryListView.swift     # Grocery list by aisle
+    ├── Chores/
+    │   └── ChoresView.swift          # Chores planning (SSE streaming)
+    ├── Routines/
+    │   └── RoutinesView.swift        # Routines planning (SSE streaming)
     └── Settings/
         └── AboutView.swift           # App info and privacy
 ```
@@ -153,6 +180,70 @@ curl http://localhost:8000/v1/health
    - `done` - Stream completion with elapsed time
 4. Parse `final` event into `MealsFinalPayload`
 5. Update UI with plan text and grocery groups
+
+## Design System (Step 23A)
+
+### Design Tokens
+
+All UI components use centralized tokens from `DesignSystem.swift`:
+
+```swift
+// Colors
+DS.Colors.primary               // #5F7DF5
+DS.Colors.background            // #FAFAFC
+DS.Colors.textPrimary           // #212126
+DS.Colors.userBubble            // #5F7DF5 (AI chat)
+DS.Colors.assistantBubble       // #F2F4F9 (AI chat)
+
+// Spacing
+DS.Spacing.xs    // 8pt
+DS.Spacing.md    // 16pt
+DS.Spacing.lg    // 24pt
+
+// Typography
+DS.Typography.displayMedium     // 28pt bold
+DS.Typography.titleMedium       // 20pt semibold
+DS.Typography.bodyMedium        // 15pt regular
+
+// Radius
+DS.Radius.md     // 12pt
+DS.Radius.lg     // 16pt
+DS.Radius.pill   // 999pt
+```
+
+### Shared Components
+
+**DSButton** - Consistent button styles:
+```swift
+DSButton("Primary", icon: "star.fill", style: .primary) { }
+DSButton("Secondary", icon: "heart", style: .secondary) { }
+DSButton("Ghost", icon: "hand.wave", style: .ghost) { }
+```
+
+**DSCard** - Elevated card with title/subtitle:
+```swift
+DSCard(title: "Card Title", subtitle: "Subtitle") {
+    Text("Card content")
+}
+```
+
+**ChatBubble** - Message bubbles for AI chat:
+```swift
+ChatBubble(text: "Hello!", role: .user, timestamp: Date())
+ChatBubble(text: "Hi there!", role: .assistant, timestamp: Date())
+```
+
+### New Screens (Step 23A)
+
+**HomeView** - Dashboard with quick actions and saved plans summary
+
+**ChatView** - AI chat interface with mock messages (real API in Step 24)
+
+**MealPlannerView** - 3 mock dinner cards with grocery list sheet
+
+**BedtimeRoutineView** - 4 routine blocks with total duration card
+
+All screens use mock data and include `TODO` comments for Step 24 API integration.
 
 ## Key Components
 
@@ -267,11 +358,23 @@ In `Info.plist` (if needed):
 - [x] Sign in with Apple authentication
 - [x] SSE streaming client
 - [x] Meals planning with grocery lists
-- [ ] Household preferences screen (Step 6.1)
-- [ ] Chores and Routines tabs (Step 7)
-- [ ] Local notifications for chores (Step 7)
-- [ ] Feature flags for AI toggle (Step 7)
-- [ ] Error handling and retry logic (Step 7)
+- [x] Chores and Routines tabs
+- [x] Feature flags for AI toggle
+- [x] Local notifications support
+- [x] **Step 23A: Design System & Core Screens**
+  - [x] DesignSystem.swift with DS tokens
+  - [x] Shared components (DSButton, DSCard, ChatBubble)
+  - [x] HomeView with quick actions
+  - [x] ChatView with mock messages
+  - [x] MealPlannerView with mock meals
+  - [x] BedtimeRoutineView with mock routine
+- [ ] **Step 24: Wire new screens to real API**
+  - [ ] Integrate ChatView with /v1/assist/stream
+  - [ ] Integrate MealPlannerView with existing MealsVM
+  - [ ] Integrate BedtimeRoutineView with RoutinesVM
+  - [ ] Replace all mock data with live streaming
+- [ ] Household preferences screen
+- [ ] Error handling and retry logic
 - [ ] Real JWT signing from backend
 - [ ] Token refresh mechanism
 
