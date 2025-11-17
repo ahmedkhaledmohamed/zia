@@ -42,15 +42,26 @@ final class MealsVM: ObservableObject {
                     self.status = t
                 case .final(let data):
                     // decode into MealsFinalPayload
-                    if let json = try? JSONSerialization.data(withJSONObject: data),
-                       let payload = try? JSONDecoder().decode(MealsFinalPayload.self, from: json) {
-                        self.planText = payload.plan_text
-                        // Convert dict aisles -> groups
-                        var out: [GroceryAisleGroup] = []
-                        for (aisle, items) in payload.grocery.aisles {
-                            out.append(GroceryAisleGroup(aisle: aisle, items: items))
+                    print("[MealsVM] Received final data: \(data)")
+                    if let json = try? JSONSerialization.data(withJSONObject: data) {
+                        print("[MealsVM] JSON string: \(String(data: json, encoding: .utf8) ?? "")")
+                        if let payload = try? JSONDecoder().decode(MealsFinalPayload.self, from: json) {
+                            print("[MealsVM] Decoded successfully: plan_text length = \(payload.plan_text.count)")
+                            self.planText = payload.plan_text
+                            // Convert dict aisles -> groups (if grocery data exists)
+                            if let grocery = payload.grocery {
+                                var out: [GroceryAisleGroup] = []
+                                for (aisle, items) in grocery.aisles {
+                                    out.append(GroceryAisleGroup(aisle: aisle, items: items))
+                                }
+                                self.groups = out.sorted { $0.aisle < $1.aisle }
+                            } else {
+                                // No grocery data provided
+                                self.groups = []
+                            }
+                        } else {
+                            print("[MealsVM] Failed to decode MealsFinalPayload")
                         }
-                        self.groups = out.sorted { $0.aisle < $1.aisle }
                     }
                     self.streaming = false
                     self.status = "Done"
