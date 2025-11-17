@@ -4,10 +4,14 @@ import SwiftUI
 
 struct MealPlannerView: View {
     @StateObject private var assistClient = AssistClient()
+    @StateObject private var artifactsClient = ArtifactsClient()
     @State private var showGroceryList = false
+    @State private var showSavedArtifacts = false
     @State private var isGenerating = false
+    @State private var isSaving = false
     @State private var statusMessage = ""
     @State private var errorMessage: String?
+    @State private var saveSuccessMessage: String?
 
     // Dynamic meal data from backend
     @State private var meals: [MealPlanDay] = []
@@ -71,6 +75,21 @@ struct MealPlannerView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
+                    // Success message
+                    if let success = saveSuccessMessage {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                            Text(success)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(.green)
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
                     // Meal Cards (from backend)
                     ForEach(meals) { meal in
                         DSCard(title: meal.title, subtitle: meal.metadata ?? "") {
@@ -85,6 +104,18 @@ struct MealPlannerView: View {
 
                     // Action Buttons
                     VStack(spacing: DS.Spacing.sm) {
+                        // Show save button if we have a meal plan
+                        if !planText.isEmpty && !isSaving {
+                            DSButton(
+                                "Save Meal Plan",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentMealPlan()
+                            }
+                            .disabled(isGenerating)
+                        }
+
                         // Show grocery list button only if we have grocery data
                         if let _ = groceryList {
                             DSButton(
@@ -112,8 +143,21 @@ struct MealPlannerView: View {
             .background(DS.Colors.background)
             .navigationTitle("Meal Planner")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: {
+                        showSavedArtifacts = true
+                    }) {
+                        Image(systemName: "folder.fill")
+                            .foregroundColor(DS.Colors.primary)
+                    }
+                }
+            }
             .sheet(isPresented: $showGroceryList) {
                 GroceryListSheet(groceryList: groceryList)
+            }
+            .sheet(isPresented: $showSavedArtifacts) {
+                SavedArtifactsView()
             }
         }
     }
@@ -158,6 +202,68 @@ struct MealPlannerView: View {
                 }
             }
         )
+    }
+
+    private func saveCurrentMealPlan() {
+        guard !planText.isEmpty else { return }
+
+        isSaving = true
+        errorMessage = nil
+        saveSuccessMessage = nil
+
+        // Build payload with plan text and structured data
+        var payload: [String: AnyCodable] = [:]
+        payload["plan_text"] = AnyCodable(planText)
+
+        // Add grocery list if available
+        if let grocery = groceryList {
+            var groceryDict: [String: AnyCodable] = [:]
+            var aislesDict: [String: AnyCodable] = [:]
+            for (aisle, items) in grocery.aisles {
+                aislesDict[aisle] = AnyCodable(items.map { AnyCodable($0) })
+            }
+            groceryDict["aisles"] = AnyCodable(aislesDict)
+            payload["grocery"] = AnyCodable(groceryDict)
+        }
+
+        // Add meals if available
+        if !meals.isEmpty {
+            let mealsArray = meals.map { meal -> [String: AnyCodable] in
+                var mealDict: [String: AnyCodable] = [:]
+                mealDict["title"] = AnyCodable(meal.title)
+                mealDict["description"] = AnyCodable(meal.description)
+                if let meta = meal.metadata {
+                    mealDict["metadata"] = AnyCodable(meta)
+                }
+                return mealDict
+            }
+            payload["meals"] = AnyCodable(mealsArray.map { AnyCodable($0) })
+        }
+
+        // Generate title with date
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        let title = "Meal Plan - \(formatter.string(from: Date()))"
+
+        Task {
+            do {
+                let savedArtifact = try await artifactsClient.saveArtifact(
+                    type: .mealPlan,
+                    title: title,
+                    payload: payload
+                )
+                isSaving = false
+                saveSuccessMessage = "Meal plan saved successfully!"
+
+                // Clear success message after 3 seconds
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    saveSuccessMessage = nil
+                }
+            } catch {
+                isSaving = false
+                errorMessage = "Failed to save meal plan: \(error.localizedDescription)"
+            }
+        }
     }
 }
 

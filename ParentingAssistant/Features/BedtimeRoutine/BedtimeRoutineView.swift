@@ -4,9 +4,13 @@ import SwiftUI
 
 struct BedtimeRoutineView: View {
     @StateObject private var assistClient = AssistClient()
+    @StateObject private var artifactsClient = ArtifactsClient()
+    @State private var showSavedArtifacts = false
     @State private var isGenerating = false
+    @State private var isSaving = false
     @State private var statusMessage = ""
     @State private var errorMessage: String?
+    @State private var saveSuccessMessage: String?
 
     // Dynamic routine data from backend
     @State private var routineSteps: [RoutineStep] = []
@@ -70,6 +74,21 @@ struct BedtimeRoutineView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
+                    // Success message
+                    if let success = saveSuccessMessage {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                            Text(success)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(.green)
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
                     // Total Duration Card (only show if we have data)
                     if let duration = totalDuration, duration > 0 {
                         DSCard {
@@ -107,6 +126,18 @@ struct BedtimeRoutineView: View {
 
                     // Action Buttons
                     VStack(spacing: DS.Spacing.sm) {
+                        // Show save button if we have a routine
+                        if !planText.isEmpty && !isSaving {
+                            DSButton(
+                                "Save Routine",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentRoutine()
+                            }
+                            .disabled(isGenerating)
+                        }
+
                         DSButton(
                             routineSteps.isEmpty ? "Generate Routine" : "Regenerate Routine",
                             icon: routineSteps.isEmpty ? "sparkles" : "arrow.clockwise",
@@ -115,8 +146,6 @@ struct BedtimeRoutineView: View {
                             generateRoutine()
                         }
                         .disabled(isGenerating)
-
-                        // TODO: Add "Save to Calendar" or "Set Reminders" button in future
                     }
                     .padding(.top, DS.Spacing.sm)
                 }
@@ -125,6 +154,19 @@ struct BedtimeRoutineView: View {
             .background(DS.Colors.background)
             .navigationTitle("Bedtime Routine")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: {
+                        showSavedArtifacts = true
+                    }) {
+                        Image(systemName: "folder.fill")
+                            .foregroundColor(DS.Colors.primary)
+                    }
+                }
+            }
+            .sheet(isPresented: $showSavedArtifacts) {
+                SavedArtifactsView()
+            }
         }
     }
 
@@ -170,6 +212,60 @@ struct BedtimeRoutineView: View {
                 }
             }
         )
+    }
+
+    private func saveCurrentRoutine() {
+        guard !planText.isEmpty else { return }
+
+        isSaving = true
+        errorMessage = nil
+        saveSuccessMessage = nil
+
+        // Build payload with plan text and structured data
+        var payload: [String: AnyCodable] = [:]
+        payload["plan_text"] = AnyCodable(planText)
+
+        // Add routine steps if available
+        if !routineSteps.isEmpty {
+            let stepsArray = routineSteps.map { step -> [String: AnyCodable] in
+                var stepDict: [String: AnyCodable] = [:]
+                stepDict["time_label"] = AnyCodable(step.timeLabel)
+                stepDict["title"] = AnyCodable(step.title)
+                stepDict["description"] = AnyCodable(step.description)
+                return stepDict
+            }
+            payload["steps"] = AnyCodable(stepsArray.map { AnyCodable($0) })
+        }
+
+        // Add total duration if available
+        if let duration = totalDuration {
+            payload["total_duration"] = AnyCodable(duration)
+        }
+
+        // Generate title with date
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        let title = "Bedtime Routine - \(formatter.string(from: Date()))"
+
+        Task {
+            do {
+                let savedArtifact = try await artifactsClient.saveArtifact(
+                    type: .bedtimeRoutine,
+                    title: title,
+                    payload: payload
+                )
+                isSaving = false
+                saveSuccessMessage = "Routine saved successfully!"
+
+                // Clear success message after 3 seconds
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    saveSuccessMessage = nil
+                }
+            } catch {
+                isSaving = false
+                errorMessage = "Failed to save routine: \(error.localizedDescription)"
+            }
+        }
     }
 }
 
