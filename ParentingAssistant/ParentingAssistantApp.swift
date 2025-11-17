@@ -9,17 +9,8 @@ struct ParentingAssistantApp: App {
         WindowGroup {
             Group {
                 if session.isAuthenticated && session.userId != nil {
-                    TabView {
-                        MealsView()
-                            .tabItem { Label("Meals", systemImage: "fork.knife") }
-                        ChoresView()
-                            .tabItem { Label("Chores", systemImage: "checklist") }
-                        RoutinesView()
-                            .tabItem { Label("Routines", systemImage: "figure.walk") }
-                        AboutView()
-                            .tabItem { Label("Settings", systemImage: "gearshape") }
-                    }
-                    .task { _ = await Notifier.requestPermission() }
+                    RootView()
+                        .task { _ = await Notifier.requestPermission() }
                 } else {
                     SignInWithAppleButtonView()
                 }
