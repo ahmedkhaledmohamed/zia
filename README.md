@@ -26,6 +26,22 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Real-time Streaming** - Live SSE streaming with status updates
 - **Backend Integration** - ChatView, MealPlannerView, and BedtimeRoutineView connected to /v1/assist/stream
 
+### 💾 Save & History (Step 25)
+- **ArtifactsClient** - REST API client for artifact persistence
+  - `saveArtifact()` - Save meal plans and routines with structured payload
+  - `listArtifacts()` - Fetch saved items with type filtering
+  - `getArtifact()` - Retrieve specific artifact by ID
+- **Save Functionality**:
+  - **MealPlannerView** - "Save Meal Plan" button with auto-generated title
+  - **BedtimeRoutineView** - "Save Routine" button with success feedback
+  - Payload includes plan_text, meals, grocery lists, routine steps
+- **SavedArtifactsView** - Complete list and detail UI
+  - Filter by type (All / Meal Plans / Routines)
+  - Empty state with helpful messaging
+  - Detail view with full content display (grocery lists, routine steps)
+- **Navigation** - Folder icon in toolbar for quick access from Meals and Routines tabs
+- **Models** - ArtifactsModels.swift with ArtifactType enum and Codable structs
+
 ### 📱 UI/UX
 - **SwiftUI** - Modern, declarative UI framework (iOS 17+)
 - **Tab Navigation** - 4 tabs: Home, Chat, Meals, Routine
@@ -49,12 +65,14 @@ ParentingAssistant/
 │   ├── APIClient.swift               # HTTP request builder
 │   ├── SSEClient.swift               # Server-Sent Events client
 │   ├── AssistClient.swift            # Step 24: High-level agent wrapper
+│   ├── ArtifactsClient.swift         # Step 25: Artifacts persistence client
 │   ├── FeatureFlags.swift            # Feature toggles
 │   └── Notifications.swift           # Local notification helpers
 ├── Models/
 │   ├── AnyCodable.swift              # JSON metadata helper
 │   ├── UserModels.swift              # HouseholdPrefs
 │   ├── AssistModels.swift            # Step 24: Assist API models (AssistFinalData, AssistMode)
+│   ├── ArtifactsModels.swift         # Step 25: Artifact types and request/response models
 │   ├── MealsModels.swift             # Grocery items, meal payloads
 │   ├── ChoresModels.swift            # Chore occurrences, payloads
 │   └── RoutinesModels.swift          # Routine steps, payloads
@@ -68,9 +86,11 @@ ParentingAssistant/
     ├── Chat/                         # Step 24: AI Chat screen
     │   └── ChatView.swift            # Real streaming chat with AssistClient
     ├── MealPlanner/                  # Step 24: Meal Planner screen
-    │   └── MealPlannerView.swift     # Real meal plans from backend
+    │   └── MealPlannerView.swift     # Real meal plans from backend (with Step 25 Save button)
     ├── BedtimeRoutine/               # Step 24: Bedtime Routine screen
-    │   └── BedtimeRoutineView.swift  # Real routine generation
+    │   └── BedtimeRoutineView.swift  # Real routine generation (with Step 25 Save button)
+    ├── SavedArtifacts/               # Step 25: Saved artifacts list
+    │   └── SavedArtifactsView.swift  # List, filter, and detail views for saved items
     ├── Meals/                        # Legacy (will integrate with MealPlanner)
     │   ├── MealsView.swift           # Real SSE streaming meal planning
     │   ├── MealPlanCard.swift        # Weekly plan display
