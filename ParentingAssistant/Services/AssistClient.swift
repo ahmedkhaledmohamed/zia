@@ -1,5 +1,12 @@
 import Foundation
 
+/// Request structure for /v1/assist/stream endpoint
+struct AssistRequest: Codable {
+    let user_id: Int
+    let goal: String
+    let mode: String?  // Optional: nil for generic agent, "meals"/"chores"/"routines" for specific agents
+}
+
 /// High-level client for interacting with the /v1/assist/stream endpoint
 /// Wraps SSEClient and provides type-safe methods for chat, meal planning, and routines
 @MainActor
@@ -10,10 +17,9 @@ final class AssistClient: ObservableObject {
 
     init() {
         // Get auth info from AppSession
-        if let session = AppSession.shared as? AppSession {
-            self.jwt = session.jwt
-            self.userId = session.userId
-        }
+        let session = AppSession.shared
+        self.jwt = session.jwt
+        self.userId = session.userId
     }
 
     // MARK: - Chat Streaming
@@ -41,7 +47,7 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.generic  // nil for generic parenting agent
         )
 
-        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { [weak self] event in
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
                 switch event {
                 case .token(let text):
@@ -99,11 +105,11 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.meals
         )
 
-        var collectedMeals: [MealPlanDay] = []
+        let collectedMeals: [MealPlanDay] = []  // TODO: Parse from backend when available
         var collectedGrocery: GroceryList?
         var planText = ""
 
-        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { [weak self] event in
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
                 switch event {
                 case .token(let text):
@@ -167,10 +173,10 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.routines
         )
 
-        var collectedSteps: [RoutineStep] = []
+        let collectedSteps: [RoutineStep] = []  // TODO: Parse from backend when available
         var planText = ""
 
-        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { [weak self] event in
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
                 switch event {
                 case .token(let text):

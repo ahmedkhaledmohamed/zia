@@ -44,16 +44,17 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 
 ### 📱 UI/UX
 - **SwiftUI** - Modern, declarative UI framework (iOS 17+)
-- **Tab Navigation** - 4 tabs: Home, Chat, Meals, Routine
+- **Tab Navigation** - 3 tabs: Home, Chat, Profile
 - **Design Tokens** - Consistent colors, spacing, and typography from DesignSystem.swift
 - **Loading States** - Real-time status updates during streaming
+- **Consolidated Structure** - No duplicate files, Settings merged into Profile
 
 ## Architecture
 
 ```
 ParentingAssistant/
 ├── ParentingAssistantApp.swift       # App entry point
-├── RootView.swift                    # Main TabView navigation (4 tabs)
+├── RootView.swift                    # Main TabView navigation (3 tabs)
 ├── Config/
 │   └── AppConfig.swift               # API endpoint configuration
 ├── DesignSystem/                     # Step 23A: Design tokens & components
@@ -81,26 +82,20 @@ ParentingAssistant/
 └── Features/
     ├── Auth/
     │   └── SignInWithAppleButtonView.swift
-    ├── Home/                         # Step 23A: Home screen
-    │   └── HomeView.swift            # Dashboard with quick actions
-    ├── Chat/                         # Step 24: AI Chat screen
+    ├── Home/                         # Home screen with quick actions
+    │   └── HomeView.swift            # Dashboard linking to meal/routine generation
+    ├── Chat/                         # AI Chat screen
     │   └── ChatView.swift            # Real streaming chat with AssistClient
-    ├── MealPlanner/                  # Step 24: Meal Planner screen
-    │   └── MealPlannerView.swift     # Real meal plans from backend (with Step 25 Save button)
-    ├── BedtimeRoutine/               # Step 24: Bedtime Routine screen
-    │   └── BedtimeRoutineView.swift  # Real routine generation (with Step 25 Save button)
-    ├── SavedArtifacts/               # Step 25: Saved artifacts list
+    ├── MealPlanner/                  # Meal Planner screen with save functionality
+    │   └── MealPlannerView.swift     # Real meal plans from backend with save button
+    ├── BedtimeRoutine/               # Bedtime Routine screen with save functionality
+    │   └── BedtimeRoutineView.swift  # Real routine generation with save button
+    ├── SavedArtifacts/               # Saved artifacts list and detail view
     │   └── SavedArtifactsView.swift  # List, filter, and detail views for saved items
-    ├── Meals/                        # Legacy (will integrate with MealPlanner)
-    │   ├── MealsView.swift           # Real SSE streaming meal planning
-    │   ├── MealPlanCard.swift        # Weekly plan display
-    │   └── GroceryListView.swift     # Grocery list by aisle
-    ├── Chores/
-    │   └── ChoresView.swift          # Chores planning (SSE streaming)
-    ├── Routines/
-    │   └── RoutinesView.swift        # Routines planning (SSE streaming)
-    └── Settings/
-        └── AboutView.swift           # App info and privacy
+    ├── Profile/                      # Profile & Settings (consolidated)
+    │   └── ProfileView.swift         # User profile, settings, AI toggle, about info
+    └── Chores/                       # Chores planning
+        └── ChoresView.swift          # Chores planning (SSE streaming)
 ```
 
 ## Requirements
@@ -167,7 +162,7 @@ curl http://localhost:8000/v1/health
 
 1. **Sign In** - Tap "Continue with Apple"
 2. **Authorize** - Allow Sign in with Apple (simulator uses Apple ID)
-3. **Main Screen** - App navigates to Meals tab
+3. **Main Screen** - App navigates to Home tab
 
 ### Plan Meals
 
@@ -447,6 +442,17 @@ In `Info.plist` (if needed):
   - [x] Integrated MealPlannerView with /v1/assist/stream (meal agent)
   - [x] Integrated BedtimeRoutineView with /v1/assist/stream (routine agent)
   - [x] All screens using real SSE streaming with loading states
+- [x] **Step 25: Save & List AI Artifacts**
+  - [x] Created ArtifactsModels.swift with ArtifactType enum
+  - [x] Created ArtifactsClient.swift with save/list/get methods
+  - [x] Added save functionality to MealPlannerView and BedtimeRoutineView
+  - [x] Created SavedArtifactsView with list, filter, and detail views
+  - [x] Integrated artifact persistence with backend /v1/artifacts endpoints
+- [x] **Consolidated Codebase**
+  - [x] Merged Settings into Profile tab
+  - [x] Removed duplicate Meals/, Routines/, Settings/ folders
+  - [x] Consolidated to 3 tabs: Home, Chat, Profile
+  - [x] Fixed all build warnings and errors
 - [ ] Household preferences screen
 - [ ] Error handling and retry logic
 - [ ] Real JWT signing from backend
