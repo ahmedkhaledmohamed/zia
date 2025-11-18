@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Main tab-based navigation for the app
-/// Contains 4 tabs: Home, Chat, Meals, and Routine
+/// Contains 3 tabs: Home, Chat, and Profile
 struct RootView: View {
-    @State private var selectedTab = 0
+    @State private var selectedTab = 1  // Start on Chat tab
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -19,17 +19,11 @@ struct RootView: View {
                 }
                 .tag(1)
 
-            MealPlannerView()
+            ProfileView()
                 .tabItem {
-                    Label("Meals", systemImage: "fork.knife")
+                    Label("Profile", systemImage: "person.fill")
                 }
                 .tag(2)
-
-            BedtimeRoutineView()
-                .tabItem {
-                    Label("Routine", systemImage: "moon.fill")
-                }
-                .tag(3)
         }
         .tint(DS.Colors.primary)
     }

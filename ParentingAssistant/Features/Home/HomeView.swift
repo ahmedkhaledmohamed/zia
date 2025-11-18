@@ -1,9 +1,9 @@
 import SwiftUI
 
 struct HomeView: View {
-    @State private var navigateToChat = false
     @State private var navigateToMeals = false
     @State private var navigateToBedtime = false
+    @State private var navigateToSaved = false
 
     var body: some View {
         NavigationStack {
@@ -15,7 +15,7 @@ struct HomeView: View {
                             .font(DS.Typography.displayMedium)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        Text("How can I help you today?")
+                        Text("What would you like to do today?")
                             .font(DS.Typography.bodyLarge)
                             .foregroundColor(DS.Colors.textSecondary)
                     }
@@ -23,20 +23,20 @@ struct HomeView: View {
 
                     // Quick Actions
                     VStack(spacing: DS.Spacing.sm) {
-                        Text("Quick Actions")
+                        Text("Create New")
                             .font(DS.Typography.titleSmall)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        DSButton("Chat with AI", icon: "bubble.left.fill", style: .primary) {
-                            navigateToChat = true
-                        }
-
-                        DSButton("Plan Meals", icon: "fork.knife", style: .secondary) {
+                        DSButton("Plan Meals", icon: "fork.knife", style: .primary) {
                             navigateToMeals = true
                         }
 
-                        DSButton("Create Bedtime Routine", icon: "moon.fill", style: .secondary) {
+                        DSButton("Create Bedtime Routine", icon: "moon.fill", style: .primary) {
                             navigateToBedtime = true
+                        }
+
+                        DSButton("View Saved Plans", icon: "folder.fill", style: .secondary) {
+                            navigateToSaved = true
                         }
                     }
 
@@ -99,14 +99,14 @@ struct HomeView: View {
                 .padding(DS.Spacing.md)
             }
             .background(DS.Colors.background)
-            .navigationDestination(isPresented: $navigateToChat) {
-                ChatView()
-            }
             .navigationDestination(isPresented: $navigateToMeals) {
                 MealPlannerView()
             }
             .navigationDestination(isPresented: $navigateToBedtime) {
                 BedtimeRoutineView()
+            }
+            .navigationDestination(isPresented: $navigateToSaved) {
+                SavedArtifactsView()
             }
         }
     }
