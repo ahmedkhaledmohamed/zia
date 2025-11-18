@@ -12,14 +12,14 @@ struct AssistRequest: Codable {
 @MainActor
 final class AssistClient: ObservableObject {
     private let sseClient = SSEClient()
-    private var jwt: String?
-    private var userId: Int?
 
-    init() {
-        // Get auth info from AppSession
-        let session = AppSession.shared
-        self.jwt = session.jwt
-        self.userId = session.userId
+    // Always read from AppSession dynamically to get current auth state
+    private var jwt: String? {
+        AppSession.shared.jwt
+    }
+
+    private var userId: Int? {
+        AppSession.shared.userId
     }
 
     // MARK: - Chat Streaming
