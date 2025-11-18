@@ -261,7 +261,7 @@ struct BedtimeRoutineView: View {
 
         Task {
             do {
-                let savedArtifact = try await artifactsClient.saveArtifact(
+                _ = try await artifactsClient.saveArtifact(
                     type: .bedtimeRoutine,
                     title: title,
                     payload: payload

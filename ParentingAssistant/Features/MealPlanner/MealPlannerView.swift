@@ -259,7 +259,7 @@ struct MealPlannerView: View {
 
         Task {
             do {
-                let savedArtifact = try await artifactsClient.saveArtifact(
+                _ = try await artifactsClient.saveArtifact(
                     type: .mealPlan,
                     title: title,
                     payload: payload

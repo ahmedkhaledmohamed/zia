@@ -41,7 +41,7 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.generic  // nil for generic parenting agent
         )
 
-        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { [weak self] event in
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
                 switch event {
                 case .token(let text):
@@ -99,11 +99,11 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.meals
         )
 
-        var collectedMeals: [MealPlanDay] = []
+        let collectedMeals: [MealPlanDay] = []  // TODO: Parse from backend when available
         var collectedGrocery: GroceryList?
         var planText = ""
 
-        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { [weak self] event in
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
                 switch event {
                 case .token(let text):
@@ -167,10 +167,10 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.routines
         )
 
-        var collectedSteps: [RoutineStep] = []
+        let collectedSteps: [RoutineStep] = []  // TODO: Parse from backend when available
         var planText = ""
 
-        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { [weak self] event in
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
                 switch event {
                 case .token(let text):

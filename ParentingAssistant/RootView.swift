@@ -3,7 +3,7 @@ import SwiftUI
 /// Main tab-based navigation for the app
 /// Contains 3 tabs: Home, Chat, and Profile
 struct RootView: View {
-    @State private var selectedTab = 1  // Start on Chat tab
+    @State private var selectedTab = 0  // Start on Home tab
 
     var body: some View {
         TabView(selection: $selectedTab) {

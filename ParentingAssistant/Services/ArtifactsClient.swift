@@ -8,10 +8,9 @@ final class ArtifactsClient: ObservableObject {
 
     init() {
         // Get auth info from AppSession
-        if let session = AppSession.shared as? AppSession {
-            self.jwt = session.jwt
-            self.userId = session.userId
-        }
+        let session = AppSession.shared
+        self.jwt = session.jwt
+        self.userId = session.userId
     }
 
     // MARK: - Save Artifact
