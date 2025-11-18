@@ -38,8 +38,7 @@ final class ChoresVM: ObservableObject {
                         } catch {
                             print("[ChoresVM] Failed to decode ChoresFinalPayload: \(error)")
                             // Fallback: try to extract plan_text directly
-                            if let dict = data as? [String: Any],
-                               let text = dict["plan_text"] as? String {
+                            if let text = data["plan_text"] as? String {
                                 self.planText = text
                             }
                         }

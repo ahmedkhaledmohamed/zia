@@ -41,7 +41,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
         self.onEvent = onEvent
         isCancelled = false
         buffer = ""
-        var attempt = 0
 
         func runOnce() {
             var req = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
