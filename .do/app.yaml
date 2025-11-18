@@ -49,7 +49,7 @@ services:
         value: "1440"
         scope: RUN_TIME
       - key: APPLE_JWT_AUDIENCE
-        value: com.yourcompany.ParentingAssistant
+        value: com.ParentingAssistant.ParentingAssistantiOS
         scope: RUN_TIME
       - key: APPLE_JWT_ISS
         value: https://appleid.apple.com
