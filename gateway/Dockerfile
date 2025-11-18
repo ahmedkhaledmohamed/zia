@@ -10,7 +10,7 @@ COPY scripts ./scripts
 # Note: secrets/ not needed in production (JWT keys provided via env vars)
 ENV PYTHONUNBUFFERED=1
 
-# Step 17: Entrypoint script for migrations + server startup
+# Step 25: Entrypoint script for migrations + server startup (cache bust for fixed migration logic)
 COPY entrypoint.sh ./
 RUN chmod +x entrypoint.sh
 CMD ["./entrypoint.sh"]
