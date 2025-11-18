@@ -41,6 +41,7 @@
 		FA8331B72ECBE64F00560F8C /* ArtifactsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B62ECBE64F00560F8C /* ArtifactsClient.swift */; };
 		FA8331BA2ECBE6A400560F8C /* SavedArtifactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */; };
 		FA8331BE2ECBE6D000560F8C /* ArtifactsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */; };
+		FA8331C12ECC054600560F8C /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331BF2ECC054600560F8C /* ProfileView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -81,6 +82,7 @@
 		FA8331B62ECBE64F00560F8C /* ArtifactsClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactsClient.swift; sourceTree = "<group>"; };
 		FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedArtifactsView.swift; sourceTree = "<group>"; };
 		FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactsModels.swift; sourceTree = "<group>"; };
+		FA8331BF2ECC054600560F8C /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -168,6 +170,7 @@
 		AA0005000000000000000007 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				FA8331C02ECC054600560F8C /* Profile */,
 				FA8331B92ECBE6A400560F8C /* SavedArtifacts */,
 				FA8331A72ECAB70D00560F8C /* BedtimeRoutine */,
 				FA8331A92ECAB70D00560F8C /* Chat */,
@@ -281,6 +284,14 @@
 			path = SavedArtifacts;
 			sourceTree = "<group>";
 		};
+		FA8331C02ECC054600560F8C /* Profile */ = {
+			isa = PBXGroup;
+			children = (
+				FA8331BF2ECC054600560F8C /* ProfileView.swift */,
+			);
+			path = Profile;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -376,6 +387,7 @@
 				FA8331A32ECAB6DF00560F8C /* DesignSystemComponents.swift in Sources */,
 				FA8331A42ECAB6DF00560F8C /* DesignSystem.swift in Sources */,
 				FA8331A52ECAB6DF00560F8C /* RootView.swift in Sources */,
+				FA8331C12ECC054600560F8C /* ProfileView.swift in Sources */,
 				AA0001000000000000000008 /* MealsModels.swift in Sources */,
 				AA0001000000000000000009 /* SignInWithAppleButtonView.swift in Sources */,
 				AA0001000000000000000010 /* MealsView.swift in Sources */,
@@ -601,3 +613,4 @@
 	};
 	rootObject = AA0010000000000000000001 /* Project object */;
 }
+

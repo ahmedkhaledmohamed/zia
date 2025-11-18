@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Profile and settings view
+/// Profile and settings view (consolidated from old ProfileView + AboutView)
 struct ProfileView: View {
     @StateObject private var session = AppSession.shared
     @State private var showSignOutAlert = false
+    @State private var aiOn = FeatureFlags.aiAssistEnabled
+    @State private var apiHost: String = AppConfig.baseURL.absoluteString
+    @State private var showSaved = false
 
     var body: some View {
         NavigationStack {
@@ -26,10 +29,35 @@ struct ProfileView: View {
                         }
                     }
 
-                    // Preferences Section
-                    DSCard(title: "Preferences", subtitle: "Customize your experience") {
+                    // Settings Section (merged from AboutView)
+                    DSCard(title: "Settings", subtitle: "Customize your experience") {
                         VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                            // Placeholder for future preferences
+                            // AI Assist Toggle
+                            HStack {
+                                Image(systemName: "sparkles")
+                                    .foregroundColor(DS.Colors.primary)
+                                    .font(.system(size: 20))
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    Text("AI Assist")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Text("Enable AI-powered meal planning and routines")
+                                        .font(DS.Typography.labelSmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
+                                }
+                                Spacer()
+                                Toggle("", isOn: Binding(
+                                    get: { aiOn },
+                                    set: { aiOn = $0; FeatureFlags.aiAssistEnabled = $0 }
+                                ))
+                                .labelsHidden()
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Notifications placeholder
                             HStack {
                                 Image(systemName: "bell.fill")
                                     .foregroundColor(DS.Colors.primary)
@@ -47,6 +75,7 @@ struct ProfileView: View {
                             Divider()
                                 .background(DS.Colors.divider)
 
+                            // Household Profile placeholder
                             HStack {
                                 Image(systemName: "house.fill")
                                     .foregroundColor(DS.Colors.primary)
@@ -63,9 +92,46 @@ struct ProfileView: View {
                         }
                     }
 
-                    // About Section
-                    DSCard(title: "About", subtitle: "App information") {
+                    // About Section (merged from AboutView)
+                    DSCard(title: "About", subtitle: "App information & privacy") {
                         VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                            // Mission Statement
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                Text("Why not just use a generic assistant?")
+                                    .font(DS.Typography.labelMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                                Text("We win on context, continuity, actions, safety, UX, and a data flywheel — not just answers. Applied AI = capability + context + continuity + consequences.")
+                                    .font(DS.Typography.bodySmall)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Privacy
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                HStack {
+                                    Image(systemName: "lock.shield.fill")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 20))
+                                    Text("Privacy")
+                                        .font(DS.Typography.labelMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Spacer()
+                                }
+                                Text("Local-first where possible. You control if AI is used. Export anytime.")
+                                    .font(DS.Typography.bodySmall)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Version
                             HStack {
                                 Image(systemName: "info.circle.fill")
                                     .foregroundColor(DS.Colors.primary)
@@ -80,6 +146,7 @@ struct ProfileView: View {
                             Divider()
                                 .background(DS.Colors.divider)
 
+                            // Privacy Policy
                             HStack {
                                 Image(systemName: "doc.text.fill")
                                     .foregroundColor(DS.Colors.primary)
@@ -93,6 +160,53 @@ struct ProfileView: View {
                                     .font(.system(size: 14))
                             }
                             .padding(.vertical, DS.Spacing.xs)
+
+                            #if DEBUG
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // API Host (DEBUG only)
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                Text("Debug API Host")
+                                    .font(DS.Typography.labelMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                TextField("https://api.example.com", text: $apiHost)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled(true)
+                                    .keyboardType(.URL)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(DS.Typography.bodySmall)
+
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Button("Save") {
+                                        AppConfig.setAPIHostOverride(apiHost)
+                                        showSaved = true
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+
+                                    Button("Reset") {
+                                        AppConfig.resetAPIHost()
+                                        apiHost = AppConfig.baseURL.absoluteString
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
+
+                                if showSaved {
+                                    Text("Saved. Restart app to ensure new host is used.")
+                                        .font(DS.Typography.labelSmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
+                                }
+
+                                Text("Current: \(AppConfig.baseURL.absoluteString)")
+                                    .font(DS.Typography.labelSmall)
+                                    .foregroundColor(DS.Colors.textTertiary)
+                                    .lineLimit(nil)
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+                            #endif
                         }
                     }
 
