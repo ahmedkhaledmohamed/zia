@@ -1,4 +1,8 @@
 FROM python:3.11-slim
+
+# Cache bust: Force rebuild when entrypoint.sh changes
+ARG CACHE_BUST=2025-11-18-v2
+
 WORKDIR /app
 RUN apt-get update && apt-get install -y build-essential && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml ./
