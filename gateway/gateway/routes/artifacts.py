@@ -3,7 +3,7 @@
 Provides endpoints for saving and listing AI-generated artifacts
 such as meal plans and bedtime routines.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 from datetime import datetime
@@ -81,7 +81,7 @@ def api_create_artifact(
 @router.get("/artifacts", response_model=list[ArtifactOut])
 def api_list_artifacts(
     artifact_type: Optional[ArtifactType] = None,
-    limit: int = Field(default=50, le=100, ge=1),
+    limit: int = Query(default=50, le=100, ge=1),
     user_id: int = Depends(get_current_user)
 ):
     """List AI artifacts for the authenticated user.
