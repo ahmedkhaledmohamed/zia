@@ -4,7 +4,16 @@ struct APIClient {
     var jwt: String?
 
     func makeRequest(path: String, method: String = "GET", body: Encodable? = nil) throws -> URLRequest {
-        var req = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
+        // Build URL correctly - don't use appendingPathComponent as it encodes query strings
+        let baseURLString = AppConfig.baseURL.absoluteString
+        let fullURLString = baseURLString + path
+
+        guard let url = URL(string: fullURLString) else {
+            throw NSError(domain: "APIClient", code: 400,
+                         userInfo: [NSLocalizedDescriptionKey: "Invalid URL: \(fullURLString)"])
+        }
+
+        var req = URLRequest(url: url)
         req.httpMethod = method
         if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
         if let body {

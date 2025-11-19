@@ -12,14 +12,14 @@ struct AssistRequest: Codable {
 @MainActor
 final class AssistClient: ObservableObject {
     private let sseClient = SSEClient()
-    private var jwt: String?
-    private var userId: Int?
 
-    init() {
-        // Get auth info from AppSession
-        let session = AppSession.shared
-        self.jwt = session.jwt
-        self.userId = session.userId
+    // Always read from AppSession dynamically to get current auth state
+    private var jwt: String? {
+        AppSession.shared.jwt
+    }
+
+    private var userId: Int? {
+        AppSession.shared.userId
     }
 
     // MARK: - Chat Streaming
@@ -61,13 +61,10 @@ final class AssistClient: ObservableObject {
                     }
                 case .refusal(let message):
                     onFinal("I'm not able to help with that. \(message)")
+                case .quotaExceeded(let message):
+                    onError(message)
                 case .error(let message):
-                    // Check for quota exceeded in error message
-                    if message.contains("quota") || message.contains("Quota") {
-                        onError("Monthly quota exceeded. Please try again later.")
-                    } else {
-                        onError(message)
-                    }
+                    onError(message)
                 case .unauthorized:
                     onError("Authentication failed. Please sign in again.")
                 default:
@@ -131,13 +128,10 @@ final class AssistClient: ObservableObject {
                     }
                 case .refusal(let message):
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .quotaExceeded(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
-                    // Check for quota exceeded
-                    if message.contains("quota") || message.contains("Quota") {
-                        completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: "Monthly quota exceeded"])))
-                    } else {
-                        completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
-                    }
+                    completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
@@ -191,13 +185,10 @@ final class AssistClient: ObservableObject {
                     }
                 case .refusal(let message):
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .quotaExceeded(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
-                    // Check for quota exceeded
-                    if message.contains("quota") || message.contains("Quota") {
-                        completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: "Monthly quota exceeded"])))
-                    } else {
-                        completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
-                    }
+                    completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):

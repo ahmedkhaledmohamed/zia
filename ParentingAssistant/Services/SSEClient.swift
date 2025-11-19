@@ -7,6 +7,7 @@ enum SSEEvent: Equatable {
     case toolResult([String: Any])
     case final([String: Any])
     case refusal(String)
+    case quotaExceeded(String)  // Monthly quota exceeded
     case done(Int)
     case error(String)
     case unauthorized       // NEW: map HTTP 401 to this signal
@@ -16,6 +17,7 @@ enum SSEEvent: Equatable {
         switch (lhs, rhs) {
         case (.token(let a), .token(let b)): return a == b
         case (.refusal(let a), .refusal(let b)): return a == b
+        case (.quotaExceeded(let a), .quotaExceeded(let b)): return a == b
         case (.done(let a), .done(let b)): return a == b
         case (.error(let a), .error(let b)): return a == b
         case (.unauthorized, .unauthorized): return true
@@ -144,6 +146,10 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             onEvent?(.final(obj["data"] as? [String: Any] ?? [:]))
         case "refusal":
             onEvent?(.refusal(obj["data"] as? String ?? ""))
+        case "quota_exceeded":
+            let message = (obj["data"] as? [String: Any])?["message"] as? String ?? "Monthly quota exceeded"
+            onEvent?(.quotaExceeded(message))
+            cancel()
         case "done":
             let ms = (obj["elapsed_ms"] as? NSNumber)?.intValue ?? 0
             onEvent?(.done(ms))
