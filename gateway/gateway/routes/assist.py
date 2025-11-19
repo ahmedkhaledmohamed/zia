@@ -202,12 +202,16 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         # Step 15: Track daily cost in Redis
         _incr_cost(cost_cents / 100.0)
 
-        # Persist agent run with token tracking
+        # Persist agent run with token tracking and metadata
         try:
             agent_run = AgentRun(
                 user_id=inp.user_id,
                 graph=mode,
-                state={"goal": inp.goal, "mode": mode},
+                state={
+                    "goal": inp.goal,
+                    "mode": mode,
+                    "meta": result.get("meta", {})  # Include similarity scores and other metadata
+                },
                 cost_cents=cost_cents,
                 duration_ms=elapsed,
                 input_tokens=router_instance.input_tokens,
