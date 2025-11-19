@@ -61,13 +61,10 @@ final class AssistClient: ObservableObject {
                     }
                 case .refusal(let message):
                     onFinal("I'm not able to help with that. \(message)")
+                case .quotaExceeded(let message):
+                    onError(message)
                 case .error(let message):
-                    // Check for quota exceeded in error message
-                    if message.contains("quota") || message.contains("Quota") {
-                        onError("Monthly quota exceeded. Please try again later.")
-                    } else {
-                        onError(message)
-                    }
+                    onError(message)
                 case .unauthorized:
                     onError("Authentication failed. Please sign in again.")
                 default:
@@ -94,10 +91,17 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?), Error>) -> Void
     ) {
+        print("🔵 [AssistClient] generateMealPlan called with goal: \(goal)")
+        print("🔵 [AssistClient] Current userId: \(String(describing: userId))")
+        print("🔵 [AssistClient] Current jwt: \(jwt != nil ? "present" : "nil")")
+
         guard let userId = userId else {
+            print("🔴 [AssistClient] No userId - user not authenticated")
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
+
+        print("🟢 [AssistClient] Authentication OK, starting request...")
 
         let request = AssistRequest(
             user_id: userId,
@@ -131,13 +135,10 @@ final class AssistClient: ObservableObject {
                     }
                 case .refusal(let message):
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .quotaExceeded(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
-                    // Check for quota exceeded
-                    if message.contains("quota") || message.contains("Quota") {
-                        completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: "Monthly quota exceeded"])))
-                    } else {
-                        completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
-                    }
+                    completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
@@ -191,13 +192,10 @@ final class AssistClient: ObservableObject {
                     }
                 case .refusal(let message):
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .quotaExceeded(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
-                    // Check for quota exceeded
-                    if message.contains("quota") || message.contains("Quota") {
-                        completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: "Monthly quota exceeded"])))
-                    } else {
-                        completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
-                    }
+                    completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):

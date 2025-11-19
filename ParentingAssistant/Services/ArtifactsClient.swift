@@ -3,14 +3,13 @@ import Foundation
 /// Client for interacting with the /v1/artifacts endpoints
 @MainActor
 final class ArtifactsClient: ObservableObject {
-    private var jwt: String?
-    private var userId: Int?
+    // Always read from AppSession dynamically to get current auth state
+    private var jwt: String? {
+        AppSession.shared.jwt
+    }
 
-    init() {
-        // Get auth info from AppSession
-        let session = AppSession.shared
-        self.jwt = session.jwt
-        self.userId = session.userId
+    private var userId: Int? {
+        AppSession.shared.userId
     }
 
     // MARK: - Save Artifact
