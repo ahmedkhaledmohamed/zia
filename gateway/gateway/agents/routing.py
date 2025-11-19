@@ -37,43 +37,65 @@ def _should_cache(prompt: str) -> bool:
     return len(prompt) <= max_chars
 
 
-def _cache_key(step: Step, intent: str, prompt: str, profile_snippet: str) -> str:
-    """Generate cache key from step, intent, prompt, and profile."""
+def _cache_key(step: Step, intent: str, prompt: str) -> str:
+    """Generate cache key from step, intent, and prompt (shared across users)."""
     h = hashlib.sha256()
     h.update(prompt.encode("utf-8"))
-    h.update(b"||")
-    h.update(profile_snippet.encode("utf-8"))
     return f"cache:{step}:{intent}:{h.hexdigest()}"
 
 
-def _cache_get(step: Step, intent: str, prompt: str, profile_snippet: str) -> Optional[Dict[str, Any]]:
-    """Retrieve cached result if available."""
+def _cache_get(step: Step, intent: str, prompt: str, user_id: int) -> Optional[Dict[str, Any]]:
+    """Retrieve cached result if available and from a different user.
+
+    Args:
+        step: Planning or synthesis step
+        intent: User intent (meal_planning, routines, etc.)
+        prompt: User prompt text
+        user_id: Current user ID
+
+    Returns:
+        Cached result if found and created by a different user, None otherwise
+    """
     if not _should_cache(prompt):
         return None
     r = _redis()
     if not r:
         return None
-    key = _cache_key(step, intent, prompt, profile_snippet)
+    key = _cache_key(step, intent, prompt)
     raw = r.get(key)
     if not raw:
         return None
     try:
-        return json.loads(raw)
+        cached = json.loads(raw)
+        # Skip cache if same user generated it (force fresh results)
+        if cached.get("_cache_user_id") == user_id:
+            return None
+        return cached
     except Exception:
         return None
 
 
-def _cache_set(step: Step, intent: str, prompt: str, profile_snippet: str, value: Dict[str, Any]) -> None:
-    """Store result in cache with TTL."""
+def _cache_set(step: Step, intent: str, prompt: str, user_id: int, value: Dict[str, Any]) -> None:
+    """Store result in cache with TTL and user ID.
+
+    Args:
+        step: Planning or synthesis step
+        intent: User intent
+        prompt: User prompt text
+        user_id: Current user ID (to track who created this cache entry)
+        value: Result to cache
+    """
     if not _should_cache(prompt):
         return
     r = _redis()
     if not r:
         return
-    key = _cache_key(step, intent, prompt, profile_snippet)
+    key = _cache_key(step, intent, prompt)
     ttl = int(os.getenv("CACHE_TTL_S", "300"))
     try:
-        r.setex(key, ttl, json.dumps(value))
+        # Store user_id with cached value to prevent same-user cache hits
+        value_with_user = {**value, "_cache_user_id": user_id}
+        r.setex(key, ttl, json.dumps(value_with_user))
     except Exception:
         pass
 
@@ -115,17 +137,17 @@ def run_planner_routed(
     intent: str,
     user_prompt: str,
     system: str,
-    profile_snippet: str,
+    user_id: int,
     max_tokens: int = 600
 ) -> Dict[str, Any]:
     """
-    Run planner with model routing and caching.
+    Run planner with model routing and cross-user caching.
 
     Args:
         intent: User intent (meal_planning, routines, generic)
         user_prompt: User message
         system: System prompt
-        profile_snippet: Profile JSON string for cache key
+        user_id: Current user ID (cache shared across users, but not for same user)
         max_tokens: Max output tokens
 
     Returns:
@@ -140,9 +162,11 @@ def run_planner_routed(
             }
         }
     """
-    # 1. cache lookup
-    cached = _cache_get("planner", intent, user_prompt, profile_snippet)
+    # 1. cache lookup (skip if same user generated the cache)
+    cached = _cache_get("planner", intent, user_prompt, user_id)
     if cached:
+        # Remove internal cache metadata before returning
+        cached.pop("_cache_user_id", None)
         # Honor cached text + usage; cost is zero for this request.
         cached["cost_usd"] = 0.0
         cached.setdefault("meta", {})
@@ -162,8 +186,8 @@ def run_planner_routed(
         "cache_step": "planner",
     })
 
-    # 4. store in cache
-    _cache_set("planner", intent, user_prompt, profile_snippet, res)
+    # 4. store in cache with user_id
+    _cache_set("planner", intent, user_prompt, user_id, res)
 
     return res
 
@@ -172,17 +196,17 @@ def run_synthesis_routed(
     intent: str,
     user_prompt: str,
     system: str,
-    profile_snippet: str,
+    user_id: int,
     max_tokens: int = 800
 ) -> Dict[str, Any]:
     """
-    Run synthesis with model routing and caching.
+    Run synthesis with model routing and cross-user caching.
 
     Args:
         intent: User intent (meal_planning, routines, generic)
         user_prompt: User message
         system: System prompt
-        profile_snippet: Profile JSON string for cache key
+        user_id: Current user ID (cache shared across users, but not for same user)
         max_tokens: Max output tokens
 
     Returns:
@@ -197,8 +221,10 @@ def run_synthesis_routed(
             }
         }
     """
-    cached = _cache_get("synthesis", intent, user_prompt, profile_snippet)
+    cached = _cache_get("synthesis", intent, user_prompt, user_id)
     if cached:
+        # Remove internal cache metadata before returning
+        cached.pop("_cache_user_id", None)
         cached["cost_usd"] = 0.0
         cached.setdefault("meta", {})
         cached["meta"]["cache_hit"] = True
@@ -214,6 +240,6 @@ def run_synthesis_routed(
         "cache_step": "synthesis",
     })
 
-    _cache_set("synthesis", intent, user_prompt, profile_snippet, res)
+    _cache_set("synthesis", intent, user_prompt, user_id, res)
 
     return res

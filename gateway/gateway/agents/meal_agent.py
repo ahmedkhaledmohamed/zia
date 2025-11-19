@@ -91,7 +91,7 @@ Generate a search query to find appropriate recipes."""
             intent="meal_planning",
             user_prompt=planning_user,
             system=planning_system,
-            profile_snippet=json.dumps(profile),
+            user_id=user_id,
             max_tokens=300,
         )
 
@@ -137,7 +137,7 @@ Create a helpful meal plan response."""
             intent="meal_planning",
             user_prompt=synthesis_user,
             system=synthesis_system,
-            profile_snippet=json.dumps(profile),
+            user_id=user_id,
             max_tokens=800,
         )
 

@@ -80,7 +80,7 @@ Determine the chore type, frequency, and timing."""
             intent="chores",
             user_prompt=planning_user,
             system=planning_system,
-            profile_snippet=json.dumps(profile),
+            user_id=user_id,
             max_tokens=150,
         )
 
@@ -126,7 +126,7 @@ Create a helpful chore routine guide that fits their family."""
             intent="chores",
             user_prompt=synthesis_user,
             system=synthesis_system,
-            profile_snippet=json.dumps(profile),
+            user_id=user_id,
             max_tokens=800,
         )
 
