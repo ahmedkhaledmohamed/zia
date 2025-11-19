@@ -108,19 +108,33 @@ struct SavedArtifactsView: View {
     }
 
     private func loadArtifacts() {
-        isLoading = true
-        errorMessage = nil
-
         Task {
+            await MainActor.run {
+                isLoading = true
+                errorMessage = nil
+            }
+
             do {
-                artifacts = try await artifactsClient.listArtifacts(
+                let result = try await artifactsClient.listArtifacts(
                     type: selectedFilter,
                     limit: 50
                 )
-                isLoading = false
+                await MainActor.run {
+                    self.artifacts = result
+                    self.isLoading = false
+                }
             } catch {
-                isLoading = false
-                errorMessage = "Failed to load saved items: \(error.localizedDescription)"
+                await MainActor.run {
+                    self.isLoading = false
+                    // Show friendly error message instead of raw JSON
+                    if (error as NSError).domain == "api" && (error as NSError).code == 404 {
+                        self.errorMessage = "Unable to load saved items. Please try again later."
+                    } else if (error as NSError).domain == "ArtifactsClient" && (error as NSError).code == 401 {
+                        self.errorMessage = "Please sign in to view saved items."
+                    } else {
+                        self.errorMessage = "Failed to load saved items. Please try again."
+                    }
+                }
             }
         }
     }
