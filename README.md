@@ -78,12 +78,16 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 
 ### 💰 Cost & Latency Controls (Step 19)
 - **Intelligent Model Routing**: Automatic selection between cheap and expensive models based on prompt complexity
-- **Redis-Backed Caching**: TTL-based caching (5 minutes) with SHA256 cache keys for zero-cost repeat requests
+- **Cross-User Redis Caching**: TTL-based caching (5 minutes) shared across users for cost savings
+  - **Smart User Tracking**: Same user gets fresh results, different users benefit from cache
+  - **Cache Behavior**: Cache key based on prompt only (not user profile)
+  - **User Variety**: Each user gets fresh, varied responses on repeated requests
+  - **Cost Optimization**: Platform saves costs when different users make similar requests
 - **Configurable Thresholds**: Separate routing thresholds for planning (220 chars) and synthesis (160 chars)
 - **Enhanced Observability**: All responses include routing metadata (`routed_model`, `cache_hit`)
 - **Performance Impact**:
   - **Cache HIT latency**: ~20ms (vs 10-15 seconds for LLM calls)
-  - **Cost savings**: 60-80% reduction for typical usage patterns
+  - **Cross-user cost savings**: Platform-level optimization when users make similar requests
   - **Latency improvement**: 99%+ reduction on cache hits
 - **Graceful Degradation**: System works without Redis (caching disabled, routing still functions)
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
@@ -779,10 +783,13 @@ ROUTING_EXPENSIVE_MODEL=openai/gpt-4o
 ROUTING_PLANNER_CHEAP_THRESHOLD_CHARS=220
 ROUTING_SYNTH_CHEAP_THRESHOLD_CHARS=160
 
-# Redis Caching
+# Redis Caching (Cross-User)
+# Cache is shared across users but skipped for same user to ensure variety
+# - Same user gets fresh results on repeated requests
+# - Different users benefit from cache for cost savings
 CACHE_ENABLE=true
-CACHE_TTL_S=300
-CACHE_MAX_PROMPT_CHARS=1200
+CACHE_TTL_S=300                # 5 minutes
+CACHE_MAX_PROMPT_CHARS=1200    # Don't cache very long prompts
 ```
 
 ### Design System Integration (Steps 20-22)
