@@ -139,7 +139,25 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
   - **Navigation**: Folder icon in toolbar for quick access to saved items
 - **Data Structure**: Flexible JSONB storage for plan_text, structured data (meals, grocery, steps)
 - **User Scoping**: Artifacts are user-private via foreign key constraint
-- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+- **Production Verified**: ✅ Fully working end-to-end with iOS app (Nov 2025)
+
+### 🔐 Apple Sign In Integration
+- **JWT Authentication**: RS256 tokens with RSA key pairs
+- **Audience Validation**: Matches iOS bundle ID (`com.ParentingAssistant.ParentingAssistantiOS`)
+- **Issuer Verification**: Validates tokens from `https://appleid.apple.com`
+- **Secure Token Storage**: iOS Keychain integration for JWT and user ID persistence
+- **Session Management**: Automatic re-authentication on app launch
+- **User Privacy**: Sign in with Apple provides privacy-first authentication with email hiding options
+- **Production Verified**: ✅ Fully deployed and tested on DigitalOcean App Platform (Nov 2025)
+
+### 🛡️ Secrets Management & Deployment Safety
+- **Automated Backup System**: `.do/backup-secrets.sh` script for encrypted secret backups
+- **AES-256 Encryption**: GPG-encrypted backups with passphrase protection
+- **Backup Rotation**: Automatically keeps last 10 backups
+- **Recovery Documentation**: Comprehensive `.do/README-SECRETS.md` with step-by-step recovery procedures
+- **Safety Rules**: Never use `doctl apps update --spec` - always use DigitalOcean web UI for secret updates
+- **Version Control**: Encrypted backups committed to repository for disaster recovery
+- **Production Verified**: ✅ Backup system tested and documented (Nov 2025)
 
 ### 🔄 Multi-Provider LLM Support
 - **Proprietary Models**: Anthropic Claude, OpenAI GPT-4o-mini
