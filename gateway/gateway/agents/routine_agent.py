@@ -4,23 +4,59 @@ RoutineAgent - handles daily routine requests (bedtime, morning, etc.).
 Uses a two-phase approach:
 1. Planning: Determine routine type and age appropriateness
 2. RAG: Retrieve relevant routine knowledge
-3. Synthesis: Generate step-by-step routine guidance
+3. Synthesis: Generate step-by-step routine guidance with variety checking
 """
 import os
 import json
+import numpy as np
 from datetime import date
-from typing import Dict, Any
+from typing import Dict, Any, List
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed
 from gateway.store.artifacts import list_artifacts
+from gateway.model_router import ModelRouter
 
 
 class RoutineAgent(BaseAgent):
     """Agent for daily routine planning and guidance."""
 
     name = "routine_planner"
+
+    def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
+        """Calculate cosine similarity between two vectors."""
+        v1 = np.array(vec1)
+        v2 = np.array(vec2)
+        return float(np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2)))
+
+    async def _check_similarity_with_recent(
+        self,
+        new_text: str,
+        recent_texts: List[str],
+        router: ModelRouter,
+    ) -> float:
+        """
+        Check semantic similarity between new text and recent artifacts.
+
+        Returns:
+            Maximum similarity score (0-1) with any recent text.
+        """
+        if not recent_texts:
+            return 0.0
+
+        all_texts = [new_text] + recent_texts
+        embeddings = await router.embed(all_texts)
+
+        new_embedding = embeddings[0]
+        recent_embeddings = embeddings[1:]
+
+        similarities = [
+            self._cosine_similarity(new_embedding, rec_emb)
+            for rec_emb in recent_embeddings
+        ]
+
+        return max(similarities) if similarities else 0.0
 
     async def run(
         self,
@@ -113,13 +149,30 @@ Determine the routine type and search query."""
 
         # Fetch recent routines to ensure variety
         recent_artifacts = list_artifacts(user_id=user_id, artifact_type="bedtime_routine", limit=5)
-        recent_titles = [art["title"] for art in recent_artifacts[:3]]  # Last 3 routines
+        recent_titles = [art["title"] for art in recent_artifacts[:3]]
+        recent_texts = [art["payload"].get("plan_text", "") for art in recent_artifacts[:3]]
 
         # Add current date context
-        today = date.today().strftime("%B %d, %Y")  # e.g., "January 20, 2025"
+        today = date.today().strftime("%B %d, %Y")
 
-        # Phase 3: Synthesis - generate routine guidance
-        synthesis_system = """You are a caring parenting assistant.
+        # Similarity threshold
+        SIMILARITY_THRESHOLD = float(os.getenv("ROUTINE_SIMILARITY_THRESHOLD", "0.75"))
+        MAX_RETRIES = 2
+
+        synthesis_result = None
+        similarity_score = 1.0
+
+        for attempt in range(MAX_RETRIES + 1):
+            # Adjust variety emphasis based on attempt
+            if attempt == 0:
+                variety_emphasis = "Make sure this routine is fresh and different from the user's recent saved routines."
+            elif attempt == 1:
+                variety_emphasis = "CRITICAL: The previous routine was too similar. Generate a COMPLETELY DIFFERENT routine with different activities, sequences, and approaches."
+            else:
+                variety_emphasis = "URGENT: Generate a RADICALLY DIFFERENT routine. Try completely different activity types, timing structures, and engagement strategies."
+
+            # Phase 3: Synthesis - generate routine guidance
+            synthesis_system = f"""You are a caring parenting assistant.
 Create a warm, practical daily routine guide based on the user's request and knowledge base.
 
 Include:
@@ -129,17 +182,20 @@ Include:
 - Encouragement for the parent
 
 Keep it age-appropriate, calm, and screen-free.
-IMPORTANT: Make sure this routine is fresh and different from the user's recent saved routines."""
+IMPORTANT: {variety_emphasis}"""
 
-        # Build variety instruction
-        variety_note = ""
-        if recent_titles:
-            variety_note = f"\n\nThe user recently saved these routines:\n{', '.join(recent_titles)}\n\nMake this routine DIFFERENT and fresh - suggest new activities, different sequences, or varied approaches."
+            # Build variety instruction with increasing strength
+            variety_note = ""
+            if recent_titles:
+                if attempt == 0:
+                    variety_note = f"\n\nThe user recently saved these routines:\n{', '.join(recent_titles)}\n\nMake this routine DIFFERENT and fresh - suggest new activities, different sequences, or varied approaches."
+                else:
+                    variety_note = f"\n\n⚠️ VARIETY REQUIREMENT (Attempt {attempt + 1}):\nRecent routines: {', '.join(recent_titles)}\n\nYou MUST generate something completely different. Change the activity types, sequencing, and engagement approaches. Avoid any overlap with recent routines."
 
-        # Build knowledge string outside f-string to avoid backslash issue
-        knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
+            # Build knowledge string outside f-string to avoid backslash issue
+            knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
-        synthesis_user = f"""Today's date: {today}
+            synthesis_user = f"""Today's date: {today}
 
 User request: {prompt}
 
@@ -151,13 +207,28 @@ Relevant knowledge:
 
 Create a helpful routine guide."""
 
-        synthesis_result = run_synthesis_routed(
-            intent="routines",
-            user_prompt=synthesis_user,
-            system=synthesis_system,
-            user_id=user_id,
-            max_tokens=800,
-        )
+            synthesis_result = run_synthesis_routed(
+                intent="routines",
+                user_prompt=synthesis_user,
+                system=synthesis_system,
+                user_id=user_id,
+                max_tokens=800,
+            )
+
+            # Check similarity with recent artifacts
+            if recent_texts:
+                router = ModelRouter()
+                similarity_score = await self._check_similarity_with_recent(
+                    synthesis_result["text"],
+                    recent_texts,
+                    router,
+                )
+
+                # If sufficiently different, we're done
+                if similarity_score < SIMILARITY_THRESHOLD:
+                    break
+            else:
+                break
 
         # Combine usage and cost
         total_usage = {
@@ -185,5 +256,8 @@ Create a helpful routine guide."""
                 "planning_cache_hit": planning_meta.get("cache_hit", False),
                 "synthesis_model": synthesis_meta.get("routed_model"),
                 "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
+                "similarity_score": round(similarity_score, 3),
+                "similarity_threshold": SIMILARITY_THRESHOLD,
+                "num_variety_attempts": attempt + 1,
             },
         }
