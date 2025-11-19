@@ -8,11 +8,13 @@ Uses a two-phase approach:
 """
 import os
 import json
+from datetime import date
 from typing import Dict, Any
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed
+from gateway.store.artifacts import list_artifacts
 
 
 class MealPlannerAgent(BaseAgent):
@@ -115,6 +117,13 @@ Generate a search query to find appropriate recipes."""
         # Phase 3: Synthesis - generate meal plan
         recipe_titles = [r.get("meta", {}).get("title", "Untitled") for r in recipes[:5]]
 
+        # Fetch recent meal plans to ensure variety
+        recent_artifacts = list_artifacts(user_id=user_id, artifact_type="meal_plan", limit=5)
+        recent_titles = [art["title"] for art in recent_artifacts[:3]]  # Last 3 plans
+
+        # Add current date context
+        today = date.today().strftime("%B %d, %Y")  # e.g., "January 20, 2025"
+
         synthesis_system = """You are a helpful meal planning assistant.
 Create a concise, family-friendly meal plan based on the retrieved recipes.
 Include:
@@ -122,14 +131,22 @@ Include:
 - 3-5 meal suggestions with descriptions
 - Tips for preparation or customization
 
-Keep it warm, practical, and encouraging."""
+Keep it warm, practical, and encouraging.
+IMPORTANT: Make sure this meal plan is fresh and different from the user's recent saved plans."""
 
-        synthesis_user = f"""User request: {prompt}
+        # Build variety instruction
+        variety_note = ""
+        if recent_titles:
+            variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods."
+
+        synthesis_user = f"""Today's date: {today}
+
+User request: {prompt}
 
 Retrieved recipes:
 {", ".join(recipe_titles)}
 
-Dietary restrictions to consider: {dietary_restrictions if dietary_restrictions else "none"}
+Dietary restrictions to consider: {dietary_restrictions if dietary_restrictions else "none"}{variety_note}
 
 Create a helpful meal plan response."""
 

@@ -8,11 +8,13 @@ Uses a two-phase approach:
 """
 import os
 import json
+from datetime import date
 from typing import Dict, Any
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed
+from gateway.store.artifacts import list_artifacts
 
 
 class RoutineAgent(BaseAgent):
@@ -109,6 +111,13 @@ Determine the routine type and search query."""
             # Take first 200 chars of each snippet
             knowledge_snippets.append(content[:200] + "...")
 
+        # Fetch recent routines to ensure variety
+        recent_artifacts = list_artifacts(user_id=user_id, artifact_type="bedtime_routine", limit=5)
+        recent_titles = [art["title"] for art in recent_artifacts[:3]]  # Last 3 routines
+
+        # Add current date context
+        today = date.today().strftime("%B %d, %Y")  # e.g., "January 20, 2025"
+
         # Phase 3: Synthesis - generate routine guidance
         synthesis_system = """You are a caring parenting assistant.
 Create a warm, practical daily routine guide based on the user's request and knowledge base.
@@ -119,18 +128,27 @@ Include:
 - Tips for consistency and success
 - Encouragement for the parent
 
-Keep it age-appropriate, calm, and screen-free."""
+Keep it age-appropriate, calm, and screen-free.
+IMPORTANT: Make sure this routine is fresh and different from the user's recent saved routines."""
+
+        # Build variety instruction
+        variety_note = ""
+        if recent_titles:
+            variety_note = f"\n\nThe user recently saved these routines:\n{', '.join(recent_titles)}\n\nMake this routine DIFFERENT and fresh - suggest new activities, different sequences, or varied approaches."
 
         # Build knowledge string outside f-string to avoid backslash issue
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
-        synthesis_user = f"""User request: {prompt}
+        synthesis_user = f"""Today's date: {today}
+
+User request: {prompt}
 
 Routine type: {routine_type}
 Child ages: {child_ages if child_ages else "general"}
 
 Relevant knowledge:
-{knowledge_str}
+{knowledge_str}{variety_note}
+
 Create a helpful routine guide."""
 
         synthesis_result = run_synthesis_routed(
