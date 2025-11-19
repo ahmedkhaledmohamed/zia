@@ -175,15 +175,8 @@ struct MealPlannerView: View {
     }
 
     private func regenerateMeals() {
-        print("🔵 [MealPlannerView] regenerateMeals called")
-        print("🔵 [MealPlannerView] isGenerating: \(isGenerating)")
+        guard !isGenerating else { return }
 
-        guard !isGenerating else {
-            print("🔴 [MealPlannerView] Already generating, returning early")
-            return
-        }
-
-        print("🟢 [MealPlannerView] Starting generation...")
         isGenerating = true
         statusMessage = ""
         errorMessage = nil

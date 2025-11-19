@@ -40,10 +40,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     func postStream<T: Encodable>(path: String, body: T, jwt: String?, onEvent: @escaping (SSEEvent) -> Void) {
-        print("🔵 [SSEClient] postStream called")
-        print("🔵 [SSEClient] URL: \(AppConfig.baseURL.appendingPathComponent(path))")
-        print("🔵 [SSEClient] JWT: \(jwt != nil ? "present (\(jwt!.prefix(20))...)" : "nil")")
-
         self.onEvent = onEvent
         isCancelled = false
         buffer = ""
@@ -56,47 +52,32 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
             req.httpBody = try? JSONEncoder().encode(body)
 
-            print("🟢 [SSEClient] Starting request...")
-
             let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
             self.session = s
             self.task = s.dataTask(with: req)
-            print("🟢 [SSEClient] Resuming task...")
             self.task?.resume()
         }
         runOnce()
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        print("🔵 [SSEClient] Received response")
         if let http = response as? HTTPURLResponse {
-            print("🔵 [SSEClient] HTTP Status: \(http.statusCode)")
-            print("🔵 [SSEClient] Headers: \(http.allHeaderFields)")
-
             if http.statusCode == 401 {
-                print("🔴 [SSEClient] Unauthorized (401)")
                 onEvent?(.unauthorized)
                 completionHandler(.cancel)
                 return
             }
             if http.statusCode >= 400 {
-                print("🔴 [SSEClient] HTTP Error: \(http.statusCode)")
                 onEvent?(.error("HTTP \(http.statusCode)"))
                 completionHandler(.cancel)
                 return
             }
-            print("🟢 [SSEClient] Response OK, status: \(http.statusCode)")
         }
         completionHandler(.allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        print("🔵 [SSEClient] Received \(data.count) bytes")
-        guard let text = String(data: data, encoding: .utf8) else {
-            print("🔴 [SSEClient] Failed to decode data as UTF-8")
-            return
-        }
-        print("🔵 [SSEClient] Data: \(text.prefix(100))...")
+        guard let text = String(data: data, encoding: .utf8) else { return }
         buffer += text
         parseBuffer()
     }
@@ -152,7 +133,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     private func handleEvent(_ ev: String, _ obj: [String: Any]) {
-        print("🔵 [SSEClient] Handling event: \(ev)")
         switch ev {
         case "context":
             onEvent?(.context(obj["data"] as? [String: Any] ?? [:]))
@@ -168,7 +148,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             onEvent?(.refusal(obj["data"] as? String ?? ""))
         case "quota_exceeded":
             let message = (obj["data"] as? [String: Any])?["message"] as? String ?? "Monthly quota exceeded"
-            print("🔴 [SSEClient] Quota exceeded: \(message)")
             onEvent?(.quotaExceeded(message))
             cancel()
         case "done":
@@ -176,7 +155,6 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             onEvent?(.done(ms))
             cancel()
         default:
-            print("🟡 [SSEClient] Unknown event type: \(ev)")
             if let data = try? JSONSerialization.data(withJSONObject: obj) {
                 onEvent?(.unknown(ev, data))
             }
@@ -184,16 +162,8 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        print("🔵 [SSEClient] Task completed")
-        if let error = error {
-            if !isCancelled {
-                print("🔴 [SSEClient] Error: \(error.localizedDescription)")
-                onEvent?(.error(error.localizedDescription))
-            } else {
-                print("🟡 [SSEClient] Task was cancelled")
-            }
-        } else {
-            print("🟢 [SSEClient] Task completed successfully")
+        if let error = error, !isCancelled {
+            onEvent?(.error(error.localizedDescription))
         }
     }
 }

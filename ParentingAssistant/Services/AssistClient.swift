@@ -91,17 +91,10 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?), Error>) -> Void
     ) {
-        print("🔵 [AssistClient] generateMealPlan called with goal: \(goal)")
-        print("🔵 [AssistClient] Current userId: \(String(describing: userId))")
-        print("🔵 [AssistClient] Current jwt: \(jwt != nil ? "present" : "nil")")
-
         guard let userId = userId else {
-            print("🔴 [AssistClient] No userId - user not authenticated")
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
-
-        print("🟢 [AssistClient] Authentication OK, starting request...")
 
         let request = AssistRequest(
             user_id: userId,
