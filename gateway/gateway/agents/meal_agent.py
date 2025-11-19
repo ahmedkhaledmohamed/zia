@@ -4,23 +4,62 @@ MealPlannerAgent - handles meal planning requests.
 Uses a two-phase approach:
 1. Planning: Generate a structured search query
 2. RAG: Retrieve relevant recipes from knowledge base
-3. Synthesis: Generate a natural language meal plan
+3. Synthesis: Generate a natural language meal plan with variety checking
 """
 import os
 import json
+import numpy as np
 from datetime import date
-from typing import Dict, Any
+from typing import Dict, Any, List
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed
 from gateway.store.artifacts import list_artifacts
+from gateway.model_router import ModelRouter
 
 
 class MealPlannerAgent(BaseAgent):
     """Agent for meal planning and recipe recommendations."""
 
     name = "meal_planner"
+
+    def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
+        """Calculate cosine similarity between two vectors."""
+        v1 = np.array(vec1)
+        v2 = np.array(vec2)
+        return float(np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2)))
+
+    async def _check_similarity_with_recent(
+        self,
+        new_text: str,
+        recent_texts: List[str],
+        router: ModelRouter,
+    ) -> float:
+        """
+        Check semantic similarity between new text and recent artifacts.
+
+        Returns:
+            Maximum similarity score (0-1) with any recent text.
+            Higher score = more similar (less variety).
+        """
+        if not recent_texts:
+            return 0.0
+
+        # Embed all texts together (more efficient than separate calls)
+        all_texts = [new_text] + recent_texts
+        embeddings = await router.embed(all_texts)
+
+        new_embedding = embeddings[0]
+        recent_embeddings = embeddings[1:]
+
+        # Calculate similarity with each recent text
+        similarities = [
+            self._cosine_similarity(new_embedding, rec_emb)
+            for rec_emb in recent_embeddings
+        ]
+
+        return max(similarities) if similarities else 0.0
 
     async def run(
         self,
@@ -114,17 +153,35 @@ Generate a search query to find appropriate recipes."""
             domain="meal_planning",
         )
 
-        # Phase 3: Synthesis - generate meal plan
+        # Phase 3: Synthesis - generate meal plan with variety checking
         recipe_titles = [r.get("meta", {}).get("title", "Untitled") for r in recipes[:5]]
 
         # Fetch recent meal plans to ensure variety
         recent_artifacts = list_artifacts(user_id=user_id, artifact_type="meal_plan", limit=5)
         recent_titles = [art["title"] for art in recent_artifacts[:3]]  # Last 3 plans
+        recent_texts = [art["payload"].get("plan_text", "") for art in recent_artifacts[:3]]
 
         # Add current date context
         today = date.today().strftime("%B %d, %Y")  # e.g., "January 20, 2025"
 
-        synthesis_system = """You are a helpful meal planning assistant.
+        # Similarity threshold (cosine similarity 0-1)
+        # 0.85+ = very similar, 0.70-0.85 = somewhat similar, <0.70 = different
+        SIMILARITY_THRESHOLD = float(os.getenv("MEAL_PLAN_SIMILARITY_THRESHOLD", "0.75"))
+        MAX_RETRIES = 2
+
+        synthesis_result = None
+        similarity_score = 1.0  # Start with max similarity
+
+        for attempt in range(MAX_RETRIES + 1):
+            # Adjust variety emphasis based on attempt
+            if attempt == 0:
+                variety_emphasis = "Make sure this meal plan is fresh and different from the user's recent saved plans."
+            elif attempt == 1:
+                variety_emphasis = "CRITICAL: The previous suggestion was too similar. Generate a COMPLETELY DIFFERENT meal plan with different cuisines, cooking methods, and ingredients."
+            else:
+                variety_emphasis = "URGENT: Generate a RADICALLY DIFFERENT meal plan. Try completely different cuisine types (e.g., if recent were Italian/Mexican, try Asian/Mediterranean). Use different proteins, cooking techniques, and flavor profiles."
+
+            synthesis_system = f"""You are a helpful meal planning assistant.
 Create a concise, family-friendly meal plan based on the retrieved recipes.
 Include:
 - Brief introduction
@@ -132,14 +189,17 @@ Include:
 - Tips for preparation or customization
 
 Keep it warm, practical, and encouraging.
-IMPORTANT: Make sure this meal plan is fresh and different from the user's recent saved plans."""
+IMPORTANT: {variety_emphasis}"""
 
-        # Build variety instruction
-        variety_note = ""
-        if recent_titles:
-            variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods."
+            # Build variety instruction with increasing strength
+            variety_note = ""
+            if recent_titles:
+                if attempt == 0:
+                    variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods."
+                else:
+                    variety_note = f"\n\n⚠️ VARIETY REQUIREMENT (Attempt {attempt + 1}):\nRecent plans: {', '.join(recent_titles)}\n\nYou MUST generate something completely different. Change the cuisine type, protein sources, and cooking methods. Avoid any overlap with the recent plans."
 
-        synthesis_user = f"""Today's date: {today}
+            synthesis_user = f"""Today's date: {today}
 
 User request: {prompt}
 
@@ -150,13 +210,30 @@ Dietary restrictions to consider: {dietary_restrictions if dietary_restrictions 
 
 Create a helpful meal plan response."""
 
-        synthesis_result = run_synthesis_routed(
-            intent="meal_planning",
-            user_prompt=synthesis_user,
-            system=synthesis_system,
-            user_id=user_id,
-            max_tokens=800,
-        )
+            synthesis_result = run_synthesis_routed(
+                intent="meal_planning",
+                user_prompt=synthesis_user,
+                system=synthesis_system,
+                user_id=user_id,
+                max_tokens=800,
+            )
+
+            # Check similarity with recent artifacts
+            if recent_texts:
+                router = ModelRouter()
+                similarity_score = await self._check_similarity_with_recent(
+                    synthesis_result["text"],
+                    recent_texts,
+                    router,
+                )
+
+                # If sufficiently different, we're done
+                if similarity_score < SIMILARITY_THRESHOLD:
+                    break
+                # Otherwise, retry with stronger variety prompt
+            else:
+                # No recent artifacts to compare, accept result
+                break
 
         # Combine usage and cost
         total_usage = {
@@ -184,5 +261,8 @@ Create a helpful meal plan response."""
                 "planning_cache_hit": planning_meta.get("cache_hit", False),
                 "synthesis_model": synthesis_meta.get("routed_model"),
                 "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
+                "similarity_score": round(similarity_score, 3),
+                "similarity_threshold": SIMILARITY_THRESHOLD,
+                "num_variety_attempts": attempt + 1,
             },
         }
