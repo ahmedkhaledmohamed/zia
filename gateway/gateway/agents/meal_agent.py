@@ -8,6 +8,7 @@ Uses a two-phase approach:
 """
 import os
 import json
+import random
 import numpy as np
 from datetime import date
 from typing import Dict, Any, List
@@ -146,12 +147,22 @@ Generate a search query to find appropriate recipes."""
             search_query = prompt
             filters = {"dietary_restrictions": dietary_restrictions}
 
-        # Phase 2: RAG - retrieve recipes
-        recipes = await embed_and_retrieve(
+        # Phase 2: RAG - retrieve recipes with randomization for variety
+        # Fetch more recipes than needed, then randomly sample
+        k_fetch = int(os.getenv("MEAL_PLAN_RECIPE_FETCH_COUNT", "12"))
+        k_sample = int(os.getenv("MEAL_PLAN_RECIPE_SAMPLE_COUNT", "6"))
+
+        all_recipes = await embed_and_retrieve(
             query=search_query,
-            k=6,
+            k=k_fetch,
             domain="meal_planning",
         )
+
+        # Randomly sample from retrieved recipes for variety
+        if len(all_recipes) > k_sample:
+            recipes = random.sample(all_recipes, k_sample)
+        else:
+            recipes = all_recipes
 
         # Phase 3: Synthesis - generate meal plan with variety checking
         recipe_titles = [r.get("meta", {}).get("title", "Untitled") for r in recipes[:5]]
@@ -160,6 +171,26 @@ Generate a search query to find appropriate recipes."""
         recent_artifacts = list_artifacts(user_id=user_id, artifact_type="meal_plan", limit=5)
         recent_titles = [art["title"] for art in recent_artifacts[:3]]  # Last 3 plans
         recent_texts = [art["payload"].get("plan_text", "") for art in recent_artifacts[:3]]
+
+        # Extract cuisine types from recent plans to suggest alternatives
+        recent_cuisines = []
+        for art in recent_artifacts[:3]:
+            # Simple heuristic: look for common cuisine keywords in titles/text
+            text_to_check = (art["title"] + " " + art["payload"].get("plan_text", "")).lower()
+            for cuisine in ["italian", "mexican", "asian", "chinese", "japanese", "thai", "indian",
+                           "mediterranean", "greek", "french", "american", "korean", "vietnamese"]:
+                if cuisine in text_to_check:
+                    recent_cuisines.append(cuisine)
+                    break
+
+        # Suggest alternative cuisines
+        all_cuisines = ["Italian", "Mexican", "Asian", "Chinese", "Japanese", "Thai", "Indian",
+                       "Mediterranean", "Greek", "Middle Eastern", "Korean", "Vietnamese", "American comfort food"]
+        suggested_cuisines = [c for c in all_cuisines if c.lower() not in recent_cuisines]
+        if suggested_cuisines:
+            cuisine_suggestion = f"Try cuisines like: {', '.join(suggested_cuisines[:5])}"
+        else:
+            cuisine_suggestion = "Mix different international cuisines"
 
         # Add current date context
         today = date.today().strftime("%B %d, %Y")  # e.g., "January 20, 2025"
@@ -175,11 +206,11 @@ Generate a search query to find appropriate recipes."""
         for attempt in range(MAX_RETRIES + 1):
             # Adjust variety emphasis based on attempt
             if attempt == 0:
-                variety_emphasis = "Make sure this meal plan is fresh and different from the user's recent saved plans."
+                variety_emphasis = f"Make sure this meal plan is fresh and different from the user's recent saved plans. {cuisine_suggestion}."
             elif attempt == 1:
-                variety_emphasis = "CRITICAL: The previous suggestion was too similar. Generate a COMPLETELY DIFFERENT meal plan with different cuisines, cooking methods, and ingredients."
+                variety_emphasis = f"CRITICAL: The previous suggestion was too similar. Generate a COMPLETELY DIFFERENT meal plan. {cuisine_suggestion}. Use different proteins (if recent used chicken, try fish/beef/vegetarian), different cooking methods (if recent were stir-fry, try roasting/grilling/slow-cooking), and different flavor profiles (sweet vs savory, spicy vs mild)."
             else:
-                variety_emphasis = "URGENT: Generate a RADICALLY DIFFERENT meal plan. Try completely different cuisine types (e.g., if recent were Italian/Mexican, try Asian/Mediterranean). Use different proteins, cooking techniques, and flavor profiles."
+                variety_emphasis = f"URGENT: Generate a RADICALLY DIFFERENT meal plan. {cuisine_suggestion}. Avoid ALL ingredients and dishes from recent plans. If recent plans featured pasta, rice, or noodles, try grain bowls or bread-based meals. If recent were hot meals, include cold/room-temp options. Maximum creativity required!"
 
             synthesis_system = f"""You are a helpful meal planning assistant.
 Create a concise, family-friendly meal plan based on the retrieved recipes.
@@ -195,9 +226,9 @@ IMPORTANT: {variety_emphasis}"""
             variety_note = ""
             if recent_titles:
                 if attempt == 0:
-                    variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods."
+                    variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods.\n{cuisine_suggestion}."
                 else:
-                    variety_note = f"\n\n⚠️ VARIETY REQUIREMENT (Attempt {attempt + 1}):\nRecent plans: {', '.join(recent_titles)}\n\nYou MUST generate something completely different. Change the cuisine type, protein sources, and cooking methods. Avoid any overlap with the recent plans."
+                    variety_note = f"\n\n⚠️ VARIETY REQUIREMENT (Attempt {attempt + 1}):\nRecent plans: {', '.join(recent_titles)}\n\nYou MUST generate something completely different.\n{cuisine_suggestion}.\n\nChange the cuisine type, protein sources, and cooking methods. Avoid ANY overlap with the recent plans. Be creative and diverse!"
 
             synthesis_user = f"""Today's date: {today}
 

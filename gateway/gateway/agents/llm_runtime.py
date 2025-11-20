@@ -18,9 +18,19 @@ def call_llm_chat(
     messages: List[Dict[str, str]],
     max_tokens: int = 800,
     temperature: float = 0.3,
+    frequency_penalty: float = 0.0,
+    presence_penalty: float = 0.0,
 ) -> Dict[str, Any]:
     """
     Call an LLM (OpenAI or Anthropic) with a list of messages.
+
+    Args:
+        model: Model identifier (e.g., "openai/gpt-4o-mini")
+        messages: List of conversation messages
+        max_tokens: Maximum tokens to generate
+        temperature: Sampling temperature (0.0-2.0, higher = more random)
+        frequency_penalty: Penalize frequent tokens (OpenAI only, -2.0 to 2.0)
+        presence_penalty: Penalize repeated topics (OpenAI only, -2.0 to 2.0)
 
     Returns:
         {
@@ -30,7 +40,14 @@ def call_llm_chat(
         }
     """
     if model.startswith("openai/"):
-        return _call_openai_chat(model.replace("openai/", ""), messages, max_tokens, temperature)
+        return _call_openai_chat(
+            model.replace("openai/", ""),
+            messages,
+            max_tokens,
+            temperature,
+            frequency_penalty,
+            presence_penalty,
+        )
     elif model.startswith("anthropic/"):
         return _call_anthropic_chat(model.replace("anthropic/", ""), messages, max_tokens, temperature)
     else:
@@ -42,6 +59,8 @@ def _call_openai_chat(
     messages: List[Dict[str, str]],
     max_tokens: int,
     temperature: float,
+    frequency_penalty: float = 0.0,
+    presence_penalty: float = 0.0,
 ) -> Dict[str, Any]:
     """Call OpenAI Chat Completion API."""
     api_key = os.getenv("OPENAI_API_KEY")
@@ -58,6 +77,8 @@ def _call_openai_chat(
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": temperature,
+        "frequency_penalty": frequency_penalty,
+        "presence_penalty": presence_penalty,
     }
 
     with httpx.Client(timeout=30.0) as client:
@@ -172,9 +193,17 @@ def run_synthesis(
     system: str,
     user: str,
     max_tokens: int = 800,
+    temperature: float = 0.7,
+    frequency_penalty: float = 0.5,
+    presence_penalty: float = 0.3,
 ) -> Dict[str, Any]:
     """
-    Run a synthesis call with moderate temperature for creative output.
+    Run a synthesis call with higher temperature for creative, varied output.
+
+    Args:
+        temperature: Default 0.7 for variety (vs 0.3 previously)
+        frequency_penalty: Default 0.5 to discourage repeating same words
+        presence_penalty: Default 0.3 to encourage new topics
 
     Returns same format as call_llm_chat.
     """
@@ -182,7 +211,14 @@ def run_synthesis(
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
-    return call_llm_chat(model, messages, max_tokens=max_tokens, temperature=0.3)
+    return call_llm_chat(
+        model,
+        messages,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        frequency_penalty=frequency_penalty,
+        presence_penalty=presence_penalty,
+    )
 
 
 async def embed_and_retrieve(
