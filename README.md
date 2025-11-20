@@ -4,21 +4,37 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 
 ## Features
 
-### 🍽️ Meal Planning
-- RAG-powered recipe retrieval with dietary restrictions
-- Automatic grocery list consolidation by aisle
-- Kid-friendly meal suggestions based on family profile
-- Mediterranean and Italian cuisine focus
+### 🍽️ Meal Planning (Step 26B: Variance Improvements)
+- **Advanced Variance Control**: Semantic similarity checking with embedding-based deduplication (cosine similarity threshold: 0.75)
+- **Intelligent Cuisine Rotation**: Detects recently used cuisines and suggests alternatives for variety
+- **Multi-Attempt Generation**: Up to 3 attempts with escalating variety prompts if plans are too similar
+- **Enhanced LLM Sampling**:
+  - Temperature increased to 0.7 for more creative outputs
+  - `frequency_penalty=0.5` to reduce token repetition
+  - `presence_penalty=0.3` to encourage topic diversity
+- **Recipe Randomization**: Fetches 12 recipes, randomly samples 6 for variety in each generation
+- **Expanded Recipe Database**: 70+ diverse recipes across 8+ cuisines (Italian, Mexican, Asian, Mediterranean, American, Middle Eastern, vegetarian, seafood)
+- **Comprehensive Safety Content**: 512-line feeding safety guide with choking hazard information and age-appropriate guidelines
+- **RAG-Powered Retrieval**: Semantic search with dietary restriction filtering
+- **Automatic Grocery List**: Consolidation by aisle with smart categorization
+- **Kid-Friendly Focus**: Family-friendly meal suggestions based on household profile
 
-### 📚 Knowledge Base & RAG (Step 16)
-- **15 document chunks** across 5 parenting domains using pgvector
+### 📚 Knowledge Base & RAG (Step 16 + 26B Updates)
+- **24 document chunks** across 6 parenting domains using pgvector (expanded from 15)
 - **OpenAI text-embedding-3-large** embeddings (3072 dimensions)
 - **Safety**: Feeding safety, choking hazards, age-appropriate foods
 - **Development**: Developmental milestones across age groups
 - **Discipline**: Positive discipline strategies and techniques
 - **Routines**: Bedtime routines for toddlers with sleep tips
 - **Tips**: Picky eating solutions and nutritional guidance
-- **Meals**: Quick healthy dinners and meal planning ideas
+- **Meals** (Step 26B - Massively Expanded):
+  - **9 chunks** of meal planning content (up from 0)
+  - **546-line meal_planning.md**: 70+ recipes across 8+ cuisines with meal prep strategies
+  - **512-line feeding_safety.md**: Comprehensive choking hazard guide with emergency procedures
+  - Italian, Mexican, Asian, Mediterranean, American, Middle Eastern, vegetarian, seafood recipes
+  - Quick dinners, slow cooker meals, sheet pan dinners, breakfast for dinner options
+  - Age-appropriate feeding guidelines (6 months - 4+ years)
+  - Food allergy introduction protocols and emergency response
 - Idempotent ingestion pipeline with word-based chunking (900 words, 150 overlap)
 - Semantic search with L2 distance and optional domain filtering
 - Backward compatible with existing recipe search functions
@@ -61,16 +77,22 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Auto-expiration**: Configurable TTL for memories (default: 90 days)
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
-### 🤖 Multi-Agent Orchestrator (Step 18)
+### 🤖 Multi-Agent Orchestrator (Step 18 + 26B Enhancements)
 - **Intent-Based Routing**: Automatically routes user requests to specialized agents
 - **Four Specialized Agents**:
-  - **MealPlannerAgent**: RAG-powered recipe search and meal planning
+  - **MealPlannerAgent** (Step 26B Enhanced):
+    - RAG-powered recipe search with semantic similarity deduplication
+    - Intelligent cuisine rotation based on saved meal history
+    - Multi-attempt generation with escalating variety prompts
+    - Recipe randomization (fetch 12, sample 6) for diversity
+    - Enhanced LLM sampling (temp=0.7, frequency_penalty=0.5, presence_penalty=0.3)
+    - Cosine similarity checking against recent artifacts (threshold: 0.75)
   - **RoutineAgent**: Age-appropriate daily routine generation (bedtime, morning, etc.)
   - **ChoresAgent**: Household chore scheduling and task planning with family-friendly guidance
   - **GenericParentingAgent**: General parenting advice using knowledge base retrieval
 - **Two-Phase LLM Strategy**:
   - Planning phase: Low temperature (0.1) for structured outputs
-  - Synthesis phase: Moderate temperature (0.3) for natural language generation
+  - Synthesis phase: Moderate to high temperature (0.3-0.7) for natural language generation
 - **Unified Response Format**: All agents return consistent `{"text": str, "usage": {...}, "cost_usd": float, "meta": {...}}` structure
 - **Profile Integration**: Agents automatically fetch and use user profiles for personalization
 - **RAG Integration**: Domain-filtered semantic search for each agent type
@@ -902,7 +924,9 @@ GitHub Actions workflow runs on PR:
 - [x] Step 23A: SwiftUI Design System Implementation (DS tokens, shared components, 4 core screens)
 - [x] Step 23B: Figma Design System Page (component library in Figma with buttons, cards, chat bubbles)
 - [x] Step 24: Wire iOS UI to Backend Assist API (AssistClient, real streaming for Chat/Meals/Routines)
-- [ ] Step 25+: Advanced features (chat history, multi-turn conversations, etc.)
+- [x] Step 25: AI Artifacts - Save & History (persistent storage for meal plans and routines)
+- [x] Step 26B: Meal Generation Variance Improvements (semantic similarity checking, cuisine rotation, recipe randomization, enhanced LLM sampling, expanded seed data)
+- [ ] Step 27+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
 
