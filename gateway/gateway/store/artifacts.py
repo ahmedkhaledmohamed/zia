@@ -126,3 +126,27 @@ def get_artifact(artifact_id: int, user_id: int) -> Optional[Dict[str, Any]]:
         "payload": row[4] if isinstance(row[4], dict) else json.loads(row[4]) if row[4] else {},
         "created_at": row[5].isoformat() if row[5] else None,
     }
+
+
+def delete_artifact(artifact_id: int, user_id: int) -> bool:
+    """Delete a specific artifact by ID for a given user.
+
+    Hard-deletes the row. If we later want "undo" or audit,
+    we can add a deleted_at column and switch to soft delete.
+
+    Args:
+        artifact_id: ID of the artifact to delete
+        user_id: ID of the user (for authorization check)
+
+    Returns:
+        True if the artifact was deleted, False if not found or unauthorized
+    """
+    with conn().cursor() as cur:
+        cur.execute(
+            """
+            DELETE FROM ai_artifacts
+            WHERE id=%s AND user_id=%s
+            """,
+            (artifact_id, user_id),
+        )
+        return cur.rowcount > 0
