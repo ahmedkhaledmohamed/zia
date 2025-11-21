@@ -141,6 +141,52 @@ def upsert_chunk(
         """, (doc_id, chunk_id, text, json.dumps(meta), emb))
 
 
+def ingest_recipes_json(conn, json_path: str) -> int:
+    """
+    Ingest recipes from JSON file with structured ingredient data.
+
+    Args:
+        conn: Database connection
+        json_path: Path to recipes JSON file
+
+    Returns:
+        Number of recipes ingested
+    """
+    with open(json_path, "r", encoding="utf-8") as f:
+        recipes = json.load(f)
+
+    count = 0
+    for recipe in recipes:
+        recipe_id = recipe.get("id", "unknown")
+        title = recipe.get("title", "Untitled Recipe")
+        ingredients = recipe.get("ingredients", [])
+        tags = recipe.get("tags", [])
+
+        # Create document text (title + ingredients for embedding)
+        text = f"{title}\nIngredients: {', '.join(ingredients)}"
+
+        # Metadata includes structured data
+        meta = {
+            "domain": "meal_planning",
+            "title": title,
+            "ingredients": ingredients,
+            "tags": tags,
+            "recipe_id": recipe_id,
+            "source_path": json_path,
+            "version": 1
+        }
+
+        # Embed the recipe text
+        emb = embed_texts([text])[0]
+
+        # Store as single chunk with full metadata
+        doc_id = f"recipe-{recipe_id}"
+        upsert_chunk(conn, doc_id, 0, text, meta, emb)
+        count += 1
+
+    return count
+
+
 def ingest_path(conn, path: str) -> int:
     """
     Ingest a single file with chunking and embeddings.
@@ -188,25 +234,36 @@ def main():
     src = os.getenv("INGEST_SRC", "gateway/data/seed")
     paths = []
 
-    # Discover files
+    # Discover markdown/PDF/text files
     for ext in ("md", "pdf", "txt"):
         paths.extend(glob.glob(f"{src}/**/*.{ext}", recursive=True))
-
-    if not paths:
-        print(f"[ingest] No files found under {src}")
-        return
 
     conn = connect()
     ensure_dim(conn)
 
     total = 0
-    for p in sorted(paths):
+
+    # First, ingest recipes JSON if it exists
+    recipes_path = "gateway/data/recipes_seed.json"
+    if os.path.exists(recipes_path):
         try:
-            n = ingest_path(conn, p)
-            print(f"[ingest] {p} -> {n} chunks")
+            n = ingest_recipes_json(conn, recipes_path)
+            print(f"[ingest] {recipes_path} -> {n} recipes")
             total += n
         except Exception as e:
-            print(f"[ingest][ERROR] {p}: {e}")
+            print(f"[ingest][ERROR] {recipes_path}: {e}")
+
+    # Then ingest markdown/PDF files
+    if paths:
+        for p in sorted(paths):
+            try:
+                n = ingest_path(conn, p)
+                print(f"[ingest] {p} -> {n} chunks")
+                total += n
+            except Exception as e:
+                print(f"[ingest][ERROR] {p}: {e}")
+    else:
+        print(f"[ingest] No markdown/PDF files found under {src}")
 
     print(f"[ingest] DONE total_chunks={total}")
 
