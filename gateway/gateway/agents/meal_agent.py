@@ -18,6 +18,7 @@ from gateway.agents.llm_runtime import embed_and_retrieve
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
+from gateway.tools.groceries import consolidate_groceries, ConsolidateGroceriesIn
 
 
 class MealPlannerAgent(BaseAgent):
@@ -279,6 +280,26 @@ Create a helpful meal plan response."""
         planning_meta = planning_result.get("meta", {})
         synthesis_meta = synthesis_result.get("meta", {})
 
+        # Generate grocery list from retrieved recipes
+        all_ingredients = []
+        for recipe in recipes:
+            # Extract ingredients from recipe metadata
+            recipe_meta = recipe.get("meta", {})
+            ingredients = recipe_meta.get("ingredients", [])
+            all_ingredients.extend(ingredients)
+
+        # Consolidate ingredients by aisle
+        grocery_result = None
+        if all_ingredients:
+            grocery_out = consolidate_groceries(ConsolidateGroceriesIn(ingredients=all_ingredients))
+            # Convert to serializable format for API response
+            grocery_result = {
+                "aisles": {
+                    aisle: [item.name for item in items]
+                    for aisle, items in grocery_out.aisles.items()
+                }
+            }
+
         return {
             "text": synthesis_result["text"],
             "usage": total_usage,
@@ -295,5 +316,6 @@ Create a helpful meal plan response."""
                 "similarity_score": round(similarity_score, 3),
                 "similarity_threshold": SIMILARITY_THRESHOLD,
                 "num_variety_attempts": attempt + 1,
+                "grocery": grocery_result,  # Add grocery list to meta
             },
         }
