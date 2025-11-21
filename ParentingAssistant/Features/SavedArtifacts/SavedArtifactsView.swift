@@ -30,49 +30,60 @@ struct SavedArtifactsView: View {
                             .padding(.horizontal, DS.Spacing.xl)
                     }
                 } else {
-                    // List of artifacts
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                            // Filter buttons
-                            HStack(spacing: DS.Spacing.sm) {
-                                FilterButton(
-                                    title: "All",
-                                    isSelected: selectedFilter == nil
-                                ) {
-                                    selectedFilter = nil
-                                    loadArtifacts()
-                                }
-
-                                FilterButton(
-                                    title: "Meal Plans",
-                                    isSelected: selectedFilter == .mealPlan
-                                ) {
-                                    selectedFilter = .mealPlan
-                                    loadArtifacts()
-                                }
-
-                                FilterButton(
-                                    title: "Routines",
-                                    isSelected: selectedFilter == .bedtimeRoutine
-                                ) {
-                                    selectedFilter = .bedtimeRoutine
-                                    loadArtifacts()
-                                }
-
-                                Spacer()
+                    // List of artifacts with swipe-to-delete
+                    VStack(spacing: 0) {
+                        // Filter buttons
+                        HStack(spacing: DS.Spacing.sm) {
+                            FilterButton(
+                                title: "All",
+                                isSelected: selectedFilter == nil
+                            ) {
+                                selectedFilter = nil
+                                loadArtifacts()
                             }
-                            .padding(.horizontal, DS.Spacing.md)
-                            .padding(.top, DS.Spacing.sm)
 
-                            // Artifact cards
+                            FilterButton(
+                                title: "Meal Plans",
+                                isSelected: selectedFilter == .mealPlan
+                            ) {
+                                selectedFilter = .mealPlan
+                                loadArtifacts()
+                            }
+
+                            FilterButton(
+                                title: "Routines",
+                                isSelected: selectedFilter == .bedtimeRoutine
+                            ) {
+                                selectedFilter = .bedtimeRoutine
+                                loadArtifacts()
+                            }
+
+                            Spacer()
+                        }
+                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.top, DS.Spacing.sm)
+                        .padding(.bottom, DS.Spacing.sm)
+                        .background(DS.Colors.background)
+
+                        // List with swipe actions
+                        List {
                             ForEach(artifacts) { artifact in
                                 NavigationLink(destination: ArtifactDetailView(artifact: artifact)) {
-                                    ArtifactCard(artifact: artifact)
+                                    ArtifactCardContent(artifact: artifact)
                                 }
-                                .buttonStyle(PlainButtonStyle())
+                                .listRowInsets(EdgeInsets(top: DS.Spacing.sm, leading: DS.Spacing.md, bottom: DS.Spacing.sm, trailing: DS.Spacing.md))
+                                .listRowBackground(DS.Colors.background)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button(role: .destructive) {
+                                        deleteArtifact(artifact)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
                             }
                         }
-                        .padding(.bottom, DS.Spacing.md)
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
                     }
                 }
 
@@ -138,6 +149,33 @@ struct SavedArtifactsView: View {
             }
         }
     }
+
+    private func deleteArtifact(_ artifact: Artifact) {
+        Task {
+            do {
+                // Call backend to delete
+                try await artifactsClient.deleteArtifact(id: artifact.id)
+
+                // Optimistically update UI after successful deletion
+                await MainActor.run {
+                    artifacts.removeAll { $0.id == artifact.id }
+                }
+            } catch {
+                // Show error message if deletion fails
+                await MainActor.run {
+                    if (error as NSError).domain == "ArtifactsClient" && (error as NSError).code == 401 {
+                        self.errorMessage = "Please sign in to delete items."
+                    } else if (error as NSError).domain == "api" && (error as NSError).code == 404 {
+                        self.errorMessage = "Item not found or already deleted."
+                        // Remove from local list anyway since it's gone
+                        artifacts.removeAll { $0.id == artifact.id }
+                    } else {
+                        self.errorMessage = "Failed to delete item. Please try again."
+                    }
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Filter Button
@@ -160,9 +198,9 @@ struct FilterButton: View {
     }
 }
 
-// MARK: - Artifact Card
+// MARK: - Artifact Card Content
 
-struct ArtifactCard: View {
+struct ArtifactCardContent: View {
     let artifact: Artifact
 
     var body: some View {
@@ -202,7 +240,6 @@ struct ArtifactCard: View {
         .background(DS.Colors.surface)
         .cornerRadius(DS.Radius.md)
         .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
-        .padding(.horizontal, DS.Spacing.md)
     }
 
     private func formatDate(_ date: Date) -> String {
@@ -344,7 +381,7 @@ struct ArtifactDetailView: View {
     SavedArtifactsView()
 }
 
-#Preview("Artifact Card") {
+#Preview("Artifact Card Content") {
     let testArtifact = Artifact(
         id: 1,
         userId: 1,
@@ -353,7 +390,7 @@ struct ArtifactDetailView: View {
         payload: ["plan_text": AnyCodable("Here's your weekly meal plan with 5 delicious dinners...")],
         createdAt: Date()
     )
-    ArtifactCard(artifact: testArtifact)
+    ArtifactCardContent(artifact: testArtifact)
         .padding()
         .background(DS.Colors.background)
 }

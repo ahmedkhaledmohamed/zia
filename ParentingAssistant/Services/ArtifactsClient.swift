@@ -128,4 +128,38 @@ final class ArtifactsClient: ObservableObject {
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(Artifact.self, from: data)
     }
+
+    // MARK: - Delete Artifact
+
+    /// Delete a specific artifact by ID for the authenticated user.
+    /// - Parameter id: ID of the artifact to delete
+    /// - Throws: Error if not authenticated or deletion fails
+    func deleteArtifact(id: Int) async throws {
+        guard userId != nil else {
+            throw NSError(
+                domain: "ArtifactsClient",
+                code: 401,
+                userInfo: [NSLocalizedDescriptionKey: "Not authenticated"]
+            )
+        }
+
+        let apiClient = APIClient(jwt: jwt)
+        let urlRequest = try apiClient.makeRequest(
+            path: "/v1/artifacts/\(id)",
+            method: "DELETE"
+        )
+
+        let (_, response) = try await URLSession.shared.data(for: urlRequest)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NSError(
+                domain: "ArtifactsClient",
+                code: 500,
+                userInfo: [NSLocalizedDescriptionKey: "Invalid response"]
+            )
+        }
+
+        // Treat 204 as success; other codes go through the shared handler
+        try APIClient.handleHTTP(httpResponse, data: Data())
+    }
 }
