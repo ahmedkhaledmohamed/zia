@@ -126,7 +126,7 @@ jobs:
     source_dir: gateway
     dockerfile_path: gateway/Dockerfile
     instance_size_slug: basic-xxs
-    kind: PRE_DEPLOY
+    kind: POST_DEPLOY
     run_command: python3 -m gateway.rag.ingest
     envs:
       - key: DATABASE_URL
