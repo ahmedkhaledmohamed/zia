@@ -115,3 +115,23 @@ workers:
       - key: EVAL_JUDGE_MODEL
         value: openai/gpt-4o-mini
         scope: RUN_TIME
+
+jobs:
+  # On-demand RAG ingestion job
+  - name: rag-ingest
+    github:
+      repo: ParentingAssistant/parenting-assistant-platform
+      branch: main
+      deploy_on_push: false
+    source_dir: gateway
+    dockerfile_path: gateway/Dockerfile
+    instance_size_slug: basic-xxs
+    kind: PRE_DEPLOY
+    run_command: python3 -m gateway.rag.ingest
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+      - key: OPENAI_API_KEY
+        scope: RUN_TIME
+      - key: ANTHROPIC_API_KEY
+        scope: RUN_TIME
