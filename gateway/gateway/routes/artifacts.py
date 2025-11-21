@@ -14,6 +14,7 @@ from gateway.store.artifacts import (
     create_artifact,
     list_artifacts,
     get_artifact,
+    delete_artifact,
 )
 
 router = APIRouter()
@@ -129,3 +130,28 @@ def api_get_artifact(
         )
 
     return ArtifactOut(**artifact)
+
+
+@router.delete("/artifacts/{artifact_id}", status_code=204)
+def api_delete_artifact(
+    artifact_id: int,
+    user_id: int = Depends(get_current_user)
+):
+    """Delete a specific artifact owned by the authenticated user.
+
+    Args:
+        artifact_id: ID of the artifact to delete
+        user_id: Authenticated user ID (injected by dependency)
+
+    Returns:
+        204 No Content on success
+
+    Raises:
+        404: If artifact not found or user not authorized
+    """
+    ok = delete_artifact(artifact_id=artifact_id, user_id=user_id)
+    if not ok:
+        raise HTTPException(
+            status_code=404,
+            detail="Artifact not found or access denied"
+        )
