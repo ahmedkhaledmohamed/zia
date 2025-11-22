@@ -75,20 +75,22 @@ struct ProfileView: View {
                             Divider()
                                 .background(DS.Colors.divider)
 
-                            // Household Profile placeholder
-                            HStack {
-                                Image(systemName: "house.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("Household Profile")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                                    .font(.system(size: 14))
+                            // Household Profile
+                            NavigationLink(destination: HouseholdProfileView()) {
+                                HStack {
+                                    Image(systemName: "house.fill")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 20))
+                                    Text("Household Profile")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                        .font(.system(size: 14))
+                                }
+                                .padding(.vertical, DS.Spacing.xs)
                             }
-                            .padding(.vertical, DS.Spacing.xs)
                         }
                     }
 
