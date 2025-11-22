@@ -309,9 +309,16 @@ struct ArtifactDetailView: View {
 
                 // Show grocery list if meal plan
                 if artifact.artifactType == .mealPlan,
-                   let groceryData = artifact.payload["grocery"]?.value as? [String: Any],
-                   let aisles = groceryData["aisles"] as? [String: [String]],
-                   !aisles.isEmpty {
+                   let groceryData = artifact.payload["grocery"]?.value as? [String: AnyCodable],
+                   let aislesAnyCodable = groceryData["aisles"]?.value as? [String: AnyCodable] {
+
+                    // Convert [String: AnyCodable] to [String: [String]]
+                    let aisles = aislesAnyCodable.compactMapValues { anyCodable -> [String]? in
+                        guard let arrayOfAnyCodable = anyCodable.value as? [AnyCodable] else { return nil }
+                        return arrayOfAnyCodable.compactMap { $0.value as? String }
+                    }
+
+                    if !aisles.isEmpty {
 
                     Divider()
                         .padding(.vertical, DS.Spacing.sm)
@@ -356,6 +363,7 @@ struct ArtifactDetailView: View {
                             .cornerRadius(DS.Radius.md)
                             .shadow(color: Color.black.opacity(0.02), radius: 2, x: 0, y: 1)
                         }
+                    }
                     }
                 }
 
