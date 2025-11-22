@@ -26,7 +26,7 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Real-time Streaming** - Live SSE streaming with status updates
 - **Backend Integration** - ChatView, MealPlannerView, and BedtimeRoutineView connected to /v1/assist/stream
 
-### 💾 Save & History (Step 25)
+### 💾 Save & History (Step 25 + Step 29 Enhancement)
 - **ArtifactsClient** - REST API client for artifact persistence
   - `saveArtifact()` - Save meal plans and routines with structured payload
   - `listArtifacts()` - Fetch saved items with type filtering
@@ -35,10 +35,12 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
   - **MealPlannerView** - "Save Meal Plan" button with auto-generated title
   - **BedtimeRoutineView** - "Save Routine" button with success feedback
   - Payload includes plan_text, meals, grocery lists, routine steps
-- **SavedArtifactsView** - Complete list and detail UI
+- **SavedArtifactsView** (Step 29 Enhanced) - Complete list and detail UI
   - Filter by type (All / Meal Plans / Routines)
   - Empty state with helpful messaging
-  - Detail view with full content display (grocery lists, routine steps)
+  - **Grocery List Display** - Shows consolidated grocery lists organized by aisle
+  - **AnyCodable Parsing** - Properly handles nested JSON structures for grocery data
+  - Detail view with full content display (grocery lists by aisle, routine steps)
 - **Navigation** - Folder icon in toolbar for quick access from Meals and Routines tabs
 - **Models** - ArtifactsModels.swift with ArtifactType enum and Codable structs
 
