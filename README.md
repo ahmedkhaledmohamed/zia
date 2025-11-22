@@ -4,7 +4,13 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 
 ## Features
 
-### 🍽️ Meal Planning (Step 26B: Variance Improvements)
+### 🍽️ Meal Planning (Step 29: Grocery Lists + Variance Improvements)
+- **Automatic Grocery Lists** (Step 29):
+  - Extracts ingredients from recipe metadata in RAG documents
+  - Smart categorization by aisle (produce, meat, dairy, pantry, bakery)
+  - Generated alongside meal plans for easy shopping
+  - Saved with meal plan artifacts for future reference
+  - Ingredient metadata stored in recipe JSONB for flexibility
 - **Advanced Variance Control**: Semantic similarity checking with embedding-based deduplication (cosine similarity threshold: 0.75)
 - **Intelligent Cuisine Rotation**: Detects recently used cuisines and suggests alternatives for variety
 - **Multi-Attempt Generation**: Up to 3 attempts with escalating variety prompts if plans are too similar
@@ -16,7 +22,6 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Expanded Recipe Database**: 70+ diverse recipes across 8+ cuisines (Italian, Mexican, Asian, Mediterranean, American, Middle Eastern, vegetarian, seafood)
 - **Comprehensive Safety Content**: 512-line feeding safety guide with choking hazard information and age-appropriate guidelines
 - **RAG-Powered Retrieval**: Semantic search with dietary restriction filtering
-- **Automatic Grocery List**: Consolidation by aisle with smart categorization
 - **Kid-Friendly Focus**: Family-friendly meal suggestions based on household profile
 
 ### 📚 Knowledge Base & RAG (Step 16 + 26B Updates)
@@ -80,13 +85,15 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 ### 🤖 Multi-Agent Orchestrator (Step 18 + 26B Enhancements)
 - **Intent-Based Routing**: Automatically routes user requests to specialized agents
 - **Four Specialized Agents**:
-  - **MealPlannerAgent** (Step 26B Enhanced):
+  - **MealPlannerAgent** (Step 29 Enhanced):
+    - **Automatic grocery list generation** from recipe ingredient metadata
     - RAG-powered recipe search with semantic similarity deduplication
     - Intelligent cuisine rotation based on saved meal history
     - Multi-attempt generation with escalating variety prompts
     - Recipe randomization (fetch 12, sample 6) for diversity
     - Enhanced LLM sampling (temp=0.7, frequency_penalty=0.5, presence_penalty=0.3)
     - Cosine similarity checking against recent artifacts (threshold: 0.75)
+    - Grocery consolidation by aisle (produce, meat, dairy, pantry, bakery)
   - **RoutineAgent**: Age-appropriate daily routine generation (bedtime, morning, etc.)
   - **ChoresAgent**: Household chore scheduling and task planning with family-friendly guidance
   - **GenericParentingAgent**: General parenting advice using knowledge base retrieval
