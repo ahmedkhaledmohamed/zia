@@ -44,7 +44,7 @@ def get_or_create_profile(user_id: int) -> Dict[str, Any]:
             "user_id": user_id,
             "consent_ai": True,
             "consent_analytics": True,
-            "household": {},
+            "household": {"adults": [{"name": "Me", "role": "parent"}], "kids": []},
             "pantry": {},
             "schedule": {},
             "preferences": {},
