@@ -185,10 +185,21 @@ struct HouseholdProfileView: View {
             } catch {
                 await MainActor.run {
                     self.isLoading = false
+                    // Log detailed error for debugging
+                    print("❌ ProfileClient.fetchProfile error: \(error)")
+                    print("   Error details: \(error.localizedDescription)")
+                    if let nsError = error as NSError? {
+                        print("   Domain: \(nsError.domain), Code: \(nsError.code)")
+                        if let data = nsError.userInfo["data"] as? Data,
+                           let responseText = String(data: data, encoding: .utf8) {
+                            print("   Response: \(responseText)")
+                        }
+                    }
+
                     if (error as NSError).domain == "ProfileClient" && (error as NSError).code == 401 {
                         self.errorMessage = "Please sign in to view your profile."
                     } else {
-                        self.errorMessage = "Failed to load profile. Please try again."
+                        self.errorMessage = "Failed to load profile: \(error.localizedDescription)"
                     }
                 }
             }
