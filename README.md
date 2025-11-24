@@ -174,6 +174,20 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **User Scoping**: Artifacts are user-private via foreign key constraint
 - **Production Verified**: ✅ Fully working end-to-end with iOS app (Nov 2025)
 
+### 👥 Household Profile Management (Step 30)
+- **Default Adults**: New profiles automatically include 1 default adult ("Me", role: "parent")
+- **Structured Schema**:
+  - `adults`: Array of objects with `name` and `role` fields
+  - `kids`: Array of objects with `name`, `age_years`, and optional `bedtime` fields
+- **Database Migration**: Alembic migration updates `touch_user_profile()` function to create default household
+- **Data Backfill**: Comprehensive SQL scripts to migrate existing profiles from old schema
+- **iOS Integration**:
+  - **HouseholdProfileView**: Manage adults and children in household
+  - **Client-Side IDs**: UUID generation for SwiftUI Identifiable conformance
+  - **Type-Safe Models**: Codable structs with custom CodingKeys for backend compatibility
+- **Schema Evolution**: Migrated from `{adults: number, children: [...]}` to `{adults: [...], kids: [...]}`
+- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+
 ### 🔐 Apple Sign In Integration
 - **JWT Authentication**: RS256 tokens with RSA key pairs
 - **Audience Validation**: Matches iOS bundle ID (`com.ParentingAssistant.ParentingAssistantiOS`)
@@ -933,7 +947,8 @@ GitHub Actions workflow runs on PR:
 - [x] Step 24: Wire iOS UI to Backend Assist API (AssistClient, real streaming for Chat/Meals/Routines)
 - [x] Step 25: AI Artifacts - Save & History (persistent storage for meal plans and routines)
 - [x] Step 26B: Meal Generation Variance Improvements (semantic similarity checking, cuisine rotation, recipe randomization, enhanced LLM sampling, expanded seed data)
-- [ ] Step 27+: Advanced features (chat history, multi-turn conversations, etc.)
+- [x] Step 30: Household Profile Management (default adults, structured schema, iOS integration, data migration)
+- [ ] Step 31+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
 
