@@ -14,6 +14,12 @@ struct Adult: Codable, Identifiable {
     var id: UUID = UUID()
     var name: String
     var role: String  // "parent", "caregiver", etc.
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case role
+        // 'id' is omitted - client-side only for Identifiable
+    }
 }
 
 /// Child member of the household
