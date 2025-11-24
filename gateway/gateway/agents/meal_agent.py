@@ -93,18 +93,48 @@ class MealPlannerAgent(BaseAgent):
                 "meta": {"recipes": [...], "query": str}
             }
         """
-        # Extract preferences from profile
+        # Step 31: Extract preferences from canonical profile structure
         household = profile.get("household", {})
         pantry = profile.get("pantry", {})
         preferences = profile.get("preferences", {})
 
+        # Extract kids' ages from canonical structure
+        kids = household.get("kids", [])
+        ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
+
+        # Extract diet preferences from canonical structure
+        diet = preferences.get("diet", {})
+        allergies = diet.get("allergies", [])
+        avoid_ingredients = diet.get("avoid_ingredients", [])
+        preferred_cuisines = diet.get("preferred_cuisines", [])
+        diet_style = diet.get("diet_style", "")
+
+        # Legacy: also check old children structure for dietary restrictions
         children = household.get("children", [])
         dietary_restrictions = []
         for child in children:
             dietary_restrictions.extend(child.get("dietary_restrictions", []))
 
-        cuisines = preferences.get("cuisine", [])
+        # Combine legacy and new diet preferences
+        all_restrictions = list(set(allergies + avoid_ingredients + dietary_restrictions))
+
+        # Legacy preferences
+        cuisines = preferences.get("cuisine", preferred_cuisines) if preferred_cuisines else preferences.get("cuisine", [])
         cooking_time = preferences.get("cooking_time", "30min")
+
+        # Step 31: Extract liked/disliked meals from memories
+        memories = context.get("memories", [])
+        liked_meals = []
+        disliked_meals = []
+        for mem in memories:
+            val = mem.get("value", {})
+            if isinstance(val, dict) and val.get("domain") == "meals":
+                sentiment = val.get("sentiment", "")
+                meal_name = val.get("meal_name", "")
+                if sentiment == "like" and meal_name:
+                    liked_meals.append(meal_name)
+                elif sentiment == "dislike" and meal_name:
+                    disliked_meals.append(meal_name)
 
         # Phase 1: Planning - generate search query
         planning_system = """You are a meal planning assistant.
@@ -120,15 +150,27 @@ Return ONLY a JSON object with this structure:
     }
 }"""
 
+        # Step 31: Build planning prompt with personalization context
         planning_user = f"""User request: {prompt}
 
 Household info:
-- Children: {len(children)} kids with dietary restrictions: {dietary_restrictions if dietary_restrictions else "none"}
-- Preferred cuisines: {cuisines if cuisines else "any"}
+- Children: {len(kids)} kids, ages: {ages if ages else "not specified"}
+- CRITICAL - Allergies: {allergies if allergies else "none"} (MUST avoid these)
+- Avoid ingredients: {avoid_ingredients if avoid_ingredients else "none"}
+- Dietary restrictions: {all_restrictions if all_restrictions else "none"}
+- Diet style: {diet_style if diet_style else "any"}
+- Preferred cuisines: {preferred_cuisines if preferred_cuisines else cuisines if cuisines else "any"}
 - Cooking time: {cooking_time}
 - Pantry staples: {pantry.get("staples", [])}
 
-Generate a search query to find appropriate recipes."""
+Meal preferences from history:
+- Liked meals: {liked_meals[:5] if liked_meals else "none recorded"}
+- Disliked meals: {disliked_meals[:5] if disliked_meals else "none recorded"}
+
+Generate a search query that:
+1. ALWAYS respects allergies and avoid_ingredients
+2. Prefers the user's preferred cuisines and diet style
+3. Leans towards liked meals and away from disliked meals"""
 
         planning_result = run_planner_routed(
             intent="meal_planning",
@@ -231,6 +273,7 @@ IMPORTANT: {variety_emphasis}"""
                 else:
                     variety_note = f"\n\n⚠️ VARIETY REQUIREMENT (Attempt {attempt + 1}):\nRecent plans: {', '.join(recent_titles)}\n\nYou MUST generate something completely different.\n{cuisine_suggestion}.\n\nChange the cuisine type, protein sources, and cooking methods. Avoid ANY overlap with the recent plans. Be creative and diverse!"
 
+            # Step 31: Build synthesis prompt with full personalization
             synthesis_user = f"""Today's date: {today}
 
 User request: {prompt}
@@ -238,7 +281,21 @@ User request: {prompt}
 Retrieved recipes:
 {", ".join(recipe_titles)}
 
-Dietary restrictions to consider: {dietary_restrictions if dietary_restrictions else "none"}{variety_note}
+Family context:
+- Kids ages: {ages if ages else "not specified"}
+- CRITICAL - Allergies to AVOID: {allergies if allergies else "none"}
+- Ingredients to avoid: {avoid_ingredients if avoid_ingredients else "none"}
+- Diet style: {diet_style if diet_style else "any"}
+- Preferred cuisines: {preferred_cuisines if preferred_cuisines else "any"}
+
+Meal preferences:
+- Previously liked: {liked_meals[:3] if liked_meals else "none"}
+- Previously disliked: {disliked_meals[:3] if disliked_meals else "none"}
+
+IMPORTANT:
+1. NEVER include allergies or avoid_ingredients in suggestions
+2. Prefer liked meals and avoid disliked meals
+3. Consider kids' ages for portion sizes and complexity{variety_note}
 
 Create a helpful meal plan response."""
 

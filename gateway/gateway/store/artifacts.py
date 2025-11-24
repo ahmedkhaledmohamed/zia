@@ -2,11 +2,13 @@
 
 Provides CRUD operations for saving and retrieving AI-generated artifacts
 such as meal plans and bedtime routines.
+
+Step 31: Writes back lightweight memories when artifacts are saved.
 """
 import psycopg
 import json
 from typing import List, Dict, Any, Optional
-from gateway.store.profile import conn
+from gateway.store.profile import conn, upsert_memory
 
 
 def create_artifact(
@@ -16,6 +18,8 @@ def create_artifact(
     payload: Dict[str, Any]
 ) -> int:
     """Create a new AI artifact for the user.
+
+    Step 31: Also writes a lightweight memory for this artifact.
 
     Args:
         user_id: ID of the user who owns this artifact
@@ -36,7 +40,17 @@ def create_artifact(
             (user_id, artifact_type, title, json.dumps(payload))
         )
         row = cur.fetchone()
-        return row[0] if row else None
+        artifact_id = row[0] if row else None
+
+    # Step 31: Write back memory when artifact is saved (best-effort)
+    if artifact_id:
+        try:
+            _write_artifact_memory(user_id, artifact_id, artifact_type, title, payload)
+        except Exception:
+            # Don't fail artifact creation if memory write fails
+            pass
+
+    return artifact_id
 
 
 def list_artifacts(
@@ -150,3 +164,74 @@ def delete_artifact(artifact_id: int, user_id: int) -> bool:
             (artifact_id, user_id),
         )
         return cur.rowcount > 0
+
+
+def _write_artifact_memory(
+    user_id: int,
+    artifact_id: int,
+    artifact_type: str,
+    title: str,
+    payload: Dict[str, Any]
+) -> None:
+    """
+    Write a lightweight memory when an artifact is saved.
+
+    Step 31: Store metadata about the artifact for future personalization.
+
+    Args:
+        user_id: User ID
+        artifact_id: ID of the created artifact
+        artifact_type: Type of artifact (meal_plan, bedtime_routine)
+        title: Title of the artifact
+        payload: Full artifact payload
+    """
+    # Determine domain and build memory value based on artifact type
+    if artifact_type == "meal_plan":
+        # Extract useful metadata from meal plan
+        memory_value = {
+            "domain": "meals",
+            "artifact_id": artifact_id,
+            "title": title,
+        }
+
+        # Try to extract kids ages if available in payload
+        if "kids_ages" in payload:
+            memory_value["kids_ages"] = payload["kids_ages"]
+
+        # Try to extract allergies/diet info if available
+        if "allergies" in payload:
+            memory_value["allergies"] = payload["allergies"]
+
+        # Store with meals/ prefix
+        key = f"meals/plan/{artifact_id}"
+
+    elif artifact_type == "bedtime_routine":
+        # Extract useful metadata from bedtime routine
+        memory_value = {
+            "domain": "routines",
+            "artifact_id": artifact_id,
+            "title": title,
+        }
+
+        # Try to extract routine metadata if available
+        if "routine_type" in payload:
+            memory_value["routine_type"] = payload["routine_type"]
+
+        if "bedtime" in payload:
+            memory_value["bedtime"] = payload["bedtime"]
+
+        # Store with routines/ prefix
+        key = f"routines/plan/{artifact_id}"
+
+    else:
+        # Unknown artifact type - skip memory write
+        return
+
+    # Write memory (preference kind for saved artifacts)
+    upsert_memory(
+        user_id=user_id,
+        kind="preference",
+        key=key,
+        value=memory_value,
+        ttl_days=90  # Keep for 90 days
+    )
