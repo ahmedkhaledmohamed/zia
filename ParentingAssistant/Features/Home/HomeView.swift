@@ -39,62 +39,6 @@ struct HomeView: View {
                             navigateToSaved = true
                         }
                     }
-
-                    // Summary Card
-                    DSCard(
-                        title: "Your Saved Plans",
-                        subtitle: "3 meal plans, 2 routines"
-                    ) {
-                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                            HStack {
-                                Image(systemName: "fork.knife.circle.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("This Week's Dinners")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                                    .font(.system(size: 14))
-                            }
-                            .padding(.vertical, DS.Spacing.xs)
-
-                            Divider()
-                                .background(DS.Colors.divider)
-
-                            HStack {
-                                Image(systemName: "moon.circle.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("Bedtime Routine (8:00 PM)")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                                    .font(.system(size: 14))
-                            }
-                            .padding(.vertical, DS.Spacing.xs)
-
-                            Divider()
-                                .background(DS.Colors.divider)
-
-                            HStack {
-                                Image(systemName: "calendar.circle.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("Weekly Chore Chart")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                                    .font(.system(size: 14))
-                            }
-                            .padding(.vertical, DS.Spacing.xs)
-                        }
-                    }
                 }
                 .padding(DS.Spacing.md)
             }
