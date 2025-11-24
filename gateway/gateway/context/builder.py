@@ -11,6 +11,10 @@ def build_context(db: Session, user_id: int, domains: list[str] | None = None) -
     - User profile (consent, household, pantry, schedule, preferences)
     - Recent memories (facts, preferences, interactions, summaries)
     - Legacy household prefs (backwards compatible)
+
+    Step 31: Normalized profile structure + domain-scoped memories:
+    - Canonical profile structure with guaranteed keys
+    - Domain-scoped memory filtering (e.g., "meals/", "routines/")
     """
     context: Dict[str, Any] = {
         "user_id": user_id,
@@ -25,25 +29,93 @@ def build_context(db: Session, user_id: int, domains: list[str] | None = None) -
 
         # Check consent before loading AI-enhanced data
         if prof.get("consent_ai", True):
-            # Merge profile fields into context
+            # Step 31: Normalize profile structure with canonical keys
+            household = prof.get("household", {})
+            preferences = prof.get("preferences", {})
+            schedule = prof.get("schedule", {})
+
+            # Ensure canonical household structure
+            kids = household.get("kids", [])
+            # Normalize kids to have age_years (and optional bedtime)
+            normalized_kids = []
+            for kid in kids:
+                normalized_kid = kid.copy() if isinstance(kid, dict) else {}
+                # Ensure age_years exists (convert from age if needed)
+                if "age_years" not in normalized_kid and "age" in normalized_kid:
+                    normalized_kid["age_years"] = normalized_kid["age"]
+                normalized_kids.append(normalized_kid)
+
+            # Ensure canonical preferences.diet structure
+            diet = preferences.get("diet", {})
+            normalized_diet = {
+                "allergies": diet.get("allergies", []),
+                "avoid_ingredients": diet.get("avoid_ingredients", []),
+                "preferred_cuisines": diet.get("preferred_cuisines", []),
+                "diet_style": diet.get("diet_style", ""),
+            }
+
+            # Ensure canonical schedule.bedtime structure
+            bedtime = schedule.get("bedtime", {})
+            normalized_bedtime = {
+                "weekday": bedtime.get("weekday", ""),
+                "weekend": bedtime.get("weekend", ""),
+                "wind_down_minutes": bedtime.get("wind_down_minutes", 0),
+            }
+
+            # Merge profile fields into context with normalized structures
             context["profile"].update({
-                "household": prof.get("household", {}),
+                "household": {
+                    **household,
+                    "kids": normalized_kids,
+                },
                 "pantry": prof.get("pantry", {}),
-                "schedule": prof.get("schedule", {}),
-                "preferences": prof.get("preferences", {}),
+                "schedule": {
+                    **schedule,
+                    "bedtime": normalized_bedtime,
+                },
+                "preferences": {
+                    **preferences,
+                    "diet": normalized_diet,
+                },
             })
 
-            # Load recent memories (limit to 20 most recent)
+            # Step 31: Load domain-scoped memories
             try:
-                memories = query_memories(
-                    user_id,
-                    kinds=["fact", "preference", "summary"],
-                    include_expired=False,
-                    limit=20
-                )
+                # If domains specified, filter memories by key_prefix
+                if domains:
+                    all_memories = []
+                    for domain in domains:
+                        domain_memories = query_memories(
+                            user_id,
+                            kinds=["fact", "preference", "summary"],
+                            key_prefix=f"{domain}/",
+                            include_expired=False,
+                            limit=20
+                        )
+                        all_memories.extend(domain_memories)
+
+                    # Deduplicate by id (in case of overlap)
+                    seen_ids = set()
+                    unique_memories = []
+                    for m in all_memories:
+                        if m["id"] not in seen_ids:
+                            seen_ids.add(m["id"])
+                            unique_memories.append(m)
+
+                    memories = unique_memories[:20]  # Limit to 20 total
+                else:
+                    # No domain filter - load recent memories as before
+                    memories = query_memories(
+                        user_id,
+                        kinds=["fact", "preference", "summary"],
+                        include_expired=False,
+                        limit=20
+                    )
+
                 context["memories"] = [
                     {
                         "kind": m["kind"],
+                        "key": m.get("key"),
                         "value": m["value"],
                         "created_at": m["created_at"]
                     }

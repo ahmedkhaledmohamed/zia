@@ -62,7 +62,18 @@ class AssistIn(BaseModel):
 
 @router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
 async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)):
-    context = build_context(db=db, user_id=inp.user_id, domains=[inp.mode] if inp.mode else [])
+    # Step 31: Pass domain-specific context to build_context
+    # For meals mode, pass domains=["meals"] to get meal-specific memories
+    # For routines mode, pass domains=["routines"] to get routine-specific memories
+    domains = None
+    if inp.mode == "meals":
+        domains = ["meals"]
+    elif inp.mode == "routines":
+        domains = ["routines"]
+    elif inp.mode:
+        domains = [inp.mode]
+
+    context = build_context(db=db, user_id=inp.user_id, domains=domains)
     budget = inp.budget_cents or int(os.getenv("RUN_BUDGET_CENTS_DEFAULT","10"))
 
     # Safety precheck
@@ -154,11 +165,11 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         yield json.dumps({"event":"token","data":"Planning your request..."})
 
         try:
-            # Call orchestrator (it handles intent routing internally)
+            # Step 31: Call orchestrator with full context (profile + memories)
             result = await orchestrator.run(
                 user_id=inp.user_id,
                 prompt=pc["goal_sanitized"],
-                context={"mode": inp.mode} if inp.mode else {}
+                context=context  # Pass full context with profile and memories
             )
 
             # Apply safety postcheck

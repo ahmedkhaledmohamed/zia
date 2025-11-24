@@ -88,12 +88,41 @@ class RoutineAgent(BaseAgent):
                 "meta": {"routine_type": str, "age_range": str}
             }
         """
-        # Extract household info from profile
+        # Step 31: Extract household info from canonical profile structure
         household = profile.get("household", {})
         schedule = profile.get("schedule", {})
 
+        # Extract kids' ages from canonical structure
+        kids = household.get("kids", [])
+        child_ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
+
+        # Extract bedtime preferences from canonical structure
+        bedtime_prefs = schedule.get("bedtime", {})
+        weekday_bedtime = bedtime_prefs.get("weekday", "")
+        weekend_bedtime = bedtime_prefs.get("weekend", "")
+        wind_down_minutes = bedtime_prefs.get("wind_down_minutes", 0)
+
+        # Legacy: also check old children structure
         children = household.get("children", [])
-        child_ages = [child.get("age") for child in children if child.get("age")]
+        if not child_ages and children:
+            child_ages = [child.get("age") for child in children if child.get("age")]
+
+        # Step 31: Extract routine preferences from memories
+        memories = context.get("memories", [])
+        soothing_activities = []
+        avoid_activities = []
+        for mem in memories:
+            val = mem.get("value", {})
+            if isinstance(val, dict) and val.get("domain") == "routines":
+                sentiment = val.get("sentiment", "")
+                activity = val.get("activity", "")
+                if sentiment == "like" and activity:
+                    soothing_activities.append(activity)
+                elif sentiment == "dislike" and activity:
+                    avoid_activities.append(activity)
+                # Also check for explicit avoid flag
+                if val.get("avoid", False) and activity:
+                    avoid_activities.append(activity)
 
         # Phase 1: Planning - determine routine type and requirements
         planning_system = """You are a routine planning assistant.
@@ -106,10 +135,18 @@ Return ONLY a JSON object with this structure:
     "search_query": "brief search terms for routine knowledge"
 }"""
 
+        # Step 31: Build planning prompt with personalization context
         planning_user = f"""User request: {prompt}
 
 Children ages: {child_ages if child_ages else "not specified"}
-Schedule info: {schedule}
+Bedtime schedule:
+- Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
+- Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
+- Wind-down time: {wind_down_minutes} minutes
+
+Routine preferences from history:
+- Soothing activities that helped: {soothing_activities[:5] if soothing_activities else "none recorded"}
+- Activities to avoid: {avoid_activities[:5] if avoid_activities else "none recorded"}
 
 Determine the routine type and search query."""
 
@@ -195,6 +232,7 @@ IMPORTANT: {variety_emphasis}"""
             # Build knowledge string outside f-string to avoid backslash issue
             knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
+            # Step 31: Build synthesis prompt with full personalization
             synthesis_user = f"""Today's date: {today}
 
 User request: {prompt}
@@ -202,8 +240,22 @@ User request: {prompt}
 Routine type: {routine_type}
 Child ages: {child_ages if child_ages else "general"}
 
+Schedule context:
+- Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
+- Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
+- Wind-down time: {wind_down_minutes} minutes before bedtime
+
+Activity preferences from history:
+- Soothing activities that helped: {soothing_activities[:3] if soothing_activities else "none"}
+- Activities to avoid (triggers/dislikes): {avoid_activities[:3] if avoid_activities else "none"}
+
 Relevant knowledge:
-{knowledge_str}{variety_note}
+{knowledge_str}
+IMPORTANT:
+1. Design routine to finish by the target bedtime
+2. Include {wind_down_minutes} minutes of wind-down activities before sleep
+3. Prefer soothing activities that have worked before
+4. AVOID known trigger activities or dislikes{variety_note}
 
 Create a helpful routine guide."""
 

@@ -54,14 +54,14 @@ class ParentingOrchestrator:
 
         Steps:
         1. Classify intent to determine which agent to use
-        2. Fetch user profile from database
+        2. Extract user profile from context (or fetch if not present)
         3. Route to appropriate agent
         4. Return agent response
 
         Args:
             user_id: User ID
             prompt: User's natural language request
-            context: Additional context (mode, etc.)
+            context: Full context with profile, memories, domains
 
         Returns:
             {
@@ -78,8 +78,11 @@ class ParentingOrchestrator:
         # Step 1: Classify intent
         intent = classify_intent(prompt, context)
 
-        # Step 2: Fetch user profile
-        profile = self._get_user_profile(user_id)
+        # Step 2: Get user profile from context (Step 31: already includes normalized structure)
+        # Fall back to fetching if not in context (for backwards compatibility)
+        profile = context.get("profile", {})
+        if not profile:
+            profile = self._get_user_profile(user_id)
 
         # Step 3: Route to appropriate agent
         agent = self.agents.get(intent, self.agents["generic"])
