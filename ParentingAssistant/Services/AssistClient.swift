@@ -200,6 +200,92 @@ final class AssistClient: ObservableObject {
             }
         }
     }
+
+    // MARK: - Chore Schedule
+
+    /// Generate a weekly chore schedule using the Chores agent
+    /// - Parameters:
+    ///   - goal: User's chore planning goal (e.g., "weekly chore schedule for family")
+    ///   - onProgress: Called with progress updates
+    ///   - completion: Called with the result (success with schedule or failure with error)
+    func generateChoreSchedule(
+        goal: String,
+        onProgress: @escaping (String) -> Void,
+        completion: @escaping (Result<(planText: String, days: [ChoreScheduleDay], summary: String?), Error>) -> Void
+    ) {
+        guard let userId = userId else {
+            completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
+            return
+        }
+
+        let request = AssistRequest(
+            user_id: userId,
+            goal: goal,
+            mode: AssistMode.chores
+        )
+
+        var collectedDays: [ChoreScheduleDay] = []
+        var planText = ""
+        var summary: String?
+
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
+            Task { @MainActor in
+                switch event {
+                case .token(let text):
+                    onProgress(text)
+                case .final(let data):
+                    // Extract plan_text from dictionary
+                    if let text = data["plan_text"] as? String {
+                        planText = text
+                    }
+
+                    // Try to parse structured chore schedule from meta
+                    if let meta = data["meta"] as? [String: Any] {
+                        summary = meta["summary"] as? String
+
+                        // Parse days array if provided
+                        if let daysData = meta["days"] as? [[String: Any]] {
+                            collectedDays = daysData.compactMap { dayDict -> ChoreScheduleDay? in
+                                guard let label = dayDict["label"] as? String,
+                                      let tasksData = dayDict["tasks"] as? [[String: Any]] else {
+                                    return nil
+                                }
+
+                                let tasks = tasksData.compactMap { taskDict -> ChoreTask? in
+                                    guard let title = taskDict["title"] as? String else { return nil }
+                                    let assignee = taskDict["assignee"] as? String
+                                    let duration = taskDict["duration_minutes"] as? Int
+                                    return ChoreTask(title: title, assignee: assignee, durationMinutes: duration)
+                                }
+
+                                let date: Date?
+                                if let dateString = dayDict["date"] as? String {
+                                    date = ISO8601DateFormatter().date(from: dateString)
+                                } else {
+                                    date = nil
+                                }
+
+                                return ChoreScheduleDay(label: label, date: date, tasks: tasks)
+                            }
+                        }
+                    }
+                case .refusal(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .quotaExceeded(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .error(let message):
+                    completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
+                case .unauthorized:
+                    completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
+                case .done(_):
+                    // Stream complete, return results
+                    completion(.success((planText: planText, days: collectedDays, summary: summary)))
+                default:
+                    break
+                }
+            }
+        }
+    }
 }
 
 // Note: ChatMessage is defined in ChatView.swift

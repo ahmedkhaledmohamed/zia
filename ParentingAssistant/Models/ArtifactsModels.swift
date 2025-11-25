@@ -4,6 +4,7 @@ import Foundation
 enum ArtifactType: String, Codable {
     case mealPlan = "meal_plan"
     case bedtimeRoutine = "bedtime_routine"
+    case choreSchedule = "chore_schedule"
 }
 
 /// AI artifact saved by user (meal plans, routines, etc.)
