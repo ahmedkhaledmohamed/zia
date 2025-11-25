@@ -33,4 +33,26 @@ final class AppSession: ObservableObject {
         Keychain.remove("userId")
         Keychain.remove("jwt")
     }
+
+    // DEBUG: Print current JWT token for testing
+    func printAuthToken() {
+        print("🔐 CURRENT AUTH TOKEN")
+        print("═══════════════════════════════════════════════════════════")
+        if let userId = self.userId {
+            print("User ID: \(userId)")
+        } else {
+            print("User ID: Not authenticated")
+        }
+        if let jwt = self.jwt {
+            print("JWT Token:")
+            print(jwt)
+            print("═══════════════════════════════════════════════════════════")
+            print("To use with production tests, run:")
+            print("export AUTH_TOKEN=\"\(jwt)\"")
+            print("./test_production.sh production")
+        } else {
+            print("JWT Token: Not available (not signed in)")
+        }
+        print("═══════════════════════════════════════════════════════════")
+    }
 }
