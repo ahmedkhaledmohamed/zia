@@ -15,7 +15,7 @@ from gateway.db.models import AgentRun
 
 
 # Default quotas (configurable via env vars)
-DEFAULT_MONTHLY_QUOTA = int(os.getenv("USER_MONTHLY_QUOTA", "10"))
+DEFAULT_MONTHLY_QUOTA = int(os.getenv("USER_MONTHLY_QUOTA", "1000"))  # Increased from 10 for development
 
 
 def check_user_quota(db: Session, user_id: int) -> dict:
