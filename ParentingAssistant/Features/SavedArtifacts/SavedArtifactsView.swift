@@ -60,7 +60,7 @@ struct SavedArtifactsView: View {
 
                             Spacer()
                         }
-                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.horizontal, DS.Spacing.lg)
                         .padding(.top, DS.Spacing.sm)
                         .padding(.bottom, DS.Spacing.sm)
                         .background(DS.Colors.background)
@@ -71,7 +71,7 @@ struct SavedArtifactsView: View {
                                 NavigationLink(destination: ArtifactDetailView(artifact: artifact)) {
                                     ArtifactCardContent(artifact: artifact)
                                 }
-                                .listRowInsets(EdgeInsets(top: DS.Spacing.sm, leading: DS.Spacing.md, bottom: DS.Spacing.sm, trailing: DS.Spacing.md))
+                                .listRowInsets(EdgeInsets(top: DS.Spacing.sm, leading: DS.Spacing.lg, bottom: DS.Spacing.sm, trailing: DS.Spacing.lg))
                                 .listRowBackground(DS.Colors.background)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button(role: .destructive) {
@@ -436,7 +436,7 @@ struct ArtifactDetailView: View {
                     }
                 }
             }
-            .padding(DS.Spacing.md)
+            .padding(DS.Spacing.lg)
         }
         .background(DS.Colors.background)
         .navigationTitle(artifact.title)

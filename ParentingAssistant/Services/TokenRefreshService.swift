@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 /// Service to handle automatic JWT token refresh
 @MainActor

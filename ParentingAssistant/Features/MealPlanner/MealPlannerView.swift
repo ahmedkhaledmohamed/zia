@@ -25,24 +25,24 @@ struct MealPlannerView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Header
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        Text("Meal Planner")
-                            .font(DS.Typography.displayMedium)
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        Text("Meal planner")
+                            .font(DS.Typography.title.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
                         if meals.isEmpty && !isGenerating {
                             Text("Generate a meal plan to get started")
-                                .font(DS.Typography.bodyLarge)
+                                .font(DS.Typography.body.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         } else if !meals.isEmpty {
-                            Text("\(meals.count) meals planned for you")
-                                .font(DS.Typography.bodyLarge)
+                            Text("This week's dinners")
+                                .font(DS.Typography.body.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }
                     }
-                    .padding(.top, DS.Spacing.md)
+                    .padding(.top, DS.Spacing.lg)
 
                     // Loading indicator
                     if isGenerating {
@@ -131,7 +131,7 @@ struct MealPlannerView: View {
                         // Show grocery list button only if we have grocery data
                         if let _ = groceryList {
                             DSButton(
-                                "View Grocery List",
+                                "Generate grocery list",
                                 icon: "cart.fill",
                                 style: .primary
                             ) {
@@ -150,7 +150,7 @@ struct MealPlannerView: View {
                     }
                     .padding(.top, DS.Spacing.sm)
                 }
-                .padding(DS.Spacing.md)
+                .padding(DS.Spacing.lg)
             }
             .background(DS.Colors.background)
             .navigationTitle("Meal Planner")
