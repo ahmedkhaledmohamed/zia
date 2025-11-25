@@ -34,3 +34,29 @@ def mint_jwt(user_id: int) -> str:
 def verify_jwt(token: str) -> dict:
     """Verify and decode a JWT"""
     return jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"], audience=AUD)
+
+
+def decode_jwt_without_verification(token: str) -> dict:
+    """
+    Decode JWT without verification (for expired tokens during refresh).
+    WARNING: Only use this for token refresh flow where user is verified in DB.
+    """
+    return jwt.decode(token, options={"verify_signature": False, "verify_exp": False})
+
+
+def get_token_expiry(token: str) -> datetime.datetime:
+    """Get the expiry datetime from a JWT token (without full verification)"""
+    payload = decode_jwt_without_verification(token)
+    exp_timestamp = payload.get("exp")
+    if not exp_timestamp:
+        raise ValueError("Token has no expiry")
+    return datetime.datetime.fromtimestamp(exp_timestamp, tz=datetime.timezone.utc)
+
+
+def is_token_expired(token: str) -> bool:
+    """Check if a JWT token is expired"""
+    try:
+        expiry = get_token_expiry(token)
+        return datetime.datetime.now(datetime.timezone.utc) >= expiry
+    except:
+        return True  # If we can't decode, treat as expired
