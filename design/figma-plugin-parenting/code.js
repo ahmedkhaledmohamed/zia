@@ -2,15 +2,16 @@
 // Plain JS Figma plugin – no bundler needed.
 // When run, it creates or updates:
 //
-// 1) A page "Parenting Assistant UI (Generated)" with 4 core screens:
+// 1) A page "Parenting Assistant UI (Generated)" with 5 core screens:
 //    - Home
 //    - AI Chat
 //    - Meal Planner
 //    - Bedtime Routine
+//    - Weekly Chore Chart
 //
 // 2) A page "Parenting Assistant – Design System" with basic wireframe components:
 //    - Buttons (primary / secondary / ghost)
-//    - Cards (meal card, routine card)
+//    - Cards (meal card, routine card, chore card)
 //    - Chat bubbles (user / assistant)
 
 const APP_PAGE_NAME = "Parenting Assistant UI (Generated)";
@@ -335,6 +336,37 @@ function buildRoutineScreen(page, accentColor) {
   page.appendChild(frame);
 }
 
+function buildChoresScreen(page, accentColor) {
+  const frame = createFrameBase("Weekly Chore Chart", 1680, 0);
+
+  createTitle(frame, "Weekly Chore Chart");
+  createSubTitle(frame, "This week's household tasks");
+
+  // Summary card
+  const summaryCard = createCardNode(
+    "This Week",
+    "7 tasks across 3 days · 2 people involved",
+    "summary"
+  );
+  frame.appendChild(summaryCard);
+
+  // Day cards with task list
+  frame.appendChild(
+    createCardNode("Monday", "Kitchen cleanup (Mom, 15m) · Vacuum living room (Dad, 20m)", "chore")
+  );
+  frame.appendChild(
+    createCardNode("Wednesday", "Bathroom cleaning (Mom, 25m) · Take out trash (Dad, 5m)", "chore")
+  );
+  frame.appendChild(
+    createCardNode("Friday", "Laundry (Mom, 30m) · Mow lawn (Dad, 45m)", "chore")
+  );
+
+  frame.appendChild(createButtonNode("Save Schedule", accentColor, "primary"));
+  frame.appendChild(createButtonNode("Regenerate Schedule", accentColor, "secondary"));
+
+  page.appendChild(frame);
+}
+
 // ------------------------------
 // Design System page (wireframes)
 // ------------------------------
@@ -404,9 +436,15 @@ function buildDesignSystemPage(accentColor) {
     "Step time + description, used in Bedtime routine.",
     "routine"
   );
+  const choreCard = createCardNode(
+    "Chore card",
+    "Day + tasks with assignees, used in Weekly Chore Chart.",
+    "chore"
+  );
 
   cardsFrame.appendChild(mealCard);
   cardsFrame.appendChild(routineCard);
+  cardsFrame.appendChild(choreCard);
 
   page.appendChild(cardsFrame);
 
@@ -456,7 +494,8 @@ async function run() {
       (node.name === "Home" ||
         node.name === "AI Chat" ||
         node.name === "Meal Planner" ||
-        node.name === "Bedtime Routine")
+        node.name === "Bedtime Routine" ||
+        node.name === "Weekly Chore Chart")
     ) {
       node.remove();
     }
@@ -466,6 +505,7 @@ async function run() {
   buildChatScreen(appPage, accentColor);
   buildMealPlannerScreen(appPage, accentColor);
   buildRoutineScreen(appPage, accentColor);
+  buildChoresScreen(appPage, accentColor);
 
   // 2) Design System page
   buildDesignSystemPage(accentColor);
