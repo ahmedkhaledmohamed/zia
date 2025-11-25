@@ -94,7 +94,7 @@ public enum DS {
 
 // MARK: - Color Hex Extension
 
-fileprivate extension Color {
+extension Color {
     init(hex: String) {
         let r, g, b, a: Double
 

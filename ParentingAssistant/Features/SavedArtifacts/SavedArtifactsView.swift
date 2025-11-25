@@ -58,6 +58,14 @@ struct SavedArtifactsView: View {
                                 loadArtifacts()
                             }
 
+                            FilterButton(
+                                title: "Chores",
+                                isSelected: selectedFilter == .choreSchedule
+                            ) {
+                                selectedFilter = .choreSchedule
+                                loadArtifacts()
+                            }
+
                             Spacer()
                         }
                         .padding(.horizontal, DS.Spacing.lg)
@@ -207,7 +215,7 @@ struct ArtifactCardContent: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             // Type badge and date
             HStack {
-                Text(artifact.artifactType == .mealPlan ? "Meal Plan" : "Bedtime Routine")
+                Text(artifactTypeLabel(artifact.artifactType))
                     .font(DS.Typography.labelSmall)
                     .foregroundColor(DS.Colors.primary)
                     .padding(.horizontal, DS.Spacing.sm)
@@ -242,6 +250,17 @@ struct ArtifactCardContent: View {
         .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
     }
 
+    private func artifactTypeLabel(_ type: ArtifactType) -> String {
+        switch type {
+        case .mealPlan:
+            return "Meal Plan"
+        case .bedtimeRoutine:
+            return "Bedtime Routine"
+        case .choreSchedule:
+            return "Chore Schedule"
+        }
+    }
+
     private func formatDate(_ date: Date) -> String {
         let displayFormatter = DateFormatter()
         displayFormatter.dateStyle = .medium
@@ -260,7 +279,7 @@ struct ArtifactDetailView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.lg) {
                 // Type and date header
                 HStack {
-                    Text(artifact.artifactType == .mealPlan ? "Meal Plan" : "Bedtime Routine")
+                    Text(artifactTypeLabel(artifact.artifactType))
                         .font(DS.Typography.labelMedium)
                         .foregroundColor(DS.Colors.primary)
                         .padding(.horizontal, DS.Spacing.md)
@@ -441,6 +460,17 @@ struct ArtifactDetailView: View {
         .background(DS.Colors.background)
         .navigationTitle(artifact.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func artifactTypeLabel(_ type: ArtifactType) -> String {
+        switch type {
+        case .mealPlan:
+            return "Meal Plan"
+        case .bedtimeRoutine:
+            return "Bedtime Routine"
+        case .choreSchedule:
+            return "Chore Schedule"
+        }
     }
 
     private func formatDate(_ date: Date) -> String {

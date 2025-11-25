@@ -1,69 +1,21 @@
 import SwiftUI
 
-struct AssistChoresRequest: Codable { let user_id: Int; let goal: String; let mode: String }
-
-@MainActor
-final class ChoresVM: ObservableObject {
-    @Published var planText: String = ""
-    @Published var streaming = false
-    @Published var status = ""
-    private let sse = SSEClient()
-
-    func plan(userId: Int, jwt: String?) {
-        guard !streaming else { return }
-        streaming = true; status = "Planning…"; planText = ""
-
-        if FeatureFlags.aiAssistEnabled == false {
-            planText = "2-week tidy rotation (Offline Mode).\n\nSample chores:\n" +
-                FeatureFlags.sampleChores.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
-            streaming = false
-            status = "AI Assist disabled — local plan."
-            return
-        }
-
-        let body = AssistChoresRequest(user_id: userId, goal: "Set a 2-week tidy routine at 6pm weekdays", mode: "chores")
-        sse.postStream(path: AppConfig.sseAssistPath, body: body, jwt: jwt) { [weak self] ev in
-            Task { @MainActor in
-                guard let self = self else { return }
-                switch ev {
-                case .token(let t): self.status = t
-                case .final(let data):
-                    print("[ChoresVM] Received final data: \(data)")
-                    if let json = try? JSONSerialization.data(withJSONObject: data) {
-                        print("[ChoresVM] JSON string: \(String(data: json, encoding: .utf8) ?? "")")
-                        do {
-                            let payload = try JSONDecoder().decode(ChoresFinalPayload.self, from: json)
-                            print("[ChoresVM] Decoded successfully: plan_text length = \(payload.plan_text.count)")
-                            self.planText = payload.plan_text
-                        } catch {
-                            print("[ChoresVM] Failed to decode ChoresFinalPayload: \(error)")
-                            // Fallback: try to extract plan_text directly
-                            if let text = data["plan_text"] as? String {
-                                self.planText = text
-                            }
-                        }
-                    }
-                    self.streaming = false; self.status = "Done"
-                case .refusal(let msg):
-                    self.planText = "Refusal: \(msg)"
-                    self.streaming = false; self.status = "Refused"
-                case .error(let e):
-                    self.status = "Error: \(e)"; self.streaming = false
-                case .unauthorized:
-                    self.status = "Session expired. Please sign in again."
-                    self.streaming = false
-                    AppSession.shared.signOut()
-                case .done: self.streaming = false
-                default: break
-                }
-            }
-        }
-    }
-}
+// MARK: - ChoresView
 
 struct ChoresView: View {
-    @StateObject private var vm = ChoresVM()
-    @ObservedObject private var session = AppSession.shared
+    @StateObject private var assistClient = AssistClient()
+    @StateObject private var artifactsClient = ArtifactsClient()
+    @State private var showSavedArtifacts = false
+    @State private var isGenerating = false
+    @State private var isSaving = false
+    @State private var statusMessage = ""
+    @State private var errorMessage: String?
+    @State private var saveSuccessMessage: String?
+
+    // Chore schedule data
+    @State private var planText: String = ""
+    @State private var scheduleDays: [ChoreScheduleDay] = []
+    @State private var summary: String?
 
     var body: some View {
         NavigationStack {
@@ -71,16 +23,16 @@ struct ChoresView: View {
                 VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Header
                     VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        Text("Household Tasks")
+                        Text("Weekly Chore Chart")
                             .font(DS.Typography.title.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        if vm.planText.isEmpty && !vm.streaming {
-                            Text("Generate a chore plan to get started")
+                        if scheduleDays.isEmpty && !isGenerating {
+                            Text("Generate a chore schedule to get started")
                                 .font(DS.Typography.body.font)
                                 .foregroundColor(DS.Colors.textSecondary)
-                        } else if !vm.planText.isEmpty {
-                            Text("Your 2-week tidy routine")
+                        } else if !scheduleDays.isEmpty {
+                            Text("This week's household tasks")
                                 .font(DS.Typography.body.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }
@@ -88,11 +40,11 @@ struct ChoresView: View {
                     .padding(.top, DS.Spacing.lg)
 
                     // Loading indicator
-                    if vm.streaming {
+                    if isGenerating {
                         HStack {
                             ProgressView()
                                 .padding(.trailing, DS.Spacing.sm)
-                            Text(vm.status.isEmpty ? "Generating plan..." : vm.status)
+                            Text(statusMessage.isEmpty ? "Generating schedule..." : statusMessage)
                                 .font(DS.Typography.bodyMedium)
                                 .foregroundColor(DS.Colors.textSecondary)
                                 .italic()
@@ -103,11 +55,61 @@ struct ChoresView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
-                    // Display chore plan
-                    if !vm.planText.isEmpty {
-                        DSCard(title: "Your Chore Plan", subtitle: "Generated by AI") {
+                    // Error message
+                    if let error = errorMessage {
+                        HStack {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(.red)
+                            Text(error)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(.red)
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
+                    // Success message
+                    if let success = saveSuccessMessage {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                            Text(success)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(.green)
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
+                    // Summary Card
+                    if let summary = summary {
+                        DSCard(title: "This Week") {
+                            Text(summary)
+                                .font(DS.Typography.body.font)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+                    } else if !scheduleDays.isEmpty {
+                        // Auto-generate summary if not provided
+                        let totalTasks = scheduleDays.reduce(0) { $0 + $1.tasks.count }
+                        let uniqueAssignees = Set(scheduleDays.flatMap { $0.tasks.compactMap { $0.assignee } })
+
+                        DSCard(title: "This Week") {
+                            Text("\(totalTasks) tasks across \(scheduleDays.count) days" +
+                                 (uniqueAssignees.isEmpty ? "" : " · \(uniqueAssignees.count) people involved"))
+                                .font(DS.Typography.body.font)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+                    }
+
+                    // Display plan text if available
+                    if !planText.isEmpty {
+                        DSCard(title: "Schedule Overview", subtitle: "Generated by AI") {
                             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                Text(vm.planText)
+                                Text(planText)
                                     .font(DS.Typography.bodyMedium)
                                     .foregroundColor(DS.Colors.textPrimary)
                                     .lineLimit(nil)
@@ -115,24 +117,304 @@ struct ChoresView: View {
                         }
                     }
 
+                    // Weekly Schedule - Day Cards
+                    if !scheduleDays.isEmpty {
+                        VStack(spacing: DS.Spacing.sm) {
+                            Text("Weekly Schedule")
+                                .font(DS.Typography.titleSmall)
+                                .foregroundColor(DS.Colors.textPrimary)
+
+                            ForEach(scheduleDays) { day in
+                                ChoreDayCard(day: day)
+                            }
+                        }
+                    }
+
                     // Action Buttons
                     VStack(spacing: DS.Spacing.sm) {
-                        DSButton(
-                            vm.planText.isEmpty ? "Generate Chore Plan" : "Regenerate Chore Plan",
-                            icon: vm.planText.isEmpty ? "sparkles" : "arrow.clockwise",
-                            style: vm.planText.isEmpty ? .primary : .secondary
-                        ) {
-                            if let id = session.userId { vm.plan(userId: id, jwt: session.jwt) }
+                        // Show save button if we have a schedule
+                        if !scheduleDays.isEmpty && !isSaving {
+                            DSButton(
+                                "Save Schedule",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentSchedule()
+                            }
+                            .disabled(isGenerating)
                         }
-                        .disabled(vm.streaming || session.userId == nil)
+
+                        DSButton(
+                            scheduleDays.isEmpty ? "Generate Chore Schedule" : "Regenerate Schedule",
+                            icon: scheduleDays.isEmpty ? "sparkles" : "arrow.clockwise",
+                            style: scheduleDays.isEmpty ? .primary : .secondary
+                        ) {
+                            generateSchedule()
+                        }
+                        .disabled(isGenerating)
                     }
                     .padding(.top, DS.Spacing.sm)
                 }
                 .padding(DS.Spacing.lg)
             }
             .background(DS.Colors.background)
-            .navigationTitle("Household Tasks")
+            .navigationTitle("Weekly Chore Chart")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: {
+                        showSavedArtifacts = true
+                    }) {
+                        Image(systemName: "folder.fill")
+                            .foregroundColor(DS.Colors.primary)
+                    }
+                }
+            }
+            .sheet(isPresented: $showSavedArtifacts) {
+                SavedArtifactsView()
+            }
         }
     }
+
+    private func generateSchedule() {
+        guard !isGenerating else { return }
+
+        isGenerating = true
+        statusMessage = ""
+        errorMessage = nil
+
+        let goal = "Create a weekly chore schedule for a family household"
+
+        assistClient.generateChoreSchedule(
+            goal: goal,
+            onProgress: { progress in
+                statusMessage = progress
+            },
+            completion: { result in
+                isGenerating = false
+                statusMessage = ""
+
+                switch result {
+                case .success(let data):
+                    planText = data.planText
+                    scheduleDays = data.days
+                    summary = data.summary
+                    errorMessage = nil
+
+                case .failure(let error):
+                    errorMessage = "Could not generate schedule: \(error.localizedDescription)"
+                    scheduleDays = []
+                    summary = nil
+                }
+            }
+        )
+    }
+
+    private func saveCurrentSchedule() {
+        guard !planText.isEmpty || !scheduleDays.isEmpty else { return }
+
+        isSaving = true
+        errorMessage = nil
+        saveSuccessMessage = nil
+
+        // Build payload
+        var payload: [String: AnyCodable] = [:]
+        if !planText.isEmpty {
+            payload["plan_text"] = AnyCodable(planText)
+        }
+
+        if let summary = summary {
+            payload["summary"] = AnyCodable(summary)
+        }
+
+        // Add schedule days if available
+        if !scheduleDays.isEmpty {
+            let daysArray = scheduleDays.map { day -> [String: AnyCodable] in
+                var dayDict: [String: AnyCodable] = [:]
+                dayDict["label"] = AnyCodable(day.label)
+                if let date = day.date {
+                    dayDict["date"] = AnyCodable(date.ISO8601Format())
+                }
+
+                let tasksArray = day.tasks.map { task -> [String: AnyCodable] in
+                    var taskDict: [String: AnyCodable] = [:]
+                    taskDict["title"] = AnyCodable(task.title)
+                    if let assignee = task.assignee {
+                        taskDict["assignee"] = AnyCodable(assignee)
+                    }
+                    if let duration = task.durationMinutes {
+                        taskDict["duration_minutes"] = AnyCodable(duration)
+                    }
+                    return taskDict
+                }
+                dayDict["tasks"] = AnyCodable(tasksArray.map { AnyCodable($0) })
+
+                return dayDict
+            }
+            payload["days"] = AnyCodable(daysArray.map { AnyCodable($0) })
+        }
+
+        // Generate title with date
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        let title = "Chore Schedule - \(formatter.string(from: Date()))"
+
+        Task {
+            do {
+                _ = try await artifactsClient.saveArtifact(
+                    type: .choreSchedule,
+                    title: title,
+                    payload: payload
+                )
+                isSaving = false
+                saveSuccessMessage = "Schedule saved successfully!"
+
+                // Clear success message after 3 seconds
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    saveSuccessMessage = nil
+                }
+            } catch {
+                isSaving = false
+                errorMessage = "Failed to save schedule: \(error.localizedDescription)"
+            }
+        }
+    }
+}
+
+// MARK: - ChoreDayCard
+
+struct ChoreDayCard: View {
+    let day: ChoreScheduleDay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            // Day header
+            HStack {
+                Text(day.label)
+                    .font(DS.Typography.titleSmall)
+                    .foregroundColor(DS.Colors.textPrimary)
+
+                Spacer()
+
+                if let date = day.date {
+                    Text(date, style: .date)
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+
+                // Task count badge
+                Text("\(day.tasks.count)")
+                    .font(DS.Typography.labelMedium)
+                    .foregroundColor(DS.Colors.primary)
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .padding(.vertical, DS.Spacing.xxs)
+                    .background(DS.Colors.primary.opacity(0.1))
+                    .cornerRadius(DS.Radius.sm)
+            }
+
+            // Tasks list
+            VStack(spacing: DS.Spacing.sm) {
+                ForEach(day.tasks) { task in
+                    ChoreTaskRow(task: task)
+                }
+            }
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.surface)
+        .cornerRadius(DS.Radius.md)
+        .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
+    }
+}
+
+// MARK: - ChoreTaskRow
+
+struct ChoreTaskRow: View {
+    let task: ChoreTask
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            // Icon
+            Image(systemName: "circle")
+                .foregroundColor(DS.Colors.textTertiary)
+                .font(.system(size: 12))
+
+            // Title
+            Text(task.title)
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textPrimary)
+
+            Spacer()
+
+            // Assignee badge
+            if let assignee = task.assignee {
+                Text(assigneeInitials(assignee))
+                    .font(DS.Typography.labelSmall)
+                    .foregroundColor(.white)
+                    .frame(width: 24, height: 24)
+                    .background(assigneeColor(assignee))
+                    .clipShape(Circle())
+            }
+
+            // Duration
+            if let duration = task.durationMinutes {
+                Text("\(duration)m")
+                    .font(DS.Typography.labelSmall)
+                    .foregroundColor(DS.Colors.textTertiary)
+            }
+        }
+        .padding(.vertical, DS.Spacing.xxs)
+    }
+
+    private func assigneeInitials(_ name: String) -> String {
+        let words = name.split(separator: " ")
+        if words.count >= 2 {
+            return String(words[0].prefix(1) + words[1].prefix(1)).uppercased()
+        }
+        return String(name.prefix(2)).uppercased()
+    }
+
+    private func assigneeColor(_ name: String) -> Color {
+        // Generate consistent color based on name
+        let colors: [Color] = [
+            DS.Colors.primary,
+            Color(hex: "#10B981"), // green
+            Color(hex: "#F59E0B"), // amber
+            Color(hex: "#8B5CF6"), // purple
+            Color(hex: "#EC4899"), // pink
+        ]
+        let hash = name.hash
+        return colors[abs(hash) % colors.count]
+    }
+}
+
+// MARK: - Previews
+
+#Preview("Chores View - Empty") {
+    ChoresView()
+}
+
+#Preview("Chore Day Card") {
+    ChoreDayCard(day: ChoreScheduleDay(
+        label: "Monday",
+        date: Date(),
+        tasks: [
+            ChoreTask(title: "Kitchen cleanup", assignee: "Mom", durationMinutes: 15),
+            ChoreTask(title: "Vacuum living room", assignee: "Dad", durationMinutes: 20),
+            ChoreTask(title: "Take out trash", assignee: "Alex", durationMinutes: 5),
+            ChoreTask(title: "Water plants", durationMinutes: 10)
+        ]
+    ))
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("Chore Task Row") {
+    VStack(spacing: DS.Spacing.sm) {
+        ChoreTaskRow(task: ChoreTask(title: "Kitchen cleanup", assignee: "Mom", durationMinutes: 15))
+        ChoreTaskRow(task: ChoreTask(title: "Vacuum living room", assignee: "Dad", durationMinutes: 20))
+        ChoreTaskRow(task: ChoreTask(title: "Take out trash", assignee: "Alex"))
+        ChoreTaskRow(task: ChoreTask(title: "Water plants", durationMinutes: 10))
+    }
+    .padding()
+    .background(DS.Colors.surface)
 }
