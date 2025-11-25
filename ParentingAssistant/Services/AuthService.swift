@@ -55,6 +55,19 @@ final class AuthService: NSObject, ObservableObject, ASAuthorizationControllerDe
                 }
 
                 let out = try JSONDecoder().decode(AuthOut.self, from: data)
+
+                // DEBUG: Print JWT token for testing
+                print("🔐 AUTH TOKEN RECEIVED")
+                print("═══════════════════════════════════════════════════════════")
+                print("User ID: \(out.user_id)")
+                print("JWT Token:")
+                print(out.jwt)
+                print("═══════════════════════════════════════════════════════════")
+                print("To use with production tests, run:")
+                print("export AUTH_TOKEN=\"\(out.jwt)\"")
+                print("./test_production.sh production")
+                print("═══════════════════════════════════════════════════════════")
+
                 continuation?.resume(returning: (userId: out.user_id, jwt: out.jwt))
                 continuation = nil
             } catch {

@@ -167,6 +167,52 @@ struct ProfileView: View {
                             Divider()
                                 .background(DS.Colors.divider)
 
+                            // Debug: Print Token to Console (DEBUG only)
+                            Button(action: {
+                                AppSession.shared.printAuthToken()
+                            }) {
+                                HStack {
+                                    Image(systemName: "key.fill")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 20))
+                                    Text("Print Auth Token to Console")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Spacer()
+                                    Image(systemName: "arrow.right.circle")
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                        .font(.system(size: 14))
+                                }
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Debug: Refresh Token (DEBUG only)
+                            Button(action: {
+                                Task {
+                                    await TokenRefreshService.shared.refreshToken()
+                                }
+                            }) {
+                                HStack {
+                                    Image(systemName: "arrow.clockwise")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 20))
+                                    Text("Refresh Token Now")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Spacer()
+                                    Image(systemName: "arrow.right.circle")
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                        .font(.system(size: 14))
+                                }
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
                             // API Host (DEBUG only)
                             VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("Debug API Host")
