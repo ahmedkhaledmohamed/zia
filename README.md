@@ -8,6 +8,11 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Sign in with Apple** - Secure, privacy-focused authentication
 - **Keychain Storage** - JWT tokens and user ID stored securely
 - **Session Management** - Automatic session persistence across app launches
+- **Automatic Token Refresh** - Background service refreshes tokens before expiry
+  - Checks token every 15 minutes
+  - Proactively refreshes 60 minutes before expiry
+  - Seamless re-authentication without user interruption
+  - Manual refresh option in debug builds
 
 ### 🍽️ Meals Planning
 - **Real-time Streaming** - SSE-based streaming from FastAPI backend
@@ -65,6 +70,7 @@ ParentingAssistant/
 ├── Services/
 │   ├── Keychain.swift                # Secure storage wrapper
 │   ├── AuthService.swift             # Sign in with Apple logic
+│   ├── TokenRefreshService.swift     # Automatic JWT token refresh
 │   ├── APIClient.swift               # HTTP request builder
 │   ├── SSEClient.swift               # Server-Sent Events client
 │   ├── AssistClient.swift            # Step 24: High-level agent wrapper
@@ -377,9 +383,9 @@ Change `baseURL` based on environment:
 
 - **Keychain** - Secure storage for JWT and user ID
 - **Sign in with Apple** - No password management needed
-- **JWT Placeholder** - Real JWT signing should be added in backend
+- **RS256 JWT Tokens** - Secure token signing with RSA keys
 - **HTTPS** - Use in production for secure transport
-- **Token Refresh** - Not yet implemented (Step 7)
+- **Automatic Token Refresh** - Background service keeps users authenticated
 
 ## Networking on Device
 
@@ -455,10 +461,22 @@ In `Info.plist` (if needed):
   - [x] Removed duplicate Meals/, Routines/, Settings/ folders
   - [x] Consolidated to 3 tabs: Home, Chat, Profile
   - [x] Fixed all build warnings and errors
-- [ ] Household preferences screen
+- [x] **Automatic Token Refresh**
+  - [x] TokenRefreshService for background token management
+  - [x] Checks token expiry every 15 minutes
+  - [x] Proactive refresh 60 minutes before expiry
+  - [x] Debug token printing and manual refresh buttons
+- [x] **Household Profile Management**
+  - [x] HouseholdProfileView for managing family members
+  - [x] Structured adults and kids arrays
+  - [x] Client-side UUIDs for SwiftUI
+- [x] **Step 31: Assistant Personal Memory & Profile-Aware Planning**
+  - [x] Profile normalization with guaranteed canonical structure
+  - [x] Domain-scoped memory retrieval
+  - [x] Personalized meal planning with allergy safety
+  - [x] Personalized bedtime routines
+  - [x] Automatic memory writeback when saving artifacts
 - [ ] Error handling and retry logic
-- [ ] Real JWT signing from backend
-- [ ] Token refresh mechanism
 
 ## Contributing
 
