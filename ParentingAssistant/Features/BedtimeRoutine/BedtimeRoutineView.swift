@@ -24,24 +24,24 @@ struct BedtimeRoutineView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Header
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("Bedtime Routine")
-                            .font(DS.Typography.displayMedium)
+                            .font(DS.Typography.title.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
                         if routineSteps.isEmpty && !isGenerating {
                             Text("Generate a bedtime routine to get started")
-                                .font(DS.Typography.bodyLarge)
+                                .font(DS.Typography.body.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         } else if !routineSteps.isEmpty {
                             Text("\(routineSteps.count) steps for a consistent routine")
-                                .font(DS.Typography.bodyLarge)
+                                .font(DS.Typography.body.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }
                     }
-                    .padding(.top, DS.Spacing.md)
+                    .padding(.top, DS.Spacing.lg)
 
                     // Loading indicator
                     if isGenerating {
@@ -161,7 +161,7 @@ struct BedtimeRoutineView: View {
                     }
                     .padding(.top, DS.Spacing.sm)
                 }
-                .padding(DS.Spacing.md)
+                .padding(DS.Spacing.lg)
             }
             .background(DS.Colors.background)
             .navigationTitle("Bedtime Routine")

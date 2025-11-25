@@ -49,10 +49,10 @@ struct ChatView: View {
                                     .italic()
                                 Spacer()
                             }
-                            .padding(.horizontal, DS.Spacing.md)
+                            .padding(.horizontal, DS.Spacing.lg)
                         }
                     }
-                    .padding(DS.Spacing.md)
+                    .padding(DS.Spacing.lg)
                 }
                 .background(DS.Colors.background)
                 .onChange(of: messages.count) { _, _ in
@@ -84,7 +84,7 @@ struct ChatView: View {
                 }
                 .disabled(messageText.isEmpty)
             }
-            .padding(DS.Spacing.md)
+            .padding(DS.Spacing.lg)
             .background(DS.Colors.surface)
             .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: -2)
         }

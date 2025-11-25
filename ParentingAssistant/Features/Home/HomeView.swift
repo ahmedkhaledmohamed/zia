@@ -3,44 +3,51 @@ import SwiftUI
 struct HomeView: View {
     @State private var navigateToMeals = false
     @State private var navigateToBedtime = false
+    @State private var navigateToChores = false
     @State private var navigateToSaved = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Header
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        Text("Welcome Back!")
-                            .font(DS.Typography.displayMedium)
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        Text("Parenting Assistant")
+                            .font(DS.Typography.title.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        Text("What would you like to do today?")
-                            .font(DS.Typography.bodyLarge)
+                        Text("What do you want help with today?")
+                            .font(DS.Typography.body.font)
                             .foregroundColor(DS.Colors.textSecondary)
                     }
-                    .padding(.top, DS.Spacing.md)
+                    .padding(.top, DS.Spacing.lg)
 
-                    // Quick Actions
-                    VStack(spacing: DS.Spacing.sm) {
-                        Text("Create New")
-                            .font(DS.Typography.titleSmall)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        DSButton("Plan Meals", icon: "fork.knife", style: .primary) {
+                    // Quick Actions - matches Figma exactly
+                    VStack(spacing: DS.Spacing.md) {
+                        DSButton("Meal Planning", icon: "fork.knife", style: .primary) {
                             navigateToMeals = true
                         }
 
-                        DSButton("Create Bedtime Routine", icon: "moon.fill", style: .primary) {
+                        DSButton("Bedtime Routine", icon: "moon.fill", style: .secondary) {
                             navigateToBedtime = true
                         }
 
-                        DSButton("View Saved Plans", icon: "folder.fill", style: .secondary) {
-                            navigateToSaved = true
+                        DSButton("Household Tasks", icon: "checklist", style: .secondary) {
+                            navigateToChores = true
                         }
                     }
+
+                    // Summary Card - matches Figma text
+                    DSCard(title: "This week") {
+                        Text("You have 3 saved meal plans and 2 bedtime routines.")
+                            .font(DS.Typography.body.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+                    .onTapGesture {
+                        navigateToSaved = true
+                    }
                 }
-                .padding(DS.Spacing.md)
+                .padding(DS.Spacing.lg)
             }
             .background(DS.Colors.background)
             .navigationDestination(isPresented: $navigateToMeals) {
@@ -48,6 +55,9 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $navigateToBedtime) {
                 BedtimeRoutineView()
+            }
+            .navigationDestination(isPresented: $navigateToChores) {
+                ChoresView()
             }
             .navigationDestination(isPresented: $navigateToSaved) {
                 SavedArtifactsView()
