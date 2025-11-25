@@ -188,6 +188,45 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Schema Evolution**: Migrated from `{adults: number, children: [...]}` to `{adults: [...], kids: [...]}`
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
+### 🧠 Assistant Personal Memory & Profile-Aware Planning (Step 31)
+- **Profile Normalization**: Canonical structure with guaranteed keys for reliable agent access
+  - `household.kids[*].age_years` - Normalized from legacy `age` field
+  - `preferences.diet.{allergies, avoid_ingredients, preferred_cuisines, diet_style}`
+  - `schedule.bedtime.{weekday, weekend, wind_down_minutes}`
+- **Domain-Scoped Memories**: Filtered memory retrieval by key prefix (`meals/`, `routines/`)
+  - Improves relevance and reduces noise in agent context
+  - Memories automatically scoped to agent domain
+- **Personalized Meal Planning**:
+  - **CRITICAL: Allergy Safety** - Never suggests allergens for users with allergies
+  - Respects dietary restrictions and preferences
+  - Prefers liked meals and avoids disliked meals from memory
+  - Favors preferred cuisines and diet styles
+  - Age-appropriate portions for children
+- **Personalized Bedtime Routines**:
+  - Routines finish by target bedtime (weekday/weekend aware)
+  - Includes specified wind-down time
+  - Incorporates soothing activities from memory
+  - Avoids trigger activities from memory
+  - Age-appropriate for household children
+- **Memory Writeback**: Automatic memory creation when artifacts are saved
+  - Meal plans → `meals/plan/{id}` with allergies and kids ages
+  - Routines → `routines/plan/{id}` with metadata
+  - 90-day TTL for automatic cleanup
+- **Enhanced Evaluation**: LLM judge penalizes allergen violations (score 0.0)
+- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+
+### 🔄 Automatic Token Refresh
+- **JWT Token Refresh Endpoint**: `/v1/auth/refresh-v2` for seamless re-authentication
+  - Accepts expired tokens and issues fresh 24-hour tokens
+  - Validates token signature and user existence
+  - Prevents "session expired" interruptions
+- **iOS Auto-Refresh**: Background service checks token every 15 minutes
+  - Proactively refreshes 60 minutes before expiry
+  - Graceful error handling with automatic sign-out on failure
+  - Manual refresh option in debug builds
+- **Security**: Token signature validation prevents forgery, user must exist in database
+- **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
+
 ### 🔐 Apple Sign In Integration
 - **JWT Authentication**: RS256 tokens with RSA key pairs
 - **Audience Validation**: Matches iOS bundle ID (`com.ParentingAssistant.ParentingAssistantiOS`)
@@ -808,7 +847,7 @@ RUN_BUDGET_CENTS_DEFAULT=10
 RUN_TOKEN_LIMIT_DEFAULT=2000
 SAFETY_ENABLE=true
 SAFETY_PII_REDACT=true
-USER_MONTHLY_QUOTA=10  # Monthly request limit per user
+USER_MONTHLY_QUOTA=1000  # Monthly request limit per user (increased from 10)
 ```
 
 ### Admin & Operations
@@ -947,8 +986,11 @@ GitHub Actions workflow runs on PR:
 - [x] Step 24: Wire iOS UI to Backend Assist API (AssistClient, real streaming for Chat/Meals/Routines)
 - [x] Step 25: AI Artifacts - Save & History (persistent storage for meal plans and routines)
 - [x] Step 26B: Meal Generation Variance Improvements (semantic similarity checking, cuisine rotation, recipe randomization, enhanced LLM sampling, expanded seed data)
+- [x] Step 29: Grocery Lists & Meal Planning Enhancements (automatic grocery generation, ingredient extraction, aisle categorization)
 - [x] Step 30: Household Profile Management (default adults, structured schema, iOS integration, data migration)
-- [ ] Step 31+: Advanced features (chat history, multi-turn conversations, etc.)
+- [x] Step 31: Assistant Personal Memory & Profile-Aware Planning (profile normalization, domain-scoped memories, personalized agents, allergy safety, memory writeback)
+- [x] Automatic Token Refresh (JWT refresh endpoint, iOS background service, seamless re-authentication)
+- [ ] Step 32+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
 
