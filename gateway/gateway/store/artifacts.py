@@ -223,6 +223,17 @@ def _write_artifact_memory(
         # Store with routines/ prefix
         key = f"routines/plan/{artifact_id}"
 
+    elif artifact_type == "chore_schedule":
+        # Extract useful metadata from chore schedule
+        memory_value = {
+            "domain": "chores",
+            "artifact_id": artifact_id,
+            "title": title,
+        }
+
+        # Store with chores/ prefix
+        key = f"chores/plan/{artifact_id}"
+
     else:
         # Unknown artifact type - skip memory write
         return
