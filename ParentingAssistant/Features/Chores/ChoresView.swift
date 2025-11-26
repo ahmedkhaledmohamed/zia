@@ -134,6 +134,11 @@ struct ChoresView: View {
                         }
                     }
 
+                    // DEBUG: Show schedule days count
+                    Text("DEBUG: scheduleDays.count = \(scheduleDays.count)")
+                        .font(.caption)
+                        .foregroundColor(.red)
+
                     // Reminder Toggle (show if we have a schedule)
                     if !scheduleDays.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
