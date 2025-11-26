@@ -386,6 +386,97 @@ struct ArtifactDetailView: View {
                     }
                 }
 
+                // Show chore schedule if chores
+                if artifact.artifactType == .choreSchedule,
+                   let daysData = artifact.payload["days"]?.value as? [[String: AnyCodable]],
+                   !daysData.isEmpty {
+
+                    Divider()
+                        .padding(.vertical, DS.Spacing.sm)
+
+                    // Section header with icon
+                    HStack(spacing: DS.Spacing.sm) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(DS.Colors.primary)
+                            .font(.system(size: 20))
+                        Text("Weekly Schedule")
+                            .font(DS.Typography.titleMedium)
+                            .foregroundColor(DS.Colors.textPrimary)
+                    }
+
+                    ForEach(Array(daysData.enumerated()), id: \.offset) { index, dayDict in
+                        if let label = dayDict["label"]?.value as? String,
+                           let tasksArray = dayDict["tasks"]?.value as? [[String: AnyCodable]] {
+
+                            VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                                // Day header with task count
+                                HStack {
+                                    Text(label)
+                                        .font(DS.Typography.titleSmall)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                        .fontWeight(.semibold)
+
+                                    Spacer()
+
+                                    // Task count badge
+                                    Text("\(tasksArray.count)")
+                                        .font(DS.Typography.labelMedium)
+                                        .foregroundColor(DS.Colors.primary)
+                                        .padding(.horizontal, DS.Spacing.sm)
+                                        .padding(.vertical, DS.Spacing.xxs)
+                                        .background(DS.Colors.primary.opacity(0.1))
+                                        .cornerRadius(DS.Radius.sm)
+                                }
+
+                                // Tasks list
+                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                    ForEach(Array(tasksArray.enumerated()), id: \.offset) { taskIndex, taskDict in
+                                        if let title = taskDict["title"]?.value as? String {
+                                            HStack(spacing: DS.Spacing.sm) {
+                                                // Checkbox icon
+                                                Image(systemName: "circle")
+                                                    .foregroundColor(DS.Colors.textTertiary)
+                                                    .font(.system(size: 12))
+
+                                                // Task title
+                                                Text(title)
+                                                    .font(DS.Typography.bodyMedium)
+                                                    .foregroundColor(DS.Colors.textPrimary)
+
+                                                Spacer()
+
+                                                // Assignee if available
+                                                if let assignee = taskDict["assignee"]?.value as? String {
+                                                    Text(assignee)
+                                                        .font(DS.Typography.labelSmall)
+                                                        .foregroundColor(.white)
+                                                        .padding(.horizontal, DS.Spacing.sm)
+                                                        .padding(.vertical, DS.Spacing.xxs)
+                                                        .background(DS.Colors.primary)
+                                                        .cornerRadius(DS.Radius.sm)
+                                                }
+
+                                                // Duration if available
+                                                if let duration = taskDict["duration_minutes"]?.value as? Int {
+                                                    Text("\(duration)m")
+                                                        .font(DS.Typography.labelSmall)
+                                                        .foregroundColor(DS.Colors.textTertiary)
+                                                }
+                                            }
+                                            .padding(.vertical, DS.Spacing.xxs)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(DS.Spacing.md)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DS.Colors.surface)
+                            .cornerRadius(DS.Radius.md)
+                            .shadow(color: Color.black.opacity(0.02), radius: 2, x: 0, y: 1)
+                        }
+                    }
+                }
+
                 // Show routine steps if routine
                 if artifact.artifactType == .bedtimeRoutine,
                    let stepsData = artifact.payload["steps"]?.value as? [[String: Any]],
