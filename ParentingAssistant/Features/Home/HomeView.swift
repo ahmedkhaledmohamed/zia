@@ -24,7 +24,7 @@ struct HomeView: View {
 
                     // Quick Actions - matches Figma exactly
                     VStack(spacing: DS.Spacing.md) {
-                        DSButton("Meal Planning", icon: "fork.knife", style: .primary) {
+                        DSButton("Meal Planning", icon: "fork.knife", style: .secondary) {
                             navigateToMeals = true
                         }
 
