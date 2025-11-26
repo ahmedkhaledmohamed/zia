@@ -74,6 +74,9 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         domains = [inp.mode]
 
     context = build_context(db=db, user_id=inp.user_id, domains=domains)
+    # Add mode to context for intent classification
+    if inp.mode:
+        context["mode"] = inp.mode
     budget = inp.budget_cents or int(os.getenv("RUN_BUDGET_CENTS_DEFAULT","10"))
 
     # Safety precheck
