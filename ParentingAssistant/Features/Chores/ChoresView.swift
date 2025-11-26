@@ -135,12 +135,12 @@ struct ChoresView: View {
                     }
 
                     // DEBUG: Show schedule days count
-                    Text("DEBUG: scheduleDays.count = \(scheduleDays.count)")
+                    Text("DEBUG: scheduleDays.count = \(scheduleDays.count), planText.isEmpty = \(!planText.isEmpty)")
                         .font(.caption)
                         .foregroundColor(.red)
 
                     // Reminder Toggle (show if we have a schedule)
-                    if !scheduleDays.isEmpty {
+                    if !scheduleDays.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             Toggle(isOn: $choreReminderEnabled) {
                                 HStack(spacing: DS.Spacing.sm) {
@@ -169,7 +169,7 @@ struct ChoresView: View {
                     }
 
                     // Action Buttons
-                    if scheduleDays.isEmpty {
+                    if scheduleDays.isEmpty && planText.isEmpty {
                         // Single primary button when no schedule exists
                         DSButton(
                             "Generate Chore Schedule",
