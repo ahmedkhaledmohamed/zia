@@ -5,6 +5,7 @@ import SwiftUI
 struct ChoresView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @EnvironmentObject var notificationManager: NotificationManager
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
     @State private var isSaving = false
@@ -16,6 +17,9 @@ struct ChoresView: View {
     @State private var planText: String = ""
     @State private var scheduleDays: [ChoreScheduleDay] = []
     @State private var summary: String?
+
+    // Notification reminder toggle
+    @State private var choreReminderEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -128,6 +132,35 @@ struct ChoresView: View {
                                 ChoreDayCard(day: day)
                             }
                         }
+                    }
+
+                    // Reminder Toggle (show if we have a schedule)
+                    if !scheduleDays.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Toggle(isOn: $choreReminderEnabled) {
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Image(systemName: "bell.fill")
+                                        .foregroundColor(choreReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Daily Chore Check-In")
+                                            .font(DS.Typography.titleSmall)
+                                            .foregroundColor(DS.Colors.textPrimary)
+
+                                        Text("Daily reminder at 6:00 PM")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .tint(DS.Colors.primary)
+                            .onChange(of: choreReminderEnabled) { enabled in
+                                handleChoreReminderToggle(enabled)
+                            }
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
                     }
 
                     // Action Buttons
@@ -276,6 +309,55 @@ struct ChoresView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save schedule: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func handleChoreReminderToggle(_ enabled: Bool) {
+        Task {
+            // Request authorization if needed
+            let authorized = await notificationManager.requestAuthorizationIfNeeded()
+
+            guard authorized else {
+                // Revert toggle if not authorized
+                await MainActor.run {
+                    choreReminderEnabled = false
+                    errorMessage = "Please enable notifications in Settings to receive reminders."
+                }
+                return
+            }
+
+            if enabled {
+                // Calculate task count for personalized notification
+                let taskCount = scheduleDays.reduce(0) { $0 + $1.tasks.count }
+                let body = taskCount > 0 ?
+                    "Quick reminder about today's \(taskCount) household tasks." :
+                    "Quick reminder about today's household tasks."
+
+                // Schedule chore reminder at 6:00 PM daily
+                notificationManager.scheduleChoreReminder(
+                    hour: 18,
+                    minute: 0,
+                    title: "Chore Check-In",
+                    body: body
+                )
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder set for 6:00 PM daily"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
+            } else {
+                // Cancel chore reminder
+                notificationManager.cancelChoreReminder()
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder cancelled"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
             }
         }
     }

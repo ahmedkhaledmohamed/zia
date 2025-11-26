@@ -5,6 +5,7 @@ import SwiftUI
 struct MealPlannerView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @EnvironmentObject var notificationManager: NotificationManager
     @State private var showGroceryList = false
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
@@ -21,6 +22,9 @@ struct MealPlannerView: View {
     // User inputs for meal generation
     @State private var numberOfDays: String = "3"
     @State private var specialRequests: String = ""
+
+    // Notification reminder toggle
+    @State private var mealReminderEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -112,6 +116,35 @@ struct MealPlannerView: View {
                                     .lineLimit(nil)
                             }
                         }
+                    }
+
+                    // Reminder Toggle (show if we have meals)
+                    if !meals.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Toggle(isOn: $mealReminderEnabled) {
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Image(systemName: "bell.fill")
+                                        .foregroundColor(mealReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Dinner Prep Reminder")
+                                            .font(DS.Typography.titleSmall)
+                                            .foregroundColor(DS.Colors.textPrimary)
+
+                                        Text("Weekdays at 5:30 PM")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .tint(DS.Colors.primary)
+                            .onChange(of: mealReminderEnabled) { enabled in
+                                handleMealReminderToggle(enabled)
+                            }
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
                     }
 
                     // Action Buttons
@@ -274,6 +307,49 @@ struct MealPlannerView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save meal plan: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func handleMealReminderToggle(_ enabled: Bool) {
+        Task {
+            // Request authorization if needed
+            let authorized = await notificationManager.requestAuthorizationIfNeeded()
+
+            guard authorized else {
+                // Revert toggle if not authorized
+                await MainActor.run {
+                    mealReminderEnabled = false
+                    errorMessage = "Please enable notifications in Settings to receive reminders."
+                }
+                return
+            }
+
+            if enabled {
+                // Schedule meal reminder at 5:30 PM on weekdays
+                notificationManager.scheduleMealReminder(
+                    hour: 17,
+                    minute: 30,
+                    title: "Start Dinner Prep",
+                    body: "Time to start preparing tonight's dinner."
+                )
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder set for 5:30 PM on weekdays"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
+            } else {
+                // Cancel meal reminder
+                notificationManager.cancelMealReminder()
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder cancelled"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
             }
         }
     }

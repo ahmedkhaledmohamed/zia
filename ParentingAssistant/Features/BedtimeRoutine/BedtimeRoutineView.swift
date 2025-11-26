@@ -5,6 +5,7 @@ import SwiftUI
 struct BedtimeRoutineView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @EnvironmentObject var notificationManager: NotificationManager
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
     @State private var isSaving = false
@@ -20,6 +21,9 @@ struct BedtimeRoutineView: View {
     // User inputs
     @State private var childAge: String = ""
     @State private var specialRequests: String = ""
+
+    // Notification reminder toggle
+    @State private var bedtimeReminderEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -134,6 +138,35 @@ struct BedtimeRoutineView: View {
                                 RoutineStepCard(step: step)
                             }
                         }
+                    }
+
+                    // Reminder Toggle (show if we have a routine)
+                    if !routineSteps.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Toggle(isOn: $bedtimeReminderEnabled) {
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Image(systemName: "bell.fill")
+                                        .foregroundColor(bedtimeReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Daily Bedtime Reminder")
+                                            .font(DS.Typography.titleSmall)
+                                            .foregroundColor(DS.Colors.textPrimary)
+
+                                        Text("Get reminded each evening to start the routine")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .tint(DS.Colors.primary)
+                            .onChange(of: bedtimeReminderEnabled) { enabled in
+                                handleBedtimeReminderToggle(enabled)
+                            }
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
                     }
 
                     // Action Buttons
@@ -276,6 +309,51 @@ struct BedtimeRoutineView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save routine: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func handleBedtimeReminderToggle(_ enabled: Bool) {
+        Task {
+            // Request authorization if needed
+            let authorized = await notificationManager.requestAuthorizationIfNeeded()
+
+            guard authorized else {
+                // Revert toggle if not authorized
+                await MainActor.run {
+                    bedtimeReminderEnabled = false
+                    errorMessage = "Please enable notifications in Settings to receive reminders."
+                }
+                return
+            }
+
+            if enabled {
+                // Schedule bedtime reminder at 7:30 PM daily (default)
+                // TODO: Read from user profile for custom time
+                notificationManager.scheduleBedtimeReminder(
+                    hour: 19,
+                    minute: 30,
+                    title: "Time for Bedtime Routine",
+                    body: "Start winding down for a peaceful bedtime.",
+                    weekdaysOnly: false
+                )
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder set for 7:30 PM daily"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
+            } else {
+                // Cancel bedtime reminder
+                notificationManager.cancelBedtimeReminder()
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder cancelled"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
             }
         }
     }
