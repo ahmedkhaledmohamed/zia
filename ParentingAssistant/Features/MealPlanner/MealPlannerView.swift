@@ -122,6 +122,19 @@ struct MealPlannerView: View {
                     // Reminder Toggle (show if we have a meal plan)
                     if !meals.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            // Time picker (always show)
+                            HStack {
+                                Text("Reminder Time")
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Spacer()
+
+                                DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                            }
+
+                            // Toggle to enable/disable reminder
                             Toggle(isOn: $mealReminderEnabled) {
                                 HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: "bell.fill")
@@ -141,25 +154,6 @@ struct MealPlannerView: View {
                             .tint(DS.Colors.primary)
                             .onChange(of: mealReminderEnabled) { enabled in
                                 handleMealReminderToggle(enabled)
-                            }
-
-                            // Time picker (show when enabled)
-                            if mealReminderEnabled {
-                                HStack {
-                                    Text("Reminder Time")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textSecondary)
-
-                                    Spacer()
-
-                                    DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
-                                        .labelsHidden()
-                                        .onChange(of: mealReminderTime) { _ in
-                                            // Update the reminder when time changes
-                                            handleMealReminderToggle(true)
-                                        }
-                                }
-                                .padding(.top, DS.Spacing.sm)
                             }
                         }
                         .padding(DS.Spacing.md)

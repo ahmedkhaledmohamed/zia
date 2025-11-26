@@ -144,6 +144,19 @@ struct BedtimeRoutineView: View {
                     // Reminder Toggle (show if we have a routine)
                     if !routineSteps.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            // Time picker (always show)
+                            HStack {
+                                Text("Reminder Time")
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Spacer()
+
+                                DatePicker("", selection: $bedtimeReminderTime, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                            }
+
+                            // Toggle to enable/disable reminder
                             Toggle(isOn: $bedtimeReminderEnabled) {
                                 HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: "bell.fill")
@@ -163,25 +176,6 @@ struct BedtimeRoutineView: View {
                             .tint(DS.Colors.primary)
                             .onChange(of: bedtimeReminderEnabled) { enabled in
                                 handleBedtimeReminderToggle(enabled)
-                            }
-
-                            // Time picker (show when enabled)
-                            if bedtimeReminderEnabled {
-                                HStack {
-                                    Text("Reminder Time")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textSecondary)
-
-                                    Spacer()
-
-                                    DatePicker("", selection: $bedtimeReminderTime, displayedComponents: .hourAndMinute)
-                                        .labelsHidden()
-                                        .onChange(of: bedtimeReminderTime) { _ in
-                                            // Update the reminder when time changes
-                                            handleBedtimeReminderToggle(true)
-                                        }
-                                }
-                                .padding(.top, DS.Spacing.sm)
                             }
                         }
                         .padding(DS.Spacing.md)

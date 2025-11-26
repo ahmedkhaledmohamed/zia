@@ -138,6 +138,19 @@ struct ChoresView: View {
                     // Reminder Toggle (show if we have a schedule)
                     if !scheduleDays.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            // Time picker (always show)
+                            HStack {
+                                Text("Reminder Time")
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Spacer()
+
+                                DatePicker("", selection: $choreReminderTime, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                            }
+
+                            // Toggle to enable/disable reminder
                             Toggle(isOn: $choreReminderEnabled) {
                                 HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: "bell.fill")
@@ -157,25 +170,6 @@ struct ChoresView: View {
                             .tint(DS.Colors.primary)
                             .onChange(of: choreReminderEnabled) { enabled in
                                 handleChoreReminderToggle(enabled)
-                            }
-
-                            // Time picker (show when enabled)
-                            if choreReminderEnabled {
-                                HStack {
-                                    Text("Reminder Time")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textSecondary)
-
-                                    Spacer()
-
-                                    DatePicker("", selection: $choreReminderTime, displayedComponents: .hourAndMinute)
-                                        .labelsHidden()
-                                        .onChange(of: choreReminderTime) { _ in
-                                            // Update the reminder when time changes
-                                            handleChoreReminderToggle(true)
-                                        }
-                                }
-                                .padding(.top, DS.Spacing.sm)
                             }
                         }
                         .padding(DS.Spacing.md)
