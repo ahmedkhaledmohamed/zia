@@ -223,9 +223,6 @@ struct ChoresView: View {
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
             }
-            .transaction { transaction in
-                transaction.animation = nil // Disable implicit animations
-            }
         }
     }
 

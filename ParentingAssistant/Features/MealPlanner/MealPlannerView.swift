@@ -218,9 +218,6 @@ struct MealPlannerView: View {
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
             }
-            .transaction { transaction in
-                transaction.animation = nil
-            }
         }
     }
 

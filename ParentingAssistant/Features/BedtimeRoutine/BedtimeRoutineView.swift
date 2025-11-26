@@ -224,9 +224,6 @@ struct BedtimeRoutineView: View {
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
             }
-            .transaction { transaction in
-                transaction.animation = nil
-            }
         }
     }
 
