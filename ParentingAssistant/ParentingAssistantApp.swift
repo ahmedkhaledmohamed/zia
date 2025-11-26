@@ -27,9 +27,13 @@ struct ParentingAssistantApp: App {
                 if session.isAuthenticated && session.userId != nil {
                     RootView()
                         .environmentObject(notificationManager)
-                        .task {
-                            // Request notification permissions if needed
+                        .task(priority: .background) {
+                            // Defer background tasks to avoid blocking UI on launch
+                            try? await Task.sleep(nanoseconds: 500_000_000) // 0.5 second delay
+
+                            // Request notification permissions if needed (async, non-blocking)
                             _ = await notificationManager.requestAuthorizationIfNeeded()
+
                             // Check token on app launch
                             tokenRefresh.checkAndRefreshIfNeeded()
                         }
