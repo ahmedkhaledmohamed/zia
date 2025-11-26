@@ -19,9 +19,8 @@ class NotificationManager: ObservableObject {
     private let center = UNUserNotificationCenter.current()
 
     private init() {
-        Task {
-            await checkAuthorizationStatus()
-        }
+        // Don't check authorization on init - do it lazily when needed
+        // This prevents blocking UI during app launch
     }
 
     // MARK: - Authorization

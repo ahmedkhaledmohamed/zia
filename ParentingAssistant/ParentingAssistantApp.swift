@@ -27,14 +27,6 @@ struct ParentingAssistantApp: App {
                 if session.isAuthenticated && session.userId != nil {
                     RootView()
                         .environmentObject(notificationManager)
-                        .onAppear {
-                            // Run background tasks asynchronously
-                            Task.detached(priority: .background) {
-                                _ = await notificationManager.requestAuthorizationIfNeeded()
-                            }
-                            // Check token (lightweight, synchronous)
-                            tokenRefresh.checkAndRefreshIfNeeded()
-                        }
                 } else {
                     SignInWithAppleButtonView()
                 }
