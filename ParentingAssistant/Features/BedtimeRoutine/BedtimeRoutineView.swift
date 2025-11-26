@@ -24,6 +24,7 @@ struct BedtimeRoutineView: View {
 
     // Notification reminder toggle
     @State private var bedtimeReminderEnabled = false
+    @State private var bedtimeReminderTime = Date()
 
     var body: some View {
         NavigationStack {
@@ -162,6 +163,25 @@ struct BedtimeRoutineView: View {
                             .tint(DS.Colors.primary)
                             .onChange(of: bedtimeReminderEnabled) { enabled in
                                 handleBedtimeReminderToggle(enabled)
+                            }
+
+                            // Time picker (show when enabled)
+                            if bedtimeReminderEnabled {
+                                HStack {
+                                    Text("Reminder Time")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textSecondary)
+
+                                    Spacer()
+
+                                    DatePicker("", selection: $bedtimeReminderTime, displayedComponents: .hourAndMinute)
+                                        .labelsHidden()
+                                        .onChange(of: bedtimeReminderTime) { _ in
+                                            // Update the reminder when time changes
+                                            handleBedtimeReminderToggle(true)
+                                        }
+                                }
+                                .padding(.top, DS.Spacing.sm)
                             }
                         }
                         .padding(DS.Spacing.md)
@@ -340,18 +360,27 @@ struct BedtimeRoutineView: View {
             }
 
             if enabled {
-                // Schedule bedtime reminder at 7:30 PM daily (default)
-                // TODO: Read from user profile for custom time
+                // Extract hour and minute from selected time
+                let calendar = Calendar.current
+                let hour = calendar.component(.hour, from: bedtimeReminderTime)
+                let minute = calendar.component(.minute, from: bedtimeReminderTime)
+
+                // Schedule bedtime reminder at user-selected time
                 notificationManager.scheduleBedtimeReminder(
-                    hour: 19,
-                    minute: 30,
+                    hour: hour,
+                    minute: minute,
                     title: "Time for Bedtime Routine",
                     body: "Start winding down for a peaceful bedtime.",
                     weekdaysOnly: false
                 )
 
+                // Format time for display
+                let formatter = DateFormatter()
+                formatter.timeStyle = .short
+                let timeString = formatter.string(from: bedtimeReminderTime)
+
                 await MainActor.run {
-                    saveSuccessMessage = "Reminder set for 7:30 PM daily"
+                    saveSuccessMessage = "Reminder set for \(timeString) daily"
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                         saveSuccessMessage = nil
                     }

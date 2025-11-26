@@ -25,6 +25,7 @@ struct MealPlannerView: View {
 
     // Notification reminder toggle
     @State private var mealReminderEnabled = false
+    @State private var mealReminderTime = Date()
 
     var body: some View {
         NavigationStack {
@@ -131,7 +132,7 @@ struct MealPlannerView: View {
                                             .font(DS.Typography.titleSmall)
                                             .foregroundColor(DS.Colors.textPrimary)
 
-                                        Text("Weekdays at 5:30 PM")
+                                        Text("Get reminded on weekdays to start dinner")
                                             .font(DS.Typography.bodySmall)
                                             .foregroundColor(DS.Colors.textSecondary)
                                     }
@@ -140,6 +141,25 @@ struct MealPlannerView: View {
                             .tint(DS.Colors.primary)
                             .onChange(of: mealReminderEnabled) { enabled in
                                 handleMealReminderToggle(enabled)
+                            }
+
+                            // Time picker (show when enabled)
+                            if mealReminderEnabled {
+                                HStack {
+                                    Text("Reminder Time")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textSecondary)
+
+                                    Spacer()
+
+                                    DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
+                                        .labelsHidden()
+                                        .onChange(of: mealReminderTime) { _ in
+                                            // Update the reminder when time changes
+                                            handleMealReminderToggle(true)
+                                        }
+                                }
+                                .padding(.top, DS.Spacing.sm)
                             }
                         }
                         .padding(DS.Spacing.md)
@@ -340,16 +360,26 @@ struct MealPlannerView: View {
             }
 
             if enabled {
-                // Schedule meal reminder at 5:30 PM on weekdays
+                // Extract hour and minute from selected time
+                let calendar = Calendar.current
+                let hour = calendar.component(.hour, from: mealReminderTime)
+                let minute = calendar.component(.minute, from: mealReminderTime)
+
+                // Schedule meal reminder at user-selected time on weekdays
                 notificationManager.scheduleMealReminder(
-                    hour: 17,
-                    minute: 30,
+                    hour: hour,
+                    minute: minute,
                     title: "Start Dinner Prep",
                     body: "Time to start preparing tonight's dinner."
                 )
 
+                // Format time for display
+                let formatter = DateFormatter()
+                formatter.timeStyle = .short
+                let timeString = formatter.string(from: mealReminderTime)
+
                 await MainActor.run {
-                    saveSuccessMessage = "Reminder set for 5:30 PM on weekdays"
+                    saveSuccessMessage = "Reminder set for \(timeString) on weekdays"
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                         saveSuccessMessage = nil
                     }

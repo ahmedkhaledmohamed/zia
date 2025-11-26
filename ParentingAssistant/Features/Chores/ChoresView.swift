@@ -20,6 +20,7 @@ struct ChoresView: View {
 
     // Notification reminder toggle
     @State private var choreReminderEnabled = false
+    @State private var choreReminderTime = Date()
 
     var body: some View {
         NavigationStack {
@@ -134,11 +135,6 @@ struct ChoresView: View {
                         }
                     }
 
-                    // DEBUG: Show schedule days count
-                    Text("DEBUG: scheduleDays.count = \(scheduleDays.count), planText.isEmpty = \(!planText.isEmpty)")
-                        .font(.caption)
-                        .foregroundColor(.red)
-
                     // Reminder Toggle (show if we have a schedule)
                     if !scheduleDays.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
@@ -152,7 +148,7 @@ struct ChoresView: View {
                                             .font(DS.Typography.titleSmall)
                                             .foregroundColor(DS.Colors.textPrimary)
 
-                                        Text("Daily reminder at 6:00 PM")
+                                        Text("Get reminded daily about household tasks")
                                             .font(DS.Typography.bodySmall)
                                             .foregroundColor(DS.Colors.textSecondary)
                                     }
@@ -161,6 +157,25 @@ struct ChoresView: View {
                             .tint(DS.Colors.primary)
                             .onChange(of: choreReminderEnabled) { enabled in
                                 handleChoreReminderToggle(enabled)
+                            }
+
+                            // Time picker (show when enabled)
+                            if choreReminderEnabled {
+                                HStack {
+                                    Text("Reminder Time")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textSecondary)
+
+                                    Spacer()
+
+                                    DatePicker("", selection: $choreReminderTime, displayedComponents: .hourAndMinute)
+                                        .labelsHidden()
+                                        .onChange(of: choreReminderTime) { _ in
+                                            // Update the reminder when time changes
+                                            handleChoreReminderToggle(true)
+                                        }
+                                }
+                                .padding(.top, DS.Spacing.sm)
                             }
                         }
                         .padding(DS.Spacing.md)
@@ -345,22 +360,32 @@ struct ChoresView: View {
             }
 
             if enabled {
+                // Extract hour and minute from selected time
+                let calendar = Calendar.current
+                let hour = calendar.component(.hour, from: choreReminderTime)
+                let minute = calendar.component(.minute, from: choreReminderTime)
+
                 // Calculate task count for personalized notification
                 let taskCount = scheduleDays.reduce(0) { $0 + $1.tasks.count }
                 let body = taskCount > 0 ?
                     "Quick reminder about today's \(taskCount) household tasks." :
                     "Quick reminder about today's household tasks."
 
-                // Schedule chore reminder at 6:00 PM daily
+                // Schedule chore reminder at user-selected time daily
                 notificationManager.scheduleChoreReminder(
-                    hour: 18,
-                    minute: 0,
+                    hour: hour,
+                    minute: minute,
                     title: "Chore Check-In",
                     body: body
                 )
 
+                // Format time for display
+                let formatter = DateFormatter()
+                formatter.timeStyle = .short
+                let timeString = formatter.string(from: choreReminderTime)
+
                 await MainActor.run {
-                    saveSuccessMessage = "Reminder set for 6:00 PM daily"
+                    saveSuccessMessage = "Reminder set for \(timeString) daily"
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                         saveSuccessMessage = nil
                     }
