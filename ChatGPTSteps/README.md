@@ -6,6 +6,12 @@ This directory contains the step-by-step development plan for the Parenting Assi
 
 - **[MasterPlan.md](./MasterPlan.md)** - Complete roadmap from zero to TestFlight beta
 - **[Step1.md](./Step1.md)** - Platform skeleton setup (Docker, FastAPI, PostgreSQL) ✅ COMPLETED
+- **[STEP_28_DELETE_ARTIFACTS.md](./STEP_28_DELETE_ARTIFACTS.md)** - Delete artifacts API ✅ COMPLETED
+- **[STEP_29_VIEW_ARTIFACT_DETAILS.md](./STEP_29_VIEW_ARTIFACT_DETAILS.md)** - View artifact details ✅ COMPLETED
+- **[STEP_30_HOUSEHOLD_PROFILES.md](./STEP_30_HOUSEHOLD_PROFILES.md)** - Household profiles ✅ COMPLETED
+- **[STEP_31_ASSISTANT_PERSONAL_MEMORY.md](./STEP_31_ASSISTANT_PERSONAL_MEMORY.md)** - Personal memory system ✅ COMPLETED
+- **[STEP_32_UNIFIED_PLANNING_AGENT.md](./STEP_32_UNIFIED_PLANNING_AGENT.md)** - Unified planning orchestrator ✅ COMPLETED
+- **[STEP_33_WEEKLY_CHORE_CHART.md](./STEP_33_WEEKLY_CHORE_CHART.md)** - Weekly chore chart & artifacts ✅ COMPLETED
 
 ## Progress
 

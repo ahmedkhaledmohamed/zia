@@ -55,17 +55,25 @@ class ChoresAgent(BaseAgent):
         child_ages = [child.get("age") for child in children if child.get("age")]
         num_adults = household.get("adults", 2)
 
-        # Phase 1: Planning - determine chore details
+        # Phase 1: Planning - determine chore details and weekly structure
         planning_system = """You are a household chore planning assistant.
-Analyze the user's request and determine the chore details.
+Analyze the user's request and determine the chore details and weekly schedule.
 
 Return ONLY a JSON object with this structure:
 {
     "chore_type": "tidying|cleaning|organizing|cooking_prep|laundry|other",
     "frequency": "daily|weekdays|weekly|biweekly",
     "time_of_day": "morning|afternoon|evening",
-    "duration_minutes": 15-60
-}"""
+    "duration_minutes": 15-60,
+    "week": [
+        {
+            "label": "Monday",
+            "tasks": ["Task 1", "Task 2"]
+        }
+    ]
+}
+
+The "week" array should contain 3-7 days with realistic, family-appropriate tasks."""
 
         planning_user = f"""User request: {prompt}
 
@@ -91,12 +99,14 @@ Determine the chore type, frequency, and timing."""
             frequency = plan.get("frequency", "weekdays")
             time_of_day = plan.get("time_of_day", "evening")
             duration = plan.get("duration_minutes", 20)
+            week_structure = plan.get("week", [])
         except json.JSONDecodeError:
             # Fallback if JSON parsing fails
             chore_type = "tidying"
             frequency = "weekdays"
             time_of_day = "evening"
             duration = 20
+            week_structure = []
 
         # Phase 2: Synthesis - generate chore schedule and guidance
         synthesis_system = """You are a practical parenting assistant helping with household management.
@@ -143,6 +153,29 @@ Create a helpful chore routine guide that fits their family."""
         planning_meta = planning_result.get("meta", {})
         synthesis_meta = synthesis_result.get("meta", {})
 
+        # Build structured artifact payload from week_structure
+        generated_days_array = []
+        for day_data in week_structure:
+            day_label = day_data.get("label", "Unknown")
+            task_strings = day_data.get("tasks", [])
+
+            # Convert task strings into structured task objects
+            tasks = []
+            for task_str in task_strings:
+                # For now, we don't auto-assign people - iOS can handle that
+                task_obj = {
+                    "title": task_str,
+                    "assignee": None,
+                    "duration_minutes": duration // max(len(task_strings), 1),  # Distribute duration
+                    "kid_friendly": None,
+                }
+                tasks.append(task_obj)
+
+            generated_days_array.append({
+                "label": day_label,
+                "tasks": tasks,
+            })
+
         return {
             "text": synthesis_result["text"],
             "usage": total_usage,
@@ -156,5 +189,12 @@ Create a helpful chore routine guide that fits their family."""
                 "planning_cache_hit": planning_meta.get("cache_hit", False),
                 "synthesis_model": synthesis_meta.get("routed_model"),
                 "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
+                "artifact": {
+                    "type": "chore_schedule",
+                    "payload": {
+                        "plan_text": synthesis_result["text"],
+                        "days": generated_days_array,
+                    },
+                },
             },
         }
