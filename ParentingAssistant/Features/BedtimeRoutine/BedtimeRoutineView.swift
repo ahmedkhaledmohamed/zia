@@ -218,10 +218,14 @@ struct BedtimeRoutineView: View {
                         Image(systemName: "folder.fill")
                             .foregroundColor(DS.Colors.primary)
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
+            }
+            .transaction { transaction in
+                transaction.animation = nil
             }
         }
     }

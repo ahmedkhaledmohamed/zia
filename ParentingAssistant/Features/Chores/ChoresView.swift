@@ -217,10 +217,14 @@ struct ChoresView: View {
                         Image(systemName: "folder.fill")
                             .foregroundColor(DS.Colors.primary)
                     }
+                    .buttonStyle(.plain) // Remove default button animation
                 }
             }
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
+            }
+            .transaction { transaction in
+                transaction.animation = nil // Disable implicit animations
             }
         }
     }

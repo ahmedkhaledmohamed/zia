@@ -209,6 +209,7 @@ struct MealPlannerView: View {
                         Image(systemName: "folder.fill")
                             .foregroundColor(DS.Colors.primary)
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .sheet(isPresented: $showGroceryList) {
@@ -216,6 +217,9 @@ struct MealPlannerView: View {
             }
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
+            }
+            .transaction { transaction in
+                transaction.animation = nil
             }
         }
     }

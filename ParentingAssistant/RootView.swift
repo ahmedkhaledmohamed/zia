@@ -26,6 +26,7 @@ struct RootView: View {
                 .tag(2)
         }
         .tint(DS.Colors.primary)
+        .animation(nil, value: selectedTab) // Disable tab switch animation
     }
 }
 
