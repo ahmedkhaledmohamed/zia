@@ -273,6 +273,10 @@ struct ArtifactCardContent: View {
 
 struct ArtifactDetailView: View {
     let artifact: Artifact
+    @StateObject private var calendarManager = CalendarManager.shared
+    @State private var isAddingToCalendar = false
+    @State private var errorMessage: String?
+    @State private var successMessage: String?
 
     var body: some View {
         ScrollView {
@@ -324,6 +328,55 @@ struct ArtifactDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(DS.Colors.surface)
                     .cornerRadius(DS.Radius.md)
+                }
+
+                // Error message
+                if let error = errorMessage {
+                    HStack {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundColor(.red)
+                        Text(error)
+                            .font(DS.Typography.bodyMedium)
+                            .foregroundColor(.red)
+                        Spacer()
+                    }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
+                }
+
+                // Success message
+                if let success = successMessage {
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                        Text(success)
+                            .font(DS.Typography.bodyMedium)
+                            .foregroundColor(.green)
+                        Spacer()
+                    }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
+                }
+
+                // Add to Calendar button
+                if calendarManager.isAuthorized {
+                    DSButton(
+                        "Add to Calendar",
+                        icon: "calendar.badge.plus",
+                        style: .secondary
+                    ) {
+                        addToCalendar()
+                    }
+                    .disabled(isAddingToCalendar)
+                } else if calendarManager.authorizationStatus == .denied || calendarManager.authorizationStatus == .restricted {
+                    Text("Calendar access is off. Turn it on in Settings to add to your calendar.")
+                        .font(DS.Typography.bodySmall)
+                        .foregroundColor(DS.Colors.textSecondary)
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
                 }
 
                 // Show grocery list if meal plan
@@ -551,6 +604,50 @@ struct ArtifactDetailView: View {
         .background(DS.Colors.background)
         .navigationTitle(artifact.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            calendarManager.checkAuthorizationStatus()
+        }
+    }
+
+    private func addToCalendar() {
+        Task {
+            isAddingToCalendar = true
+            errorMessage = nil
+            successMessage = nil
+
+            // Request authorization if needed
+            let authorized = await calendarManager.requestAccessIfNeeded()
+
+            guard authorized else {
+                await MainActor.run {
+                    errorMessage = "Calendar access is required. Please enable it in Settings."
+                    isAddingToCalendar = false
+                }
+                return
+            }
+
+            // Create event with artifact
+            do {
+                try await calendarManager.createEvent(
+                    for: artifact,
+                    kind: artifact.artifactType
+                )
+
+                await MainActor.run {
+                    successMessage = "Added to calendar successfully!"
+                    isAddingToCalendar = false
+
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        successMessage = nil
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    errorMessage = "Failed to add to calendar: \(error.localizedDescription)"
+                    isAddingToCalendar = false
+                }
+            }
+        }
     }
 
     private func artifactTypeLabel(_ type: ArtifactType) -> String {

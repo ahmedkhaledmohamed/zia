@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */; };
 		AA0001000000000000000001 /* ParentingAssistantApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000001 /* ParentingAssistantApp.swift */; };
 		AA0001000000000000000002 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000002 /* AppConfig.swift */; };
 		AA0001000000000000000003 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000003 /* Keychain.swift */; };
@@ -18,10 +19,10 @@
 		AA0001000000000000000009 /* SignInWithAppleButtonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000009 /* SignInWithAppleButtonView.swift */; };
 		AA0001000000000000000014 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000014 /* AppSession.swift */; };
 		AA0001000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* Assets.xcassets */; };
+		B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB054DD113E189E1CA6CC097 /* CalendarManager.swift */; };
 		FA2D03042ED1508E00248272 /* ProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03032ED1508E00248272 /* ProfileModels.swift */; };
 		FA2D03062ED150A300248272 /* ProfileClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03052ED150A300248272 /* ProfileClient.swift */; };
 		FA2D03082ED150B700248272 /* HouseholdProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03072ED150B700248272 /* HouseholdProfileView.swift */; };
-				835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */; };
 		FA2D030C2ED6014A00248272 /* TokenRefreshService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D030B2ED6014A00248272 /* TokenRefreshService.swift */; };
 		FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */; };
 		FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */; };
@@ -45,6 +46,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		AA0002000000000000000001 /* ParentingAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingAssistantApp.swift; sourceTree = "<group>"; };
 		AA0002000000000000000002 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		AA0002000000000000000003 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
@@ -62,7 +64,6 @@
 		FA2D03032ED1508E00248272 /* ProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileModels.swift; sourceTree = "<group>"; };
 		FA2D03052ED150A300248272 /* ProfileClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileClient.swift; sourceTree = "<group>"; };
 		FA2D03072ED150B700248272 /* HouseholdProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdProfileView.swift; sourceTree = "<group>"; };
-				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		FA2D030B2ED6014A00248272 /* TokenRefreshService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenRefreshService.swift; sourceTree = "<group>"; };
 		FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
@@ -83,6 +84,7 @@
 		FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedArtifactsView.swift; sourceTree = "<group>"; };
 		FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactsModels.swift; sourceTree = "<group>"; };
 		FA8331BF2ECC054600560F8C /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		FB054DD113E189E1CA6CC097 /* CalendarManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -152,6 +154,7 @@
 				AA0002000000000000000004 /* AuthService.swift */,
 				AA0002000000000000000005 /* APIClient.swift */,
 				AA0002000000000000000006 /* SSEClient.swift */,
+				FB054DD113E189E1CA6CC097 /* CalendarManager.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -371,6 +374,7 @@
 				AA0001000000000000000014 /* AppSession.swift in Sources */,
 				835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */,
 				FA2D030C2ED6014A00248272 /* TokenRefreshService.swift in Sources */,
+				B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
