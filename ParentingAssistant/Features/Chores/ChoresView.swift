@@ -178,16 +178,14 @@ struct ChoresView: View {
                     } else {
                         // Horizontal row of actions when schedule exists
                         HStack(spacing: DS.Spacing.sm) {
-                            if !isSaving {
-                                DSButton(
-                                    "Save",
-                                    icon: "square.and.arrow.down.fill",
-                                    style: .primary
-                                ) {
-                                    saveCurrentSchedule()
-                                }
-                                .disabled(isGenerating)
+                            DSButton(
+                                "Save",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentSchedule()
                             }
+                            .disabled(isGenerating || isSaving)
 
                             DSButton(
                                 "Regenerate",

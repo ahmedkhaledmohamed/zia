@@ -163,16 +163,14 @@ struct MealPlannerView: View {
                         // Horizontal row of actions when meal plan exists
                         VStack(spacing: DS.Spacing.sm) {
                             HStack(spacing: DS.Spacing.sm) {
-                                if !isSaving {
-                                    DSButton(
-                                        "Save",
-                                        icon: "square.and.arrow.down.fill",
-                                        style: .primary
-                                    ) {
-                                        saveCurrentMealPlan()
-                                    }
-                                    .disabled(isGenerating)
+                                DSButton(
+                                    "Save",
+                                    icon: "square.and.arrow.down.fill",
+                                    style: .primary
+                                ) {
+                                    saveCurrentMealPlan()
                                 }
+                                .disabled(isGenerating || isSaving)
 
                                 DSButton(
                                     "Regenerate",
