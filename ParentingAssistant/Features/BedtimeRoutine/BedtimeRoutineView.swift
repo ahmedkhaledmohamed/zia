@@ -140,11 +140,6 @@ struct BedtimeRoutineView: View {
                         }
                     }
 
-                    // DEBUG: Show routine data status
-                    Text("DEBUG: routineSteps.count = \(routineSteps.count), planText.isEmpty = \(planText.isEmpty)")
-                        .font(.caption)
-                        .foregroundColor(.red)
-
                     // Reminder Toggle (show if we have a routine)
                     if !routineSteps.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
