@@ -164,29 +164,42 @@ struct ChoresView: View {
                     }
 
                     // Action Buttons
-                    VStack(spacing: DS.Spacing.sm) {
-                        // Show save button if we have a schedule
-                        if !scheduleDays.isEmpty && !isSaving {
-                            DSButton(
-                                "Save Schedule",
-                                icon: "square.and.arrow.down.fill",
-                                style: .primary
-                            ) {
-                                saveCurrentSchedule()
-                            }
-                            .disabled(isGenerating)
-                        }
-
+                    if scheduleDays.isEmpty {
+                        // Single primary button when no schedule exists
                         DSButton(
-                            scheduleDays.isEmpty ? "Generate Chore Schedule" : "Regenerate Schedule",
-                            icon: scheduleDays.isEmpty ? "sparkles" : "arrow.clockwise",
-                            style: scheduleDays.isEmpty ? .primary : .secondary
+                            "Generate Chore Schedule",
+                            icon: "sparkles",
+                            style: .primary
                         ) {
                             generateSchedule()
                         }
                         .disabled(isGenerating)
+                        .padding(.top, DS.Spacing.sm)
+                    } else {
+                        // Horizontal row of actions when schedule exists
+                        HStack(spacing: DS.Spacing.sm) {
+                            if !isSaving {
+                                DSButton(
+                                    "Save",
+                                    icon: "square.and.arrow.down.fill",
+                                    style: .primary
+                                ) {
+                                    saveCurrentSchedule()
+                                }
+                                .disabled(isGenerating)
+                            }
+
+                            DSButton(
+                                "Regenerate",
+                                icon: "arrow.clockwise",
+                                style: .secondary
+                            ) {
+                                generateSchedule()
+                            }
+                            .disabled(isGenerating)
+                        }
+                        .padding(.top, DS.Spacing.sm)
                     }
-                    .padding(.top, DS.Spacing.sm)
                 }
                 .padding(DS.Spacing.lg)
             }

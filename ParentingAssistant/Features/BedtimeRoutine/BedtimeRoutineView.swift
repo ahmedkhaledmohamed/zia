@@ -170,29 +170,42 @@ struct BedtimeRoutineView: View {
                     }
 
                     // Action Buttons
-                    VStack(spacing: DS.Spacing.sm) {
-                        // Show save button if we have a routine
-                        if !planText.isEmpty && !isSaving {
-                            DSButton(
-                                "Save Routine",
-                                icon: "square.and.arrow.down.fill",
-                                style: .primary
-                            ) {
-                                saveCurrentRoutine()
-                            }
-                            .disabled(isGenerating)
-                        }
-
+                    if routineSteps.isEmpty {
+                        // Single primary button when no routine exists
                         DSButton(
-                            routineSteps.isEmpty ? "Generate Routine" : "Regenerate Routine",
-                            icon: routineSteps.isEmpty ? "sparkles" : "arrow.clockwise",
-                            style: routineSteps.isEmpty ? .primary : .secondary
+                            "Generate Routine",
+                            icon: "sparkles",
+                            style: .primary
                         ) {
                             generateRoutine()
                         }
                         .disabled(isGenerating)
+                        .padding(.top, DS.Spacing.sm)
+                    } else {
+                        // Horizontal row of actions when routine exists
+                        HStack(spacing: DS.Spacing.sm) {
+                            if !isSaving {
+                                DSButton(
+                                    "Save",
+                                    icon: "square.and.arrow.down.fill",
+                                    style: .primary
+                                ) {
+                                    saveCurrentRoutine()
+                                }
+                                .disabled(isGenerating)
+                            }
+
+                            DSButton(
+                                "Regenerate",
+                                icon: "arrow.clockwise",
+                                style: .secondary
+                            ) {
+                                generateRoutine()
+                            }
+                            .disabled(isGenerating)
+                        }
+                        .padding(.top, DS.Spacing.sm)
                     }
-                    .padding(.top, DS.Spacing.sm)
                 }
                 .padding(DS.Spacing.lg)
             }

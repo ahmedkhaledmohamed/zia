@@ -148,40 +148,55 @@ struct MealPlannerView: View {
                     }
 
                     // Action Buttons
-                    VStack(spacing: DS.Spacing.sm) {
-                        // Show save button if we have a meal plan
-                        if !planText.isEmpty && !isSaving {
-                            DSButton(
-                                "Save Meal Plan",
-                                icon: "square.and.arrow.down.fill",
-                                style: .primary
-                            ) {
-                                saveCurrentMealPlan()
-                            }
-                            .disabled(isGenerating)
-                        }
-
-                        // Show grocery list button only if we have grocery data
-                        if let _ = groceryList {
-                            DSButton(
-                                "Generate grocery list",
-                                icon: "cart.fill",
-                                style: .primary
-                            ) {
-                                showGroceryList = true
-                            }
-                        }
-
+                    if meals.isEmpty {
+                        // Single primary button when no meal plan exists
                         DSButton(
-                            meals.isEmpty ? "Generate Meal Plan" : "Regenerate Meal Plan",
-                            icon: meals.isEmpty ? "sparkles" : "arrow.clockwise",
-                            style: meals.isEmpty ? .primary : .secondary
+                            "Generate Meal Plan",
+                            icon: "sparkles",
+                            style: .primary
                         ) {
                             regenerateMeals()
                         }
                         .disabled(isGenerating)
+                        .padding(.top, DS.Spacing.sm)
+                    } else {
+                        // Horizontal row of actions when meal plan exists
+                        VStack(spacing: DS.Spacing.sm) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                if !isSaving {
+                                    DSButton(
+                                        "Save",
+                                        icon: "square.and.arrow.down.fill",
+                                        style: .primary
+                                    ) {
+                                        saveCurrentMealPlan()
+                                    }
+                                    .disabled(isGenerating)
+                                }
+
+                                DSButton(
+                                    "Regenerate",
+                                    icon: "arrow.clockwise",
+                                    style: .secondary
+                                ) {
+                                    regenerateMeals()
+                                }
+                                .disabled(isGenerating)
+                            }
+
+                            // Show grocery list button only if we have grocery data
+                            if let _ = groceryList {
+                                DSButton(
+                                    "View Grocery List",
+                                    icon: "cart.fill",
+                                    style: .secondary
+                                ) {
+                                    showGroceryList = true
+                                }
+                            }
+                        }
+                        .padding(.top, DS.Spacing.sm)
                     }
-                    .padding(.top, DS.Spacing.sm)
                 }
                 .padding(DS.Spacing.lg)
             }
