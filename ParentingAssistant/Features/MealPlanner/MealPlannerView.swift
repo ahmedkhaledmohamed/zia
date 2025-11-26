@@ -147,8 +147,42 @@ struct MealPlannerView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
+                    // DEBUG: Show meal data status
+                    Text("DEBUG: meals.count = \(meals.count), planText.isEmpty = \(planText.isEmpty)")
+                        .font(.caption)
+                        .foregroundColor(.red)
+
+                    // Reminder Toggle (show if we have a meal plan)
+                    if !meals.isEmpty || !planText.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Toggle(isOn: $mealReminderEnabled) {
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Image(systemName: "bell.fill")
+                                        .foregroundColor(mealReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Dinner Prep Reminder")
+                                            .font(DS.Typography.titleSmall)
+                                            .foregroundColor(DS.Colors.textPrimary)
+
+                                        Text("Weekdays at 5:30 PM")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .tint(DS.Colors.primary)
+                            .onChange(of: mealReminderEnabled) { enabled in
+                                handleMealReminderToggle(enabled)
+                            }
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
                     // Action Buttons
-                    if meals.isEmpty {
+                    if meals.isEmpty && planText.isEmpty {
                         // Single primary button when no meal plan exists
                         DSButton(
                             "Generate Meal Plan",

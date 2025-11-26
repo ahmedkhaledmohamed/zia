@@ -140,8 +140,13 @@ struct BedtimeRoutineView: View {
                         }
                     }
 
+                    // DEBUG: Show routine data status
+                    Text("DEBUG: routineSteps.count = \(routineSteps.count), planText.isEmpty = \(planText.isEmpty)")
+                        .font(.caption)
+                        .foregroundColor(.red)
+
                     // Reminder Toggle (show if we have a routine)
-                    if !routineSteps.isEmpty {
+                    if !routineSteps.isEmpty || !planText.isEmpty {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             Toggle(isOn: $bedtimeReminderEnabled) {
                                 HStack(spacing: DS.Spacing.sm) {
@@ -170,7 +175,7 @@ struct BedtimeRoutineView: View {
                     }
 
                     // Action Buttons
-                    if routineSteps.isEmpty {
+                    if routineSteps.isEmpty && planText.isEmpty {
                         // Single primary button when no routine exists
                         DSButton(
                             "Generate Routine",
