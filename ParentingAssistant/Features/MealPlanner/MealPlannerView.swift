@@ -5,6 +5,7 @@ import SwiftUI
 struct MealPlannerView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @EnvironmentObject var notificationManager: NotificationManager
     @State private var showGroceryList = false
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
@@ -21,6 +22,10 @@ struct MealPlannerView: View {
     // User inputs for meal generation
     @State private var numberOfDays: String = "3"
     @State private var specialRequests: String = ""
+
+    // Notification reminder toggle
+    @State private var mealReminderEnabled = false
+    @State private var mealReminderTime = Date()
 
     var body: some View {
         NavigationStack {
@@ -114,41 +119,96 @@ struct MealPlannerView: View {
                         }
                     }
 
+                    // Reminder Toggle (show if we have a meal plan)
+                    if !meals.isEmpty || !planText.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            // Time picker (always show)
+                            HStack {
+                                Text("Reminder Time")
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Spacer()
+
+                                DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                            }
+
+                            // Toggle to enable/disable reminder
+                            Toggle(isOn: $mealReminderEnabled) {
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Image(systemName: "bell.fill")
+                                        .foregroundColor(mealReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Dinner Prep Reminder")
+                                            .font(DS.Typography.titleSmall)
+                                            .foregroundColor(DS.Colors.textPrimary)
+
+                                        Text("Get reminded on weekdays to start dinner")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .tint(DS.Colors.primary)
+                            .onChange(of: mealReminderEnabled) { enabled in
+                                handleMealReminderToggle(enabled)
+                            }
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
                     // Action Buttons
-                    VStack(spacing: DS.Spacing.sm) {
-                        // Show save button if we have a meal plan
-                        if !planText.isEmpty && !isSaving {
-                            DSButton(
-                                "Save Meal Plan",
-                                icon: "square.and.arrow.down.fill",
-                                style: .primary
-                            ) {
-                                saveCurrentMealPlan()
-                            }
-                            .disabled(isGenerating)
-                        }
-
-                        // Show grocery list button only if we have grocery data
-                        if let _ = groceryList {
-                            DSButton(
-                                "Generate grocery list",
-                                icon: "cart.fill",
-                                style: .primary
-                            ) {
-                                showGroceryList = true
-                            }
-                        }
-
+                    if meals.isEmpty && planText.isEmpty {
+                        // Single primary button when no meal plan exists
                         DSButton(
-                            meals.isEmpty ? "Generate Meal Plan" : "Regenerate Meal Plan",
-                            icon: meals.isEmpty ? "sparkles" : "arrow.clockwise",
-                            style: meals.isEmpty ? .primary : .secondary
+                            "Generate Meal Plan",
+                            icon: "sparkles",
+                            style: .primary
                         ) {
                             regenerateMeals()
                         }
                         .disabled(isGenerating)
+                        .padding(.top, DS.Spacing.sm)
+                    } else {
+                        // Horizontal row of actions when meal plan exists
+                        VStack(spacing: DS.Spacing.sm) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                DSButton(
+                                    "Save",
+                                    icon: "square.and.arrow.down.fill",
+                                    style: .primary
+                                ) {
+                                    saveCurrentMealPlan()
+                                }
+                                .disabled(isGenerating || isSaving)
+
+                                DSButton(
+                                    "Regenerate",
+                                    icon: "arrow.clockwise",
+                                    style: .secondary
+                                ) {
+                                    regenerateMeals()
+                                }
+                                .disabled(isGenerating)
+                            }
+
+                            // Show grocery list button only if we have grocery data
+                            if let _ = groceryList {
+                                DSButton(
+                                    "View Grocery List",
+                                    icon: "cart.fill",
+                                    style: .secondary
+                                ) {
+                                    showGroceryList = true
+                                }
+                            }
+                        }
+                        .padding(.top, DS.Spacing.sm)
                     }
-                    .padding(.top, DS.Spacing.sm)
                 }
                 .padding(DS.Spacing.lg)
             }
@@ -163,6 +223,7 @@ struct MealPlannerView: View {
                         Image(systemName: "folder.fill")
                             .foregroundColor(DS.Colors.primary)
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .sheet(isPresented: $showGroceryList) {
@@ -274,6 +335,59 @@ struct MealPlannerView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save meal plan: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func handleMealReminderToggle(_ enabled: Bool) {
+        Task {
+            // Request authorization if needed
+            let authorized = await notificationManager.requestAuthorizationIfNeeded()
+
+            guard authorized else {
+                // Revert toggle if not authorized
+                await MainActor.run {
+                    mealReminderEnabled = false
+                    errorMessage = "Please enable notifications in Settings to receive reminders."
+                }
+                return
+            }
+
+            if enabled {
+                // Extract hour and minute from selected time
+                let calendar = Calendar.current
+                let hour = calendar.component(.hour, from: mealReminderTime)
+                let minute = calendar.component(.minute, from: mealReminderTime)
+
+                // Schedule meal reminder at user-selected time on weekdays
+                notificationManager.scheduleMealReminder(
+                    hour: hour,
+                    minute: minute,
+                    title: "Start Dinner Prep",
+                    body: "Time to start preparing tonight's dinner."
+                )
+
+                // Format time for display
+                let formatter = DateFormatter()
+                formatter.timeStyle = .short
+                let timeString = formatter.string(from: mealReminderTime)
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder set for \(timeString) on weekdays"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
+            } else {
+                // Cancel meal reminder
+                notificationManager.cancelMealReminder()
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder cancelled"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
             }
         }
     }

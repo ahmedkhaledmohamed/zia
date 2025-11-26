@@ -5,6 +5,7 @@ import SwiftUI
 struct BedtimeRoutineView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @EnvironmentObject var notificationManager: NotificationManager
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
     @State private var isSaving = false
@@ -20,6 +21,10 @@ struct BedtimeRoutineView: View {
     // User inputs
     @State private var childAge: String = ""
     @State private var specialRequests: String = ""
+
+    // Notification reminder toggle
+    @State private var bedtimeReminderEnabled = false
+    @State private var bedtimeReminderTime = Date()
 
     var body: some View {
         NavigationStack {
@@ -136,30 +141,83 @@ struct BedtimeRoutineView: View {
                         }
                     }
 
+                    // Reminder Toggle (show if we have a routine)
+                    if !routineSteps.isEmpty || !planText.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            // Time picker (always show)
+                            HStack {
+                                Text("Reminder Time")
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Spacer()
+
+                                DatePicker("", selection: $bedtimeReminderTime, displayedComponents: .hourAndMinute)
+                                    .labelsHidden()
+                            }
+
+                            // Toggle to enable/disable reminder
+                            Toggle(isOn: $bedtimeReminderEnabled) {
+                                HStack(spacing: DS.Spacing.sm) {
+                                    Image(systemName: "bell.fill")
+                                        .foregroundColor(bedtimeReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Daily Bedtime Reminder")
+                                            .font(DS.Typography.titleSmall)
+                                            .foregroundColor(DS.Colors.textPrimary)
+
+                                        Text("Get reminded each evening to start the routine")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .tint(DS.Colors.primary)
+                            .onChange(of: bedtimeReminderEnabled) { enabled in
+                                handleBedtimeReminderToggle(enabled)
+                            }
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
                     // Action Buttons
-                    VStack(spacing: DS.Spacing.sm) {
-                        // Show save button if we have a routine
-                        if !planText.isEmpty && !isSaving {
+                    if routineSteps.isEmpty && planText.isEmpty {
+                        // Single primary button when no routine exists
+                        DSButton(
+                            "Generate Routine",
+                            icon: "sparkles",
+                            style: .primary
+                        ) {
+                            generateRoutine()
+                        }
+                        .disabled(isGenerating)
+                        .padding(.top, DS.Spacing.sm)
+                    } else {
+                        // Horizontal row of actions when routine exists
+                        HStack(spacing: DS.Spacing.sm) {
                             DSButton(
-                                "Save Routine",
+                                "Save",
                                 icon: "square.and.arrow.down.fill",
                                 style: .primary
                             ) {
                                 saveCurrentRoutine()
                             }
+                            .disabled(isGenerating || isSaving)
+
+                            DSButton(
+                                "Regenerate",
+                                icon: "arrow.clockwise",
+                                style: .secondary
+                            ) {
+                                generateRoutine()
+                            }
                             .disabled(isGenerating)
                         }
-
-                        DSButton(
-                            routineSteps.isEmpty ? "Generate Routine" : "Regenerate Routine",
-                            icon: routineSteps.isEmpty ? "sparkles" : "arrow.clockwise",
-                            style: routineSteps.isEmpty ? .primary : .secondary
-                        ) {
-                            generateRoutine()
-                        }
-                        .disabled(isGenerating)
+                        .padding(.top, DS.Spacing.sm)
                     }
-                    .padding(.top, DS.Spacing.sm)
                 }
                 .padding(DS.Spacing.lg)
             }
@@ -174,6 +232,7 @@ struct BedtimeRoutineView: View {
                         Image(systemName: "folder.fill")
                             .foregroundColor(DS.Colors.primary)
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .sheet(isPresented: $showSavedArtifacts) {
@@ -276,6 +335,60 @@ struct BedtimeRoutineView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save routine: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func handleBedtimeReminderToggle(_ enabled: Bool) {
+        Task {
+            // Request authorization if needed
+            let authorized = await notificationManager.requestAuthorizationIfNeeded()
+
+            guard authorized else {
+                // Revert toggle if not authorized
+                await MainActor.run {
+                    bedtimeReminderEnabled = false
+                    errorMessage = "Please enable notifications in Settings to receive reminders."
+                }
+                return
+            }
+
+            if enabled {
+                // Extract hour and minute from selected time
+                let calendar = Calendar.current
+                let hour = calendar.component(.hour, from: bedtimeReminderTime)
+                let minute = calendar.component(.minute, from: bedtimeReminderTime)
+
+                // Schedule bedtime reminder at user-selected time
+                notificationManager.scheduleBedtimeReminder(
+                    hour: hour,
+                    minute: minute,
+                    title: "Time for Bedtime Routine",
+                    body: "Start winding down for a peaceful bedtime.",
+                    weekdaysOnly: false
+                )
+
+                // Format time for display
+                let formatter = DateFormatter()
+                formatter.timeStyle = .short
+                let timeString = formatter.string(from: bedtimeReminderTime)
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder set for \(timeString) daily"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
+            } else {
+                // Cancel bedtime reminder
+                notificationManager.cancelBedtimeReminder()
+
+                await MainActor.run {
+                    saveSuccessMessage = "Reminder cancelled"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
             }
         }
     }

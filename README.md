@@ -56,6 +56,20 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Loading States** - Real-time status updates during streaming
 - **Consolidated Structure** - No duplicate files, Settings merged into Profile
 
+### 🔔 Local Notifications (Step 35)
+- **NotificationManager** - Centralized service for scheduling and managing local notifications
+- **Customizable Reminder Times** - DatePicker UI allows users to set preferred reminder times
+- **Three Notification Types**:
+  - **Bedtime Routine** - Daily reminder at user-selected time
+  - **Meal Prep** - Weekday reminder at user-selected time (Monday-Friday)
+  - **Chore Check-In** - Daily reminder at user-selected time
+- **Smart UX Flow**:
+  - Time picker always visible for easy adjustment
+  - Toggle schedules/cancels notification at selected time
+  - Real-time feedback with formatted time display
+- **Notification Categories** - Separate categories for each reminder type
+- **Permission Handling** - Automatic permission request with fallback messaging
+
 ## Architecture
 
 ```
@@ -75,8 +89,9 @@ ParentingAssistant/
 │   ├── SSEClient.swift               # Server-Sent Events client
 │   ├── AssistClient.swift            # Step 24: High-level agent wrapper
 │   ├── ArtifactsClient.swift         # Step 25: Artifacts persistence client
+│   ├── NotificationManager.swift     # Step 35: Local notification management
 │   ├── FeatureFlags.swift            # Feature toggles
-│   └── Notifications.swift           # Local notification helpers
+│   └── Notifications.swift           # Local notification helpers (legacy)
 ├── Models/
 │   ├── AnyCodable.swift              # JSON metadata helper
 │   ├── UserModels.swift              # HouseholdPrefs
@@ -476,6 +491,14 @@ In `Info.plist` (if needed):
   - [x] Personalized meal planning with allergy safety
   - [x] Personalized bedtime routines
   - [x] Automatic memory writeback when saving artifacts
+- [x] **Step 35: Local Notifications**
+  - [x] NotificationManager service with category-based notifications
+  - [x] Bedtime routine reminders (daily, customizable time)
+  - [x] Meal prep reminders (weekdays only, customizable time)
+  - [x] Chore check-in reminders (daily, customizable time)
+  - [x] DatePicker UI for time selection
+  - [x] Toggle-based enable/disable with permission handling
+  - [x] Real-time scheduling updates
 - [ ] Error handling and retry logic
 
 ## Contributing
