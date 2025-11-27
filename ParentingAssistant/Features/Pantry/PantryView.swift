@@ -15,29 +15,36 @@ struct PantryView: View {
     private let commonUnits = PantryItem.commonUnits
 
     var body: some View {
-        VStack(spacing: 0) {
-            if vm.isLoading && vm.pantryItems.isEmpty {
-                // Initial loading state
-                VStack(spacing: DS.Spacing.lg) {
-                    ProgressView()
-                    Text("Loading pantry...")
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                // Main content
-                if vm.pantryItems.isEmpty {
-                    emptyState
+        NavigationStack {
+            VStack(spacing: 0) {
+                if vm.isLoading && vm.pantryItems.isEmpty {
+                    // Initial loading state
+                    VStack(spacing: DS.Spacing.lg) {
+                        ProgressView()
+                        Text("Loading pantry...")
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    pantryList
+                    // Main content
+                    if vm.pantryItems.isEmpty {
+                        emptyState
+                    } else {
+                        pantryList
+                    }
                 }
             }
-        }
-        .navigationTitle("Pantry")
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(action: { showAddItem = true }) {
-                    Image(systemName: "plus")
+            .navigationTitle("Pantry")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        showAddItem = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .foregroundColor(DS.Colors.primary)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -309,8 +316,6 @@ extension DateFormatter {
 
 struct PantryView_Previews: PreviewProvider {
     static var previews: some View {
-        NavigationStack {
-            PantryView()
-        }
+        PantryView()
     }
 }
