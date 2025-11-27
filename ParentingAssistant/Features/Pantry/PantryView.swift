@@ -15,52 +15,50 @@ struct PantryView: View {
     private let commonUnits = PantryItem.commonUnits
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                if vm.isLoading && vm.pantryItems.isEmpty {
-                    // Initial loading state
-                    VStack(spacing: DS.Spacing.lg) {
-                        ProgressView()
-                        Text("Loading pantry...")
-                            .foregroundColor(DS.Colors.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+            if vm.isLoading && vm.pantryItems.isEmpty {
+                // Initial loading state
+                VStack(spacing: DS.Spacing.lg) {
+                    ProgressView()
+                    Text("Loading pantry...")
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Main content
+                if vm.pantryItems.isEmpty {
+                    emptyState
                 } else {
-                    // Main content
-                    if vm.pantryItems.isEmpty {
-                        emptyState
-                    } else {
-                        pantryList
-                    }
+                    pantryList
                 }
             }
-            .navigationTitle("Pantry")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: { showAddItem = true }) {
-                        Image(systemName: "plus")
-                    }
+        }
+        .navigationTitle("Pantry")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: { showAddItem = true }) {
+                    Image(systemName: "plus")
                 }
             }
-            .sheet(isPresented: $showAddItem) {
-                addItemSheet
-            }
-            .sheet(item: $editingItem) { item in
-                editItemSheet(item: item)
-            }
-            .onAppear {
-                Task {
-                    await vm.loadPantry()
-                }
-            }
-            .refreshable {
+        }
+        .sheet(isPresented: $showAddItem) {
+            addItemSheet
+        }
+        .sheet(item: $editingItem) { item in
+            editItemSheet(item: item)
+        }
+        .onAppear {
+            Task {
                 await vm.loadPantry()
             }
-            .alert("Error", isPresented: .constant(errorMessage != nil)) {
-                Button("OK") { errorMessage = nil }
-            } message: {
-                Text(errorMessage ?? "")
-            }
+        }
+        .refreshable {
+            await vm.loadPantry()
+        }
+        .alert("Error", isPresented: .constant(errorMessage != nil)) {
+            Button("OK") { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
         }
     }
 
@@ -311,6 +309,8 @@ extension DateFormatter {
 
 struct PantryView_Previews: PreviewProvider {
     static var previews: some View {
-        PantryView()
+        NavigationStack {
+            PantryView()
+        }
     }
 }
