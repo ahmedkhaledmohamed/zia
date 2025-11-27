@@ -214,8 +214,8 @@ struct ChoresView: View {
                                 .disabled(isGenerating)
                             }
 
-                            // Add to Calendar button
-                            if calendarManager.isAuthorized {
+                            // Add to Calendar button - show for all states except denied/restricted
+                            if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
                                 DSButton(
                                     "Add to Calendar",
                                     icon: "calendar.badge.plus",
@@ -224,7 +224,7 @@ struct ChoresView: View {
                                     addToCalendar()
                                 }
                                 .disabled(isAddingToCalendar)
-                            } else if calendarManager.authorizationStatus == .denied || calendarManager.authorizationStatus == .restricted {
+                            } else {
                                 Text("Calendar access is off. Turn it on in Settings to add chore schedules to your calendar.")
                                     .font(DS.Typography.bodySmall)
                                     .foregroundColor(DS.Colors.textSecondary)
