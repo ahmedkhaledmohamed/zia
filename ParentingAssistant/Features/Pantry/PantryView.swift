@@ -84,7 +84,7 @@ struct PantryView: View {
             }
 
             DSButton(
-                title: "Add First Item",
+                "Add First Item",
                 style: .primary,
                 action: { showAddItem = true }
             )
