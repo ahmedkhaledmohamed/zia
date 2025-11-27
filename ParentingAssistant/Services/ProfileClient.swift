@@ -153,4 +153,65 @@ final class ProfileClient: ObservableObject {
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
+
+    // MARK: - Pantry Management
+
+    /// Fetch the user's pantry from the profile
+    /// - Returns: Pantry object with items and last updated time
+    /// - Throws: Error if fetch fails or user not authenticated
+    func fetchPantry() async throws -> Pantry {
+        let profile = try await fetchProfile()
+
+        // Convert from server format if pantry exists
+        if let pantryData = profile.pantry {
+            return Pantry.fromServerFormat(pantryData)
+        } else {
+            // Return empty pantry if none exists
+            return Pantry(items: [], lastUpdated: nil)
+        }
+    }
+
+    /// Update the user's pantry in the profile
+    /// - Parameter pantry: Updated pantry with items
+    /// - Returns: Updated Pantry object
+    /// - Throws: Error if update fails or user not authenticated
+    func updatePantry(_ pantry: Pantry) async throws -> Pantry {
+        guard userId != nil else {
+            throw NSError(domain: "ProfileClient", code: 401,
+                         userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])
+        }
+
+        // Convert pantry to server format
+        let pantryData = pantry.toServerFormat()
+
+        // Create update request with pantry field
+        let request = ProfileUpdateRequest(pantry: pantryData)
+
+        let apiClient = APIClient(jwt: jwt)
+        let urlRequest = try apiClient.makeRequest(
+            path: "/v1/memory/profile",
+            method: "PATCH",
+            body: request
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NSError(domain: "ProfileClient", code: 500,
+                         userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
+        }
+
+        try APIClient.handleHTTP(httpResponse, data: data)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let updatedProfile = try decoder.decode(UserProfileDTO.self, from: data)
+
+        // Convert back from server format
+        if let updatedPantryData = updatedProfile.pantry {
+            return Pantry.fromServerFormat(updatedPantryData)
+        } else {
+            return Pantry(items: [], lastUpdated: nil)
+        }
+    }
 }
