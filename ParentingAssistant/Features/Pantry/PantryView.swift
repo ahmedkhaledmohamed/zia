@@ -79,11 +79,11 @@ struct PantryView: View {
 
             VStack(spacing: DS.Spacing.sm) {
                 Text("Your pantry is empty")
-                    .font(DS.Typography.title)
+                    .font(DS.Typography.title.font)
                     .foregroundColor(DS.Colors.textPrimary)
 
                 Text("Add items to track what you have on hand")
-                    .font(DS.Typography.body)
+                    .font(DS.Typography.body.font)
                     .foregroundColor(DS.Colors.textSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -106,16 +106,16 @@ struct PantryView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.name)
-                            .font(DS.Typography.subtitle)
+                            .font(DS.Typography.subtitle.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
                         if let quantity = item.quantity, let unit = item.unit {
                             Text("\(Int(quantity)) \(unit)")
-                                .font(DS.Typography.caption)
+                                .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         } else if let unit = item.unit {
                             Text(unit)
-                                .font(DS.Typography.caption)
+                                .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }
                     }
@@ -134,7 +134,7 @@ struct PantryView: View {
             if vm.lastUpdated != nil {
                 HStack {
                     Text("Last updated: \(vm.lastUpdated!, formatter: DateFormatter.shortDateTime)")
-                        .font(DS.Typography.caption)
+                        .font(DS.Typography.caption.font)
                         .foregroundColor(DS.Colors.textTertiary)
                     Spacer()
                 }
