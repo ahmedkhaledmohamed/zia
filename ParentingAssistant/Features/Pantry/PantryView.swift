@@ -231,10 +231,13 @@ struct PantryView: View {
 
         Task {
             await vm.addItem(item)
-            newItemName = ""
-            newItemQuantity = ""
-            newItemUnit = ""
-            showAddItem = false
+            // Reset form and close sheet after item is added
+            await MainActor.run {
+                newItemName = ""
+                newItemQuantity = ""
+                newItemUnit = ""
+                showAddItem = false
+            }
         }
     }
 

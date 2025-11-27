@@ -15,6 +15,7 @@ final class PantryVM: ObservableObject {
 
     /// Load pantry items from backend
     func loadPantry() async {
+        print("PantryVM: Loading pantry...")
         isLoading = true
         errorMessage = nil
 
@@ -22,7 +23,9 @@ final class PantryVM: ObservableObject {
             let pantry = try await profileClient.fetchPantry()
             self.pantryItems = pantry.items
             self.lastUpdated = pantry.lastUpdated
+            print("PantryVM: Loaded \(pantryItems.count) items from backend")
         } catch {
+            print("PantryVM: Error loading pantry: \(error)")
             self.errorMessage = "Failed to load pantry: \(error.localizedDescription)"
             // Load empty state on error
             self.pantryItems = []
@@ -35,8 +38,11 @@ final class PantryVM: ObservableObject {
 
     /// Add a new item to the pantry
     func addItem(_ item: PantryItem) async {
+        print("PantryVM: Adding item: \(item.name)")
+
         // Optimistic update
         pantryItems.append(item)
+        print("PantryVM: Items after append: \(pantryItems.count)")
 
         do {
             // Create updated pantry
@@ -46,8 +52,10 @@ final class PantryVM: ObservableObject {
             let updatedPantry = try await profileClient.updatePantry(pantry)
             self.pantryItems = updatedPantry.items
             self.lastUpdated = updatedPantry.lastUpdated
+            print("PantryVM: Items after backend update: \(pantryItems.count)")
         } catch {
             // Revert on error
+            print("PantryVM: Error adding item: \(error)")
             pantryItems.removeLast()
             self.errorMessage = "Failed to add item: \(error.localizedDescription)"
         }

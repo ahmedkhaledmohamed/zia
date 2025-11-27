@@ -183,6 +183,7 @@ final class ProfileClient: ObservableObject {
 
         // Convert pantry to server format
         let pantryServerData = pantry.toServerFormat()
+        print("ProfileClient: Updating pantry with \(pantry.items.count) items")
 
         // Convert to AnyCodable
         var pantryData: [String: AnyCodable] = [:]
@@ -215,8 +216,11 @@ final class ProfileClient: ObservableObject {
 
         // Convert back from server format
         if let updatedPantryData = updatedProfile.pantry {
-            return Pantry.fromServerFormat(updatedPantryData)
+            let updatedPantry = Pantry.fromServerFormat(updatedPantryData)
+            print("ProfileClient: Received updated pantry with \(updatedPantry.items.count) items")
+            return updatedPantry
         } else {
+            print("ProfileClient: No pantry data in response")
             return Pantry(items: [], lastUpdated: nil)
         }
     }
