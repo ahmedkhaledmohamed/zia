@@ -5,11 +5,13 @@ import SwiftUI
 struct MealPlannerView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @StateObject private var calendarManager = CalendarManager.shared
     @EnvironmentObject var notificationManager: NotificationManager
     @State private var showGroceryList = false
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
     @State private var isSaving = false
+    @State private var isAddingToCalendar = false
     @State private var statusMessage = ""
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
@@ -206,6 +208,24 @@ struct MealPlannerView: View {
                                     showGroceryList = true
                                 }
                             }
+
+                            // Add to Calendar button - show for all states except denied/restricted
+                            if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
+                                DSButton(
+                                    "Add to Calendar",
+                                    icon: "calendar.badge.plus",
+                                    style: .secondary
+                                ) {
+                                    addToCalendar()
+                                }
+                                .disabled(isAddingToCalendar)
+                            } else {
+                                Text("Calendar access is off. Turn it on in Settings to add plans to your calendar.")
+                                    .font(DS.Typography.bodySmall)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                                    .padding(.horizontal, DS.Spacing.md)
+                                    .padding(.top, DS.Spacing.sm)
+                            }
                         }
                         .padding(.top, DS.Spacing.sm)
                     }
@@ -231,6 +251,9 @@ struct MealPlannerView: View {
             }
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
+            }
+            .onAppear {
+                calendarManager.checkAuthorizationStatus()
             }
         }
     }
@@ -387,6 +410,47 @@ struct MealPlannerView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                         saveSuccessMessage = nil
                     }
+                }
+            }
+        }
+    }
+
+    private func addToCalendar() {
+        Task {
+            isAddingToCalendar = true
+            errorMessage = nil
+            saveSuccessMessage = nil
+
+            // Request authorization if needed
+            let authorized = await calendarManager.requestAccessIfNeeded()
+
+            guard authorized else {
+                await MainActor.run {
+                    errorMessage = "Calendar access is required. Please enable it in Settings."
+                    isAddingToCalendar = false
+                }
+                return
+            }
+
+            // Create event with current meal plan
+            do {
+                try await calendarManager.createMealEvent(
+                    title: "Dinner Plan",
+                    planText: planText
+                )
+
+                await MainActor.run {
+                    saveSuccessMessage = "Added to calendar successfully!"
+                    isAddingToCalendar = false
+
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    errorMessage = "Failed to add to calendar: \(error.localizedDescription)"
+                    isAddingToCalendar = false
                 }
             }
         }

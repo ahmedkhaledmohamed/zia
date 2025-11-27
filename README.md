@@ -70,6 +70,17 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Notification Categories** - Separate categories for each reminder type
 - **Permission Handling** - Automatic permission request with fallback messaging
 
+### 📅 Calendar Integration (Step 36)
+- **CalendarManager** - Centralized service using EventKit for iOS Calendar integration
+- **Add to Calendar Buttons** - Available in MealPlannerView, BedtimeRoutineView, ChoresView, and SavedArtifactsView
+- **Sensible Event Defaults**:
+  - **Meal Plans** - Today at 6:00 PM for 1 hour ("Dinner Plan")
+  - **Bedtime Routines** - Today at 8:00 PM for 30 minutes ("Bedtime Routine")
+  - **Chore Schedules** - Next Sunday at 10:00 AM for 2 hours ("Weekly Chores")
+- **Permission Handling** - Request calendar access when needed, graceful fallback for denied access
+- **Success/Error Feedback** - Real-time messages with auto-dismiss after 3 seconds
+- **Authorization Status** - Checks and displays appropriate UI based on calendar access permissions
+
 ## Architecture
 
 ```
@@ -90,6 +101,7 @@ ParentingAssistant/
 │   ├── AssistClient.swift            # Step 24: High-level agent wrapper
 │   ├── ArtifactsClient.swift         # Step 25: Artifacts persistence client
 │   ├── NotificationManager.swift     # Step 35: Local notification management
+│   ├── CalendarManager.swift         # Step 36: Calendar integration with EventKit
 │   ├── FeatureFlags.swift            # Feature toggles
 │   └── Notifications.swift           # Local notification helpers (legacy)
 ├── Models/
@@ -499,6 +511,15 @@ In `Info.plist` (if needed):
   - [x] DatePicker UI for time selection
   - [x] Toggle-based enable/disable with permission handling
   - [x] Real-time scheduling updates
+- [x] **Step 36: Calendar Integration**
+  - [x] CalendarManager service with EventKit integration
+  - [x] NSCalendarsUsageDescription in Info.plist
+  - [x] Add to Calendar button in MealPlannerView
+  - [x] Add to Calendar button in BedtimeRoutineView
+  - [x] Add to Calendar button in ChoresView
+  - [x] Add to Calendar button in SavedArtifactsView detail view
+  - [x] Permission handling with authorization status checks
+  - [x] Sensible event defaults (meal: 6PM, bedtime: 8PM, chores: next Sunday 10AM)
 - [ ] Error handling and retry logic
 
 ## Contributing
