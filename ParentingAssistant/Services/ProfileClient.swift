@@ -1,5 +1,62 @@
 import Foundation
 
+// Note: Pantry models need to be added to Xcode project
+// Temporary inline definitions for compilation
+struct PantryItem: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var quantity: Double?
+    var unit: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case quantity
+        case unit
+    }
+}
+
+struct Pantry: Codable {
+    var items: [PantryItem]
+    var lastUpdated: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case lastUpdated = "last_updated"
+    }
+
+    func toServerFormat() -> [String: Any] {
+        var result: [String: Any] = ["items": items.map { item in
+            var dict: [String: Any] = ["name": item.name]
+            if let quantity = item.quantity { dict["quantity"] = quantity }
+            if let unit = item.unit { dict["unit"] = unit }
+            return dict
+        }]
+        if let date = lastUpdated {
+            let formatter = ISO8601DateFormatter()
+            result["last_updated"] = formatter.string(from: date)
+        }
+        return result
+    }
+
+    static func fromServerFormat(_ dict: [String: Any]) -> Pantry {
+        var pantry = Pantry(items: [], lastUpdated: nil)
+        if let itemsArray = dict["items"] as? [[String: Any]] {
+            pantry.items = itemsArray.compactMap { itemDict in
+                guard let name = itemDict["name"] as? String else { return nil }
+                return PantryItem(
+                    name: name,
+                    quantity: itemDict["quantity"] as? Double,
+                    unit: itemDict["unit"] as? String
+                )
+            }
+        }
+        if let lastUpdatedString = dict["last_updated"] as? String {
+            pantry.lastUpdated = ISO8601DateFormatter().date(from: lastUpdatedString)
+        }
+        return pantry
+    }
+}
+
 /// Client for interacting with the /v1/memory/profile endpoints
 @MainActor
 final class ProfileClient: ObservableObject {
@@ -182,7 +239,13 @@ final class ProfileClient: ObservableObject {
         }
 
         // Convert pantry to server format
-        let pantryData = pantry.toServerFormat()
+        let pantryServerData = pantry.toServerFormat()
+
+        // Convert to AnyCodable
+        var pantryData: [String: AnyCodable] = [:]
+        for (key, value) in pantryServerData {
+            pantryData[key] = AnyCodable(value)
+        }
 
         // Create update request with pantry field
         let request = ProfileUpdateRequest(pantry: pantryData)

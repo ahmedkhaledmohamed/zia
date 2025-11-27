@@ -509,7 +509,7 @@ struct GroceryListSheet: View {
                             Spacer()
                         }
                         .padding(DS.Spacing.sm)
-                        .background(DS.Colors.bgSecondary.opacity(0.5))
+                        .background(DS.Colors.surface.opacity(0.5))
                         .cornerRadius(DS.Radius.sm)
                     }
                     if let grocery = groceryList {
@@ -580,9 +580,9 @@ struct GroceryListSheet: View {
         "meat": ["Chicken breast"],
         "dairy": ["Shredded cheese"],
         "pantry": ["Pasta", "Marinara sauce"]
-    ]))
+    ]), isPantryFiltered: false)
 }
 
 #Preview("Grocery Sheet - Empty") {
-    GroceryListSheet(groceryList: nil)
+    GroceryListSheet(groceryList: nil, isPantryFiltered: false)
 }

@@ -19,11 +19,25 @@ struct RootView: View {
                 }
                 .tag(1)
 
-            PantryView()
-                .tabItem {
-                    Label("Pantry", systemImage: "basket.fill")
+            // TODO: Add PantryView to Xcode project
+            // For now, using a placeholder
+            NavigationStack {
+                VStack {
+                    Image(systemName: "basket.fill")
+                        .font(.system(size: 60))
+                        .foregroundColor(DS.Colors.textTertiary)
+                    Text("Pantry")
+                        .font(DS.Typography.title.font)
+                    Text("Pantry feature coming soon")
+                        .font(DS.Typography.body.font)
+                        .foregroundColor(DS.Colors.textSecondary)
                 }
-                .tag(2)
+                .padding()
+            }
+            .tabItem {
+                Label("Pantry", systemImage: "basket.fill")
+            }
+            .tag(2)
 
             ProfileView()
                 .tabItem {
