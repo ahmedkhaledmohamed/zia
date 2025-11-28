@@ -2,6 +2,16 @@
 
 Provides CRUD operations for user profiles and long-term memories.
 Uses raw psycopg connections for direct database access.
+
+Pantry structure:
+{
+    "items": [
+        {"name": "pasta", "quantity": 2, "unit": "boxes"},
+        {"name": "kid yogurt", "quantity": 4, "unit": "cups"},
+        {"name": "olive oil", "quantity": 1, "unit": "bottle"}
+    ],
+    "last_updated": "2025-11-27T10:15:00Z"
+}
 """
 import os
 import json
@@ -45,7 +55,7 @@ def get_or_create_profile(user_id: int) -> Dict[str, Any]:
             "consent_ai": True,
             "consent_analytics": True,
             "household": {"adults": [{"name": "Me", "role": "parent"}], "kids": []},
-            "pantry": {},
+            "pantry": {"items": [], "last_updated": None},
             "schedule": {},
             "preferences": {},
         }

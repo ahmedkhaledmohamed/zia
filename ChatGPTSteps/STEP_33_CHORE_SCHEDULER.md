@@ -100,7 +100,10 @@ Implementation approach:
   "time_of_day": "evening",
   "duration_minutes": 20,
   "week": [
-    { "label": "Monday", "tasks": ["Tidy living room", "Quick kitchen wipe-down"] },
+    {
+      "label": "Monday",
+      "tasks": ["Tidy living room", "Quick kitchen wipe-down"]
+    },
     { "label": "Wednesday", "tasks": ["Laundry", "Fold clothes"] },
     { "label": "Saturday", "tasks": ["Bathroom clean", "Vacuum bedrooms"] }
   ]
@@ -254,8 +257,8 @@ payload["plan_text"] = AnyCodable(planText)
 payload["days"] = AnyCodable(encodeDays(scheduleDays))
 ```
 
-  - Generate a title like “Weekly Chore Chart – Nov 25, 2025”.
-  - Call `artifactsClient.saveArtifact(type: .choreSchedule, title: title, payload: payload)`.
+- Generate a title like “Weekly Chore Chart – Nov 25, 2025”.
+- Call `artifactsClient.saveArtifact(type: .choreSchedule, title: title, payload: payload)`.
 
 ### 4.2 SavedArtifactsView Integration
 
@@ -313,12 +316,14 @@ This ensures chores are discoverable once the feature exists.
 ## 7. Definition of Done
 
 - **Backend**
+
   - `ChoresAgent` returns a consistent response envelope with `meta.intent="chores"` and `meta.artifact.type="chore_schedule"`.
   - `ai_artifacts` supports `chore_schedule` without schema changes.
   - `_write_artifact_memory` can store basic metadata for `chore_schedule` artifacts (optional but recommended).
   - `/v1/assist/stream` can be called with `mode="chores"` and produces a structured schedule in `meta.artifact`.
 
 - **iOS**
+
   - `ArtifactType` includes `.choreSchedule`.
   - `ChoresView` exists and can:
     - Generate a new schedule via Assist.
@@ -334,4 +339,129 @@ This ensures chores are discoverable once the feature exists.
 
 With Step 33 complete, chores become a **peer** to meals and routines in the product, setting up Step 34’s unified daily dashboard and Step 35’s reminders.
 
+---
 
+## Appendix: Claude Code Task Prompt
+
+You can paste this whole block into a new Claude Code session to implement Step 33:
+
+```text
+You are Claude Code working on the Parenting Assistant backend and iOS app.
+
+## Goal
+
+Implement **Step 33 – Chore Scheduler & Weekly Chore Schedule Artifacts**:
+
+- Extend the Chores agent to output a structured weekly `chore_schedule` payload.
+- Reuse the artifacts system to save and retrieve chore schedules.
+- Implement the Chores screen UX on iOS to generate, view, and save weekly chore charts.
+
+## Repo context
+
+Monorepo root: `parenting-assistant-platform/` and `parenting-assistant-ios/`
+
+Backend (Python/FastAPI):
+- `gateway/gateway/agents/chores_agent.py` – current text‑only ChoresAgent.
+- `gateway/gateway/agents/orchestrator.py` – ParentingOrchestrator routing.
+- `gateway/gateway/routes/assist.py` – `/v1/assist/stream`.
+- `gateway/gateway/store/artifacts.py` – artifact storage + memory writes.
+- `gateway/gateway/routes/artifacts.py` – artifacts API.
+
+iOS (Swift/SwiftUI):
+- `parenting-assistant-ios/ParentingAssistant/Models/ArtifactsModels.swift`
+- `parenting-assistant-ios/ParentingAssistant/Services/ArtifactsClient.swift`
+- `parenting-assistant-ios/ParentingAssistant/Features/Chores/ChoresView.swift`
+- `parenting-assistant-ios/ParentingAssistant/Features/SavedArtifacts/SavedArtifactsView.swift`
+- `parenting-assistant-ios/ParentingAssistant/Features/SavedArtifacts/SavedArtifactsView.swift` (detail rendering)
+- Home / navigation files as needed (e.g. `HomeView` or equivalent).
+
+Use the narrative in `ChatGPTSteps/STEP_33_CHORE_SCHEDULER.md` as the functional spec.
+
+## Tasks
+
+1. **Backend: chore_schedule artifact type and payload**
+   - In `gateway/gateway/agents/chores_agent.py`:
+     - Extend the planning JSON schema to optionally return a `week` structure:
+       - Each item has `label` (weekday) and an array of task strings.
+     - After parsing, build a `generated_days_array` matching:
+       - `[{"label": "Monday", "tasks": [{"title": "...", "assignee": None, "duration_minutes": <int>, "kid_friendly": bool?}], ...}]`
+       - You can start with `assignee=None` and `kid_friendly=None` (we can improve later).
+     - Update the `return` dict so `meta` includes:
+       - `artifact = {"type": "chore_schedule", "payload": {"plan_text": synthesis_result["text"], "days": generated_days_array}}`.
+     - Ensure `usage` and `cost_usd` are still correctly aggregated.
+
+2. **Backend: orchestrator meta**
+   - In `gateway/gateway/agents/orchestrator.py`:
+     - Confirm that for chores intent, the orchestrator:
+       - Sets `result["meta"]["intent"] = "chores"`.
+       - Sets `result["meta"]["agent"] = "chores_planner"`.
+     - If not already present, add these fields after the agent call.
+
+3. **Backend: optional memory write for chore_schedule**
+   - In `gateway/gateway/store/artifacts.py`, `_write_artifact_memory`:
+     - Add a branch for `artifact_type == "chore_schedule"`:
+       - `memory_value = {"domain": "chores", "artifact_id": artifact_id, "title": title}`.
+       - `key = f"chores/plan/{artifact_id}"`.
+     - Call `upsert_memory` as done for other artifact types.
+
+4. **iOS: extend artifact types and models**
+   - In `ArtifactsModels.swift`:
+     - Add `.choreSchedule = "chore_schedule"` to `ArtifactType`.
+     - Add `ChoreScheduleDay` and `ChoreTask` models as described in the spec, with proper `CodingKeys`.
+   - Keep `Artifact.payload` as `[String: AnyCodable]`, but we’ll use these models when decoding chore schedules for display.
+
+5. **iOS: implement / refine `ChoresView`**
+   - In `Features/Chores/ChoresView.swift` (create or update):
+     - Add state:
+       - `@State private var scheduleDays: [ChoreScheduleDay] = []`
+       - `@State private var planText: String = ""`
+       - Loading/saving/error/success state flags.
+     - Implement a `generateChoreSchedule()` function that:
+       - Calls `AssistClient` to hit `/v1/assist/stream` with `mode = "chores"` and a reasonable default goal.
+       - Parses the SSE stream to:
+         - Update `planText` from the `"final"` event `data.plan_text`.
+         - Read `meta.artifact.payload.days` (if present) and decode into `[ChoreScheduleDay]`.
+     - Implement a `saveCurrentSchedule()` function that:
+       - Builds a payload dictionary with `plan_text` and a JSON representation of `scheduleDays`.
+       - Calls `ArtifactsClient.saveArtifact(type: .choreSchedule, title: <generated title>, payload: payload)`.
+     - Layout:
+       - Use design-system components to mirror your Figma designs:
+         - Header (“Weekly Chore Chart”).
+         - Summary card (optional for now).
+         - For each day: a card with day label and a list of `ChoreTask` rows.
+
+6. **iOS: SavedArtifactsView & detail**
+   - In `SavedArtifactsView`:
+     - Ensure chore schedules appear in the list (no special filtering is necessary, but you may optionally add a “Chores” filter).
+     - For `ArtifactCard`, if `artifact.artifactType == .choreSchedule`:
+       - Show “Chore Schedule” as the badge label and an appropriate icon.
+   - In `ArtifactDetailView`:
+     - Add a branch for `.choreSchedule`:
+       - Decode `artifact.payload["days"]` into `[ChoreScheduleDay]` using `JSONDecoder` and your models.
+       - Render the schedule using the same subviews as `ChoresView` where possible.
+
+7. **Home integration (minimal)**
+   - In the Home screen (e.g. `HomeView` or equivalent):
+     - Add a row or card in “Your Saved Plans” for the latest `chore_schedule` artifact, if one exists.
+     - Tapping it should navigate to either `ChoresView` or a chore schedule detail view.
+
+8. **Tests & sanity checks**
+   - Backend:
+     - Add or update tests to assert that `ChoresAgent` returns `meta.artifact.type == "chore_schedule"` and a non-empty `days` array for typical inputs.
+   - iOS:
+     - Ensure the app builds and that `ChoresView` can display a hard-coded sample `ChoreScheduleDay` list in previews.
+     - Manually test generating and saving a schedule, then viewing it in Saved Items.
+
+## Constraints
+
+- Do not change public API paths or existing response shapes except for **adding fields** in `meta`.
+- Keep the iOS app’s networking and authentication logic unchanged; only add to it where necessary.
+- Use the existing design system (typography, colors, components) for any new UI work.
+
+## Definition of Done
+
+- `ChoresAgent` emits structured `chore_schedule` payloads in `meta.artifact`.
+- The artifacts system can store and list `chore_schedule` artifacts.
+- The iOS app has a working `ChoresView` that can generate, show, and save a weekly chore schedule.
+- Saved artifacts list and detail views can display chore schedules alongside meal plans and routines.
+```

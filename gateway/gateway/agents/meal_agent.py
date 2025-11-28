@@ -19,6 +19,7 @@ from gateway.agents.routing import run_planner_routed, run_synthesis_routed
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
 from gateway.tools.groceries import consolidate_groceries, ConsolidateGroceriesIn
+from gateway.services.pantry_groceries import compute_missing_items, get_pantry_items_list
 
 
 class MealPlannerAgent(BaseAgent):
@@ -109,6 +110,10 @@ class MealPlannerAgent(BaseAgent):
         preferred_cuisines = diet.get("preferred_cuisines", [])
         diet_style = diet.get("diet_style", "")
 
+        # Extract pantry items (Step 37)
+        pantry = profile.get("pantry", {})
+        pantry_items = get_pantry_items_list(pantry)
+
         # Legacy: also check old children structure for dietary restrictions
         children = household.get("children", [])
         dietary_restrictions = []
@@ -161,7 +166,8 @@ Household info:
 - Diet style: {diet_style if diet_style else "any"}
 - Preferred cuisines: {preferred_cuisines if preferred_cuisines else cuisines if cuisines else "any"}
 - Cooking time: {cooking_time}
-- Pantry staples: {pantry.get("staples", [])}
+
+Pantry items available: {', '.join(pantry_items[:10]) if pantry_items else "none"}
 
 Meal preferences from history:
 - Liked meals: {liked_meals[:5] if liked_meals else "none recorded"}
@@ -170,7 +176,8 @@ Meal preferences from history:
 Generate a search query that:
 1. ALWAYS respects allergies and avoid_ingredients
 2. Prefers the user's preferred cuisines and diet style
-3. Leans towards liked meals and away from disliked meals"""
+3. Leans towards liked meals and away from disliked meals
+4. Considers pantry items when possible (prefer recipes using what's on hand)"""
 
         planning_result = run_planner_routed(
             intent="meal_planning",
@@ -347,6 +354,7 @@ Create a helpful meal plan response."""
 
         # Consolidate ingredients by aisle
         grocery_result = None
+        missing_grocery = None
         if all_ingredients:
             grocery_out = consolidate_groceries(ConsolidateGroceriesIn(ingredients=all_ingredients))
             # Convert to serializable format for API response
@@ -356,6 +364,10 @@ Create a helpful meal plan response."""
                     for aisle, items in grocery_out.aisles.items()
                 }
             }
+
+            # Step 37: Compute missing items based on pantry
+            if pantry and pantry.get("items"):
+                missing_grocery = compute_missing_items(pantry, grocery_result)
 
         return {
             "text": synthesis_result["text"],
@@ -374,5 +386,6 @@ Create a helpful meal plan response."""
                 "similarity_threshold": SIMILARITY_THRESHOLD,
                 "num_variety_attempts": attempt + 1,
                 "grocery": grocery_result,  # Add grocery list to meta
+                "missing_grocery": missing_grocery,  # Step 37: Add pantry-filtered grocery list
             },
         }
