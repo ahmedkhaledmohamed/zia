@@ -87,6 +87,7 @@ struct Pantry: Codable {
         var pantry = Pantry()
         print("Pantry.fromServerFormat: Input dict keys: \(dict.keys)")
 
+        // First try standard array of dictionaries
         if let itemsArray = dict["items"] as? [[String: Any]] {
             print("Pantry.fromServerFormat: Found \(itemsArray.count) items in array")
             pantry.items = itemsArray.compactMap { itemDict in
@@ -98,9 +99,61 @@ struct Pantry: Codable {
                 let unit = itemDict["unit"] as? String
                 return PantryItem(name: name, quantity: quantity, unit: unit)
             }
+        }
+        // Handle AnyCodable array wrapper
+        else if let itemsAnyCodableArray = dict["items"] as? [AnyCodable] {
+            print("Pantry.fromServerFormat: Found \(itemsAnyCodableArray.count) AnyCodable items")
+            pantry.items = itemsAnyCodableArray.compactMap { anyCodableItem in
+                // Extract the dictionary from AnyCodable
+                guard let itemDict = anyCodableItem.value as? [String: Any] else {
+                    print("Pantry.fromServerFormat: AnyCodable item is not a dictionary")
+                    return nil
+                }
+
+                // Now extract values, handling nested AnyCodable
+                var name: String?
+                var quantity: Double?
+                var unit: String?
+
+                if let nameAny = itemDict["name"] {
+                    if let n = nameAny as? String {
+                        name = n
+                    } else if let anyCodable = nameAny as? AnyCodable {
+                        name = anyCodable.value as? String
+                    }
+                }
+
+                if let quantityAny = itemDict["quantity"] {
+                    if let q = quantityAny as? Double {
+                        quantity = q
+                    } else if let q = quantityAny as? Int {
+                        quantity = Double(q)
+                    } else if let anyCodable = quantityAny as? AnyCodable {
+                        if let q = anyCodable.value as? Double {
+                            quantity = q
+                        } else if let q = anyCodable.value as? Int {
+                            quantity = Double(q)
+                        }
+                    }
+                }
+
+                if let unitAny = itemDict["unit"] {
+                    if let u = unitAny as? String {
+                        unit = u
+                    } else if let anyCodable = unitAny as? AnyCodable {
+                        unit = anyCodable.value as? String
+                    }
+                }
+
+                guard let itemName = name else {
+                    print("Pantry.fromServerFormat: No name found in AnyCodable item")
+                    return nil
+                }
+
+                return PantryItem(name: itemName, quantity: quantity, unit: unit)
+            }
         } else {
-            print("Pantry.fromServerFormat: No items array found or wrong type")
-            // Try to handle AnyCodable wrapper
+            print("Pantry.fromServerFormat: No items array found or unhandled type")
             if let itemsAnyCodable = dict["items"] {
                 print("Pantry.fromServerFormat: items exists but is type: \(type(of: itemsAnyCodable))")
             }
