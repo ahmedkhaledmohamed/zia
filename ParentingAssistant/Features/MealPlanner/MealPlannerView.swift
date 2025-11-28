@@ -20,10 +20,12 @@ struct MealPlannerView: View {
     @State private var meals: [MealPlanDay] = []
     @State private var planText: String = ""
     @State private var groceryList: GroceryList?
+    @State private var missingGroceryList: GroceryList?  // Pantry-filtered list
 
     // User inputs for meal generation
     @State private var numberOfDays: String = "3"
     @State private var specialRequests: String = ""
+    @State private var usePantry = true  // Use pantry by default
 
     // Notification reminder toggle
     @State private var mealReminderEnabled = false
@@ -120,6 +122,29 @@ struct MealPlannerView: View {
                             }
                         }
                     }
+
+                    // Pantry settings
+                    VStack(spacing: DS.Spacing.md) {
+                        Toggle(isOn: $usePantry) {
+                            HStack(spacing: DS.Spacing.md) {
+                                Image(systemName: "basket.fill")
+                                    .foregroundColor(DS.Colors.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Use My Pantry")
+                                        .font(DS.Typography.titleSmall)
+                                        .foregroundColor(DS.Colors.textPrimary)
+
+                                    Text("Generate grocery list with only missing items")
+                                        .font(DS.Typography.bodySmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
+                                }
+                            }
+                        }
+                        .tint(DS.Colors.primary)
+                    }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
 
                     // Reminder Toggle (show if we have a meal plan)
                     if !meals.isEmpty || !planText.isEmpty {
@@ -247,7 +272,10 @@ struct MealPlannerView: View {
                 }
             }
             .sheet(isPresented: $showGroceryList) {
-                GroceryListSheet(groceryList: groceryList)
+                GroceryListSheet(
+                    groceryList: usePantry && missingGroceryList != nil ? missingGroceryList : groceryList,
+                    isPantryFiltered: usePantry && missingGroceryList != nil
+                )
             }
             .sheet(isPresented: $showSavedArtifacts) {
                 SavedArtifactsView()
@@ -288,6 +316,7 @@ struct MealPlannerView: View {
                     planText = data.planText
                     meals = data.meals
                     groceryList = data.grocery
+                    missingGroceryList = data.missingGrocery
                     errorMessage = nil
 
                 case .failure(let error):
@@ -295,6 +324,7 @@ struct MealPlannerView: View {
                     errorMessage = "Could not generate meal plan: \(error.localizedDescription)"
                     meals = []
                     groceryList = nil
+                    missingGroceryList = nil
                 }
             }
         )
@@ -462,11 +492,26 @@ struct MealPlannerView: View {
 struct GroceryListSheet: View {
     @Environment(\.dismiss) private var dismiss
     let groceryList: GroceryList?
+    let isPantryFiltered: Bool
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                    // Show pantry filtering info if applicable
+                    if isPantryFiltered {
+                        HStack {
+                            Image(systemName: "basket.fill")
+                                .foregroundColor(DS.Colors.accent)
+                            Text("Showing only items missing from your pantry")
+                                .font(DS.Typography.bodySmall)
+                                .foregroundColor(DS.Colors.textSecondary)
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.sm)
+                        .background(DS.Colors.surface.opacity(0.5))
+                        .cornerRadius(DS.Radius.sm)
+                    }
                     if let grocery = groceryList {
                         // Display backend-provided grocery list organized by aisle
                         ForEach(grocery.aisles.keys.sorted(), id: \.self) { aisle in
@@ -535,9 +580,9 @@ struct GroceryListSheet: View {
         "meat": ["Chicken breast"],
         "dairy": ["Shredded cheese"],
         "pantry": ["Pasta", "Marinara sauce"]
-    ]))
+    ]), isPantryFiltered: false)
 }
 
 #Preview("Grocery Sheet - Empty") {
-    GroceryListSheet(groceryList: nil)
+    GroceryListSheet(groceryList: nil, isPantryFiltered: false)
 }

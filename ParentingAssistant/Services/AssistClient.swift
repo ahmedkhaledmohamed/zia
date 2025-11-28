@@ -89,7 +89,7 @@ final class AssistClient: ObservableObject {
     func generateMealPlan(
         goal: String,
         onProgress: @escaping (String) -> Void,
-        completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?), Error>) -> Void
+        completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?, missingGrocery: GroceryList?), Error>) -> Void
     ) {
         guard let userId = userId else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
@@ -104,6 +104,7 @@ final class AssistClient: ObservableObject {
 
         let collectedMeals: [MealPlanDay] = []  // TODO: Parse from backend when available
         var collectedGrocery: GroceryList?
+        var collectedMissingGrocery: GroceryList?
         var planText = ""
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
@@ -117,10 +118,18 @@ final class AssistClient: ObservableObject {
                         planText = text
 
                         // Try to parse structured meal data from meta
-                        if let meta = data["meta"] as? [String: Any],
-                           let groceryData = meta["grocery"] as? [String: Any],
-                           let aisles = groceryData["aisles"] as? [String: [String]] {
-                            collectedGrocery = GroceryList(aisles: aisles)
+                        if let meta = data["meta"] as? [String: Any] {
+                            // Parse regular grocery list
+                            if let groceryData = meta["grocery"] as? [String: Any],
+                               let aisles = groceryData["aisles"] as? [String: [String]] {
+                                collectedGrocery = GroceryList(aisles: aisles)
+                            }
+
+                            // Parse pantry-filtered grocery list
+                            if let missingGroceryData = meta["missing_grocery"] as? [String: Any],
+                               let aisles = missingGroceryData["aisles"] as? [String: [String]] {
+                                collectedMissingGrocery = GroceryList(aisles: aisles)
+                            }
                         }
 
                         // TODO: Parse meals from meta if backend provides structured meal data
@@ -136,7 +145,7 @@ final class AssistClient: ObservableObject {
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
                     // Stream complete, return results
-                    completion(.success((planText: planText, meals: collectedMeals, grocery: collectedGrocery)))
+                    completion(.success((planText: planText, meals: collectedMeals, grocery: collectedGrocery, missingGrocery: collectedMissingGrocery)))
                 default:
                     break
                 }

@@ -91,6 +91,26 @@ struct ProfileView: View {
                                 }
                                 .padding(.vertical, DS.Spacing.xs)
                             }
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Pantry
+                            NavigationLink(destination: PantryView()) {
+                                HStack {
+                                    Image(systemName: "basket.fill")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 20))
+                                    Text("Pantry & Kitchen")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                        .font(.system(size: 14))
+                                }
+                                .padding(.vertical, DS.Spacing.xs)
+                            }
                         }
                     }
 

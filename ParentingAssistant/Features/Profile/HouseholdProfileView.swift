@@ -179,7 +179,7 @@ struct HouseholdProfileView: View {
             do {
                 let profile = try await profileClient.fetchProfile()
                 await MainActor.run {
-                    self.household = profile.household
+                    self.household = profile.household ?? HouseholdProfile()
                     self.isLoading = false
                 }
             } catch {

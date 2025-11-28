@@ -54,6 +54,13 @@ struct QuotaExceededData: Codable {
 struct MealPlanResponse: Codable {
     let days: [MealPlanDay]
     let grocery: GroceryList?
+    let missingGrocery: GroceryList?  // Pantry-filtered grocery list
+
+    enum CodingKeys: String, CodingKey {
+        case days
+        case grocery
+        case missingGrocery = "missing_grocery"
+    }
 }
 
 struct MealPlanDay: Codable, Identifiable {

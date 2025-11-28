@@ -5,6 +5,7 @@ struct HomeView: View {
     @State private var navigateToBedtime = false
     @State private var navigateToChores = false
     @State private var navigateToSaved = false
+    @State private var navigateToPantry = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +38,48 @@ struct HomeView: View {
                         }
                     }
 
+                    // Kitchen & Meals Section
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        Text("Kitchen & Meals")
+                            .font(DS.Typography.subtitle.font)
+                            .foregroundColor(DS.Colors.textPrimary)
+                            .padding(.top, DS.Spacing.md)
+
+                        HStack(spacing: DS.Spacing.md) {
+                            // Pantry button
+                            Button(action: { navigateToPantry = true }) {
+                                VStack(spacing: DS.Spacing.xs) {
+                                    Image(systemName: "basket.fill")
+                                        .font(.system(size: 28))
+                                        .foregroundColor(DS.Colors.primary)
+                                    Text("Pantry")
+                                        .font(DS.Typography.caption.font)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(DS.Spacing.md)
+                                .background(DS.Colors.surface)
+                                .cornerRadius(DS.Radius.md)
+                            }
+
+                            // Saved Meals button
+                            Button(action: { navigateToSaved = true }) {
+                                VStack(spacing: DS.Spacing.xs) {
+                                    Image(systemName: "bookmark.fill")
+                                        .font(.system(size: 28))
+                                        .foregroundColor(DS.Colors.primary)
+                                    Text("Saved")
+                                        .font(DS.Typography.caption.font)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(DS.Spacing.md)
+                                .background(DS.Colors.surface)
+                                .cornerRadius(DS.Radius.md)
+                            }
+                        }
+                    }
+
                     // Summary Card - matches Figma text
                     DSCard(title: "This week") {
                         Text("You have 3 saved meal plans and 2 bedtime routines.")
@@ -61,6 +104,9 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $navigateToSaved) {
                 SavedArtifactsView()
+            }
+            .navigationDestination(isPresented: $navigateToPantry) {
+                PantryView()
             }
         }
     }

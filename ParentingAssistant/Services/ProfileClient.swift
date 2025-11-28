@@ -153,4 +153,116 @@ final class ProfileClient: ObservableObject {
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
+
+    // MARK: - Pantry Management
+
+    /// Fetch the user's pantry from the profile
+    /// - Returns: Pantry object with items and last updated time
+    /// - Throws: Error if fetch fails or user not authenticated
+    func fetchPantry() async throws -> Pantry {
+        let profile = try await fetchProfile()
+
+        // Convert from server format if pantry exists
+        if let pantryData = profile.pantry {
+            // Convert from AnyCodable to regular dictionary
+            var pantryDict: [String: Any] = [:]
+            for (key, value) in pantryData {
+                pantryDict[key] = value.value
+            }
+            return Pantry.fromServerFormat(pantryDict)
+        } else {
+            // Return empty pantry if none exists
+            return Pantry(items: [], lastUpdated: nil)
+        }
+    }
+
+    /// Update the user's pantry in the profile
+    /// - Parameter pantry: Updated pantry with items
+    /// - Returns: Updated Pantry object
+    /// - Throws: Error if update fails or user not authenticated
+    func updatePantry(_ pantry: Pantry) async throws -> Pantry {
+        guard userId != nil else {
+            throw NSError(domain: "ProfileClient", code: 401,
+                         userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])
+        }
+
+        // Convert pantry to server format
+        let pantryServerData = pantry.toServerFormat()
+        print("ProfileClient: Updating pantry with \(pantry.items.count) items")
+        print("ProfileClient: Server data being sent: \(pantryServerData)")
+
+        // Create a proper dictionary structure for pantry
+        var pantryData: [String: AnyCodable] = [:]
+
+        // Handle items specially to ensure they're encoded as objects
+        if let items = pantryServerData["items"] as? [[String: Any]] {
+            let itemsAnyCodable = items.map { itemDict -> AnyCodable in
+                // Convert each item dictionary to AnyCodable
+                var item: [String: AnyCodable] = [:]
+                for (key, value) in itemDict {
+                    item[key] = AnyCodable(value)
+                }
+                return AnyCodable(item)
+            }
+            pantryData["items"] = AnyCodable(itemsAnyCodable)
+        }
+
+        // Add last_updated if present
+        if let lastUpdated = pantryServerData["last_updated"] {
+            pantryData["last_updated"] = AnyCodable(lastUpdated)
+        }
+
+        // Create update request with pantry field
+        let request = ProfileUpdateRequest(pantry: pantryData)
+
+        // Debug: Log the JSON being sent
+        if let jsonData = try? JSONEncoder().encode(request),
+           let jsonString = String(data: jsonData, encoding: .utf8) {
+            print("ProfileClient: JSON being sent to server: \(jsonString)")
+        }
+
+        let apiClient = APIClient(jwt: jwt)
+        let urlRequest = try apiClient.makeRequest(
+            path: "/v1/memory/profile",
+            method: "PATCH",
+            body: request
+        )
+
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+
+        // Debug: Log raw response for pantry update
+        if let responseString = String(data: data, encoding: .utf8) {
+            print("ProfileClient: Raw server response: \(responseString)")
+        }
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NSError(domain: "ProfileClient", code: 500,
+                         userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
+        }
+
+        try APIClient.handleHTTP(httpResponse, data: data)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let updatedProfile = try decoder.decode(UserProfileDTO.self, from: data)
+
+        // Convert back from server format
+        if let updatedPantryData = updatedProfile.pantry {
+            print("ProfileClient: Raw pantry data from server: \(updatedPantryData)")
+
+            // Convert from AnyCodable to regular dictionary
+            var pantryDict: [String: Any] = [:]
+            for (key, value) in updatedPantryData {
+                pantryDict[key] = value.value
+            }
+
+            print("ProfileClient: Converted pantry dict: \(pantryDict)")
+            let updatedPantry = Pantry.fromServerFormat(pantryDict)
+            print("ProfileClient: Received updated pantry with \(updatedPantry.items.count) items")
+            return updatedPantry
+        } else {
+            print("ProfileClient: No pantry data in response")
+            return Pantry(items: [], lastUpdated: nil)
+        }
+    }
 }
