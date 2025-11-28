@@ -7,6 +7,26 @@ struct HouseholdProfile: Codable {
     var adults: [Adult] = []
     var kids: [Kid] = []
     var notes: String?
+
+    // Custom decoder to handle missing fields
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.adults = try container.decodeIfPresent([Adult].self, forKey: .adults) ?? []
+        self.kids = try container.decodeIfPresent([Kid].self, forKey: .kids) ?? []
+        self.notes = try container.decodeIfPresent(String.self, forKey: .notes)
+    }
+
+    init(adults: [Adult] = [], kids: [Kid] = [], notes: String? = nil) {
+        self.adults = adults
+        self.kids = kids
+        self.notes = notes
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case adults
+        case kids
+        case notes
+    }
 }
 
 /// Adult member of the household
@@ -79,7 +99,7 @@ struct UserProfileDTO: Codable {
     var userId: Int
     var consentAI: Bool
     var consentAnalytics: Bool
-    var household: HouseholdProfile
+    var household: HouseholdProfile?
     var pantry: [String: AnyCodable]?
     var schedule: [String: AnyCodable]?
     var preferences: [String: AnyCodable]?
