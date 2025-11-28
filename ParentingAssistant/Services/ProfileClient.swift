@@ -164,7 +164,12 @@ final class ProfileClient: ObservableObject {
 
         // Convert from server format if pantry exists
         if let pantryData = profile.pantry {
-            return Pantry.fromServerFormat(pantryData)
+            // Convert from AnyCodable to regular dictionary
+            var pantryDict: [String: Any] = [:]
+            for (key, value) in pantryData {
+                pantryDict[key] = value.value
+            }
+            return Pantry.fromServerFormat(pantryDict)
         } else {
             // Return empty pantry if none exists
             return Pantry(items: [], lastUpdated: nil)
@@ -184,6 +189,7 @@ final class ProfileClient: ObservableObject {
         // Convert pantry to server format
         let pantryServerData = pantry.toServerFormat()
         print("ProfileClient: Updating pantry with \(pantry.items.count) items")
+        print("ProfileClient: Server data being sent: \(pantryServerData)")
 
         // Convert to AnyCodable
         var pantryData: [String: AnyCodable] = [:]
@@ -216,7 +222,16 @@ final class ProfileClient: ObservableObject {
 
         // Convert back from server format
         if let updatedPantryData = updatedProfile.pantry {
-            let updatedPantry = Pantry.fromServerFormat(updatedPantryData)
+            print("ProfileClient: Raw pantry data from server: \(updatedPantryData)")
+
+            // Convert from AnyCodable to regular dictionary
+            var pantryDict: [String: Any] = [:]
+            for (key, value) in updatedPantryData {
+                pantryDict[key] = value.value
+            }
+
+            print("ProfileClient: Converted pantry dict: \(pantryDict)")
+            let updatedPantry = Pantry.fromServerFormat(pantryDict)
             print("ProfileClient: Received updated pantry with \(updatedPantry.items.count) items")
             return updatedPantry
         } else {

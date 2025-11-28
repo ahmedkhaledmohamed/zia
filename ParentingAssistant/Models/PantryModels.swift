@@ -85,13 +85,24 @@ struct Pantry: Codable {
     // Helper to create from server format
     static func fromServerFormat(_ dict: [String: Any]) -> Pantry {
         var pantry = Pantry()
+        print("Pantry.fromServerFormat: Input dict keys: \(dict.keys)")
 
         if let itemsArray = dict["items"] as? [[String: Any]] {
+            print("Pantry.fromServerFormat: Found \(itemsArray.count) items in array")
             pantry.items = itemsArray.compactMap { itemDict in
-                guard let name = itemDict["name"] as? String else { return nil }
+                guard let name = itemDict["name"] as? String else {
+                    print("Pantry.fromServerFormat: Skipping item with no name: \(itemDict)")
+                    return nil
+                }
                 let quantity = itemDict["quantity"] as? Double
                 let unit = itemDict["unit"] as? String
                 return PantryItem(name: name, quantity: quantity, unit: unit)
+            }
+        } else {
+            print("Pantry.fromServerFormat: No items array found or wrong type")
+            // Try to handle AnyCodable wrapper
+            if let itemsAnyCodable = dict["items"] {
+                print("Pantry.fromServerFormat: items exists but is type: \(type(of: itemsAnyCodable))")
             }
         }
 
