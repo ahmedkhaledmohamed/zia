@@ -59,7 +59,7 @@ struct HomeView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(DS.Spacing.md)
                                 .background(DS.Colors.surface)
-                                .cornerRadius(DS.CornerRadius.md)
+                                .cornerRadius(DS.Radius.md)
                             }
 
                             // Saved Meals button
@@ -75,7 +75,7 @@ struct HomeView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(DS.Spacing.md)
                                 .background(DS.Colors.surface)
-                                .cornerRadius(DS.CornerRadius.md)
+                                .cornerRadius(DS.Radius.md)
                             }
                         }
                     }
