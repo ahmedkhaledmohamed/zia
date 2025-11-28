@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Main tab-based navigation for the app
-/// Contains 4 tabs: Home, Chat, Pantry, and Profile
+/// Contains 3 tabs: Home, Chat, and Profile
 struct RootView: View {
     @State private var selectedTab = 0  // Start on Home tab
 
@@ -19,17 +19,11 @@ struct RootView: View {
                 }
                 .tag(1)
 
-            PantryView()
-            .tabItem {
-                Label("Pantry", systemImage: "basket.fill")
-            }
-            .tag(2)
-
             ProfileView()
                 .tabItem {
                     Label("Profile", systemImage: "person.fill")
                 }
-                .tag(3)
+                .tag(2)
         }
         .tint(DS.Colors.primary)
     }
