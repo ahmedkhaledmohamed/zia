@@ -200,6 +200,12 @@ final class ProfileClient: ObservableObject {
         // Create update request with pantry field
         let request = ProfileUpdateRequest(pantry: pantryData)
 
+        // Debug: Log the JSON being sent
+        if let jsonData = try? JSONEncoder().encode(request),
+           let jsonString = String(data: jsonData, encoding: .utf8) {
+            print("ProfileClient: JSON being sent to server: \(jsonString)")
+        }
+
         let apiClient = APIClient(jwt: jwt)
         let urlRequest = try apiClient.makeRequest(
             path: "/v1/memory/profile",
@@ -208,6 +214,11 @@ final class ProfileClient: ObservableObject {
         )
 
         let (data, response) = try await URLSession.shared.data(for: urlRequest)
+
+        // Debug: Log raw response for pantry update
+        if let responseString = String(data: data, encoding: .utf8) {
+            print("ProfileClient: Raw server response: \(responseString)")
+        }
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw NSError(domain: "ProfileClient", code: 500,
