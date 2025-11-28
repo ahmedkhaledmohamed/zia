@@ -191,10 +191,25 @@ final class ProfileClient: ObservableObject {
         print("ProfileClient: Updating pantry with \(pantry.items.count) items")
         print("ProfileClient: Server data being sent: \(pantryServerData)")
 
-        // Convert to AnyCodable
+        // Create a proper dictionary structure for pantry
         var pantryData: [String: AnyCodable] = [:]
-        for (key, value) in pantryServerData {
-            pantryData[key] = AnyCodable(value)
+
+        // Handle items specially to ensure they're encoded as objects
+        if let items = pantryServerData["items"] as? [[String: Any]] {
+            let itemsAnyCodable = items.map { itemDict -> AnyCodable in
+                // Convert each item dictionary to AnyCodable
+                var item: [String: AnyCodable] = [:]
+                for (key, value) in itemDict {
+                    item[key] = AnyCodable(value)
+                }
+                return AnyCodable(item)
+            }
+            pantryData["items"] = AnyCodable(itemsAnyCodable)
+        }
+
+        // Add last_updated if present
+        if let lastUpdated = pantryServerData["last_updated"] {
+            pantryData["last_updated"] = AnyCodable(lastUpdated)
         }
 
         // Create update request with pantry field
