@@ -2,17 +2,30 @@
 Usage tracking API endpoints.
 
 Provides token usage and cost statistics for users and admins.
+Updated for Step 39: Added user usage summary with tier information.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Dict, Any
 from pydantic import BaseModel
 
 from gateway.db.session import SessionLocal
 from gateway.db.models import AgentRun, User
+from gateway.auth.dependencies import get_current_user
+from gateway.services.usage_summary import (
+    get_user_usage_summary,
+    get_usage_trends,
+    get_all_users_usage_summary,
+    get_user_tier,
+    USAGE_TIERS,
+    DEFAULT_TIER
+)
+from gateway.observability.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter(tags=["usage"])
 
@@ -47,6 +60,100 @@ class AdminStats(BaseModel):
     total_cost_usd: float
     top_users: list[dict]
     models_breakdown: dict
+
+
+@router.get("/summary")
+async def get_usage_summary(
+    period_days: int = Query(default=30, ge=1, le=365, description="Number of days to look back"),
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    Get usage summary for the authenticated user (Step 39).
+
+    Returns:
+        - total_requests: Total API requests in period
+        - total_tokens: Total tokens consumed
+        - total_cost_cents: Total estimated cost in cents
+        - by_intent: Breakdown by intent (meals, routines, chores, generic)
+        - tier: User's current tier (informational)
+        - tier_info: Tier details including limits
+        - remaining_requests: Requests remaining in tier
+        - remaining_cost_cents: Budget remaining in tier
+        - request_usage_percent: Percentage of tier requests used
+        - cost_usage_percent: Percentage of tier budget used
+        - first_seen: First activity in period
+        - last_seen: Most recent activity in period
+    """
+    try:
+        logger.info(f"Getting usage summary for user {user_id}, period={period_days} days")
+
+        summary = get_user_usage_summary(
+            db=db,
+            user_id=user_id,
+            period_days=period_days
+        )
+
+        return summary
+
+    except Exception as e:
+        logger.error(f"Error getting usage summary for user {user_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve usage summary")
+
+
+@router.get("/trends")
+async def get_usage_trends_endpoint(
+    period_days: int = Query(default=30, ge=1, le=365, description="Number of days to look back"),
+    bucket_size_days: int = Query(default=1, ge=1, le=30, description="Bucket size in days (1=daily, 7=weekly)"),
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    Get usage trends over time for the authenticated user (Step 39).
+
+    Returns time-series data bucketed by day/week showing requests, tokens, and costs.
+    """
+    try:
+        logger.info(f"Getting usage trends for user {user_id}, period={period_days} days, bucket={bucket_size_days}")
+
+        trends = get_usage_trends(
+            db=db,
+            user_id=user_id,
+            period_days=period_days,
+            bucket_size_days=bucket_size_days
+        )
+
+        return trends
+
+    except Exception as e:
+        logger.error(f"Error getting usage trends for user {user_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve usage trends")
+
+
+@router.get("/tier")
+async def get_tier_info(
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    Get tier information for the authenticated user (Step 39).
+
+    Returns the user's current tier and available tiers.
+    Note: During beta, all users are on the free tier.
+    """
+    try:
+        current_tier = get_user_tier(user_id, db)
+
+        return {
+            "current_tier": current_tier,
+            "current_tier_info": USAGE_TIERS.get(current_tier, USAGE_TIERS[DEFAULT_TIER]),
+            "available_tiers": USAGE_TIERS,
+            "note": "All users are currently on the free beta tier. Premium tiers coming soon!"
+        }
+
+    except Exception as e:
+        logger.error(f"Error getting tier info for user {user_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve tier information")
 
 
 @router.get("/users/{user_id}/usage")
