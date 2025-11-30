@@ -111,6 +111,26 @@ struct ProfileView: View {
                                 }
                                 .padding(.vertical, DS.Spacing.xs)
                             }
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Usage & Account (Step 39)
+                            NavigationLink(destination: UsageView()) {
+                                HStack {
+                                    Image(systemName: "chart.bar.fill")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 20))
+                                    Text("Usage & Account")
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                        .font(.system(size: 14))
+                                }
+                                .padding(.vertical, DS.Spacing.xs)
+                            }
                         }
                     }
 

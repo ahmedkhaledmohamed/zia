@@ -27,6 +27,9 @@
 		FA2D030E2ED8EDB300248272 /* PantryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D030D2ED8EDB300248272 /* PantryModels.swift */; };
 		FA2D03122ED8EDC600248272 /* PantryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D030F2ED8EDC600248272 /* PantryView.swift */; };
 		FA2D03132ED8EDC600248272 /* PantryVM.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03102ED8EDC600248272 /* PantryVM.swift */; };
+		FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03142EDA7DE800248272 /* UsageView.swift */; };
+		FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03172EDA7E0100248272 /* UsageClient.swift */; };
+		FA2D031A2EDA7E2B00248272 /* UsageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03192EDA7E2B00248272 /* UsageModels.swift */; };
 		FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */; };
 		FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */; };
 		FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B12EBA51FD00B15D19 /* Notifications.swift */; };
@@ -71,6 +74,9 @@
 		FA2D030D2ED8EDB300248272 /* PantryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryModels.swift; sourceTree = "<group>"; };
 		FA2D030F2ED8EDC600248272 /* PantryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryView.swift; sourceTree = "<group>"; };
 		FA2D03102ED8EDC600248272 /* PantryVM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PantryVM.swift; sourceTree = "<group>"; };
+		FA2D03142EDA7DE800248272 /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
+		FA2D03172EDA7E0100248272 /* UsageClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageClient.swift; sourceTree = "<group>"; };
+		FA2D03192EDA7E2B00248272 /* UsageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageModels.swift; sourceTree = "<group>"; };
 		FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		FA8222B12EBA51FD00B15D19 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
@@ -149,6 +155,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FA2D03172EDA7E0100248272 /* UsageClient.swift */,
 				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */,
 				FA2D030B2ED6014A00248272 /* TokenRefreshService.swift */,
 				FA2D03052ED150A300248272 /* ProfileClient.swift */,
@@ -168,6 +175,7 @@
 		AA0005000000000000000006 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FA2D03192EDA7E2B00248272 /* UsageModels.swift */,
 				FA2D030D2ED8EDB300248272 /* PantryModels.swift */,
 				FA2D03032ED1508E00248272 /* ProfileModels.swift */,
 				FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */,
@@ -184,6 +192,7 @@
 		AA0005000000000000000007 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				FA2D03152EDA7DE800248272 /* Settings */,
 				FA2D03112ED8EDC600248272 /* Pantry */,
 				FA8331C02ECC054600560F8C /* Profile */,
 				FA8331B92ECBE6A400560F8C /* SavedArtifacts */,
@@ -220,6 +229,14 @@
 				FA2D03102ED8EDC600248272 /* PantryVM.swift */,
 			);
 			path = Pantry;
+			sourceTree = "<group>";
+		};
+		FA2D03152EDA7DE800248272 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				FA2D03142EDA7DE800248272 /* UsageView.swift */,
+			);
+			path = Settings;
 			sourceTree = "<group>";
 		};
 		FA8222AB2EBA51EB00B15D19 /* Chores */ = {
@@ -373,12 +390,15 @@
 				FA8331B72ECBE64F00560F8C /* ArtifactsClient.swift in Sources */,
 				FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */,
 				FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */,
+				FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */,
+				FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
 				FA2D03062ED150A300248272 /* ProfileClient.swift in Sources */,
 				AA0001000000000000000005 /* APIClient.swift in Sources */,
 				AA0001000000000000000006 /* SSEClient.swift in Sources */,
 				FA8331B32ECB8D5A00560F8C /* AssistModels.swift in Sources */,
+				FA2D031A2EDA7E2B00248272 /* UsageModels.swift in Sources */,
 				FA2D03122ED8EDC600248272 /* PantryView.swift in Sources */,
 				FA2D03132ED8EDC600248272 /* PantryVM.swift in Sources */,
 				FA8222B62EBA520B00B15D19 /* RoutinesModels.swift in Sources */,
