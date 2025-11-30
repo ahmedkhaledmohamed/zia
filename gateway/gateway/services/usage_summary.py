@@ -1,0 +1,362 @@
+"""
+Usage tracking and summary service for Step 39.
+
+This module provides functions to aggregate user usage data including:
+- Total requests, tokens, and costs
+- Per-intent breakdown
+- Time-based filtering
+- Tier information (informational only, not enforced)
+"""
+from typing import Dict, Any, Optional, List
+from datetime import datetime, timedelta
+from sqlalchemy.orm import Session
+from sqlalchemy import func, and_
+
+from gateway.db.models import AgentRun, User
+from gateway.observability.logging import get_logger
+
+logger = get_logger(__name__)
+
+# Usage tiers configuration (informational only, not enforced)
+USAGE_TIERS = {
+    "free": {
+        "display_name": "Free Beta",
+        "max_requests": 200,
+        "max_cost_cents": 500,
+        "description": "Free tier with generous limits during beta"
+    },
+    "founder": {
+        "display_name": "Founder",
+        "max_requests": 999999,
+        "max_cost_cents": 999999,
+        "description": "Unlimited usage for early supporters"
+    },
+    "premium": {
+        "display_name": "Premium",
+        "max_requests": 1000,
+        "max_cost_cents": 2500,
+        "description": "Premium tier with higher limits"
+    }
+}
+
+# Default tier for all users (during beta)
+DEFAULT_TIER = "free"
+
+
+def get_user_tier(user_id: int, db: Session = None) -> str:
+    """
+    Get the usage tier for a user.
+
+    For now, returns DEFAULT_TIER for all users.
+    In the future, this could check user profiles or subscriptions.
+
+    Args:
+        user_id: User ID
+        db: Database session (optional, for future use)
+
+    Returns:
+        Tier name (e.g., "free", "founder")
+    """
+    # TODO: In future, check user profile for tier preference
+    # For now, everyone gets the same tier during beta
+    return DEFAULT_TIER
+
+
+def get_intent_from_graph(graph: str) -> str:
+    """
+    Map graph/mode to a user-friendly intent name.
+
+    Args:
+        graph: The graph/mode from AgentRun
+
+    Returns:
+        Intent name (meals, routines, chores, generic)
+    """
+    # Map various graph names to intents
+    intent_map = {
+        "meals": "meals",
+        "meal": "meals",
+        "meal_planning": "meals",
+        "meal_planner": "meals",
+        "routines": "routines",
+        "routine": "routines",
+        "bedtime": "routines",
+        "bedtime_routine": "routines",
+        "chores": "chores",
+        "chore": "chores",
+        "household": "chores",
+        "generic": "generic",
+        "chat": "generic",
+        "general": "generic",
+    }
+
+    # Try exact match first
+    if graph in intent_map:
+        return intent_map[graph]
+
+    # Try lowercase match
+    graph_lower = graph.lower()
+    if graph_lower in intent_map:
+        return intent_map[graph_lower]
+
+    # Try partial match
+    for key in intent_map:
+        if key in graph_lower or graph_lower in key:
+            return intent_map[key]
+
+    # Default to generic
+    return "generic"
+
+
+def get_user_usage_summary(
+    db: Session,
+    user_id: int,
+    period_days: int = 30
+) -> Dict[str, Any]:
+    """
+    Get usage summary for a user over a time period.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        period_days: Number of days to look back (default 30)
+
+    Returns:
+        Dictionary with usage summary including:
+        - total_requests
+        - total_tokens
+        - total_cost_cents
+        - by_intent breakdown
+        - tier information
+    """
+    try:
+        # Calculate date range
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=period_days)
+
+        # Query all runs for the user in the time period
+        runs = db.query(AgentRun).filter(
+            and_(
+                AgentRun.user_id == user_id,
+                AgentRun.created_at >= start_date,
+                AgentRun.created_at <= end_date
+            )
+        ).all()
+
+        # Initialize aggregates
+        total_requests = len(runs)
+        total_tokens = 0
+        total_cost_cents = 0
+        by_intent: Dict[str, Dict[str, Any]] = {}
+
+        # Get first and last seen times
+        first_seen = None
+        last_seen = None
+
+        # Aggregate data
+        for run in runs:
+            # Update totals
+            total_tokens += run.total_tokens or 0
+            total_cost_cents += run.cost_cents or 0
+
+            # Track first/last seen
+            if not first_seen or run.created_at < first_seen:
+                first_seen = run.created_at
+            if not last_seen or run.created_at > last_seen:
+                last_seen = run.created_at
+
+            # Aggregate by intent
+            intent = get_intent_from_graph(run.graph)
+            if intent not in by_intent:
+                by_intent[intent] = {
+                    "requests": 0,
+                    "tokens": 0,
+                    "cost_cents": 0
+                }
+
+            by_intent[intent]["requests"] += 1
+            by_intent[intent]["tokens"] += run.total_tokens or 0
+            by_intent[intent]["cost_cents"] += run.cost_cents or 0
+
+        # Get tier information
+        tier = get_user_tier(user_id, db)
+        tier_info = USAGE_TIERS.get(tier, USAGE_TIERS[DEFAULT_TIER])
+
+        # Calculate remaining allowances
+        remaining_requests = max(0, tier_info["max_requests"] - total_requests)
+        remaining_cost_cents = max(0, tier_info["max_cost_cents"] - total_cost_cents)
+
+        # Calculate usage percentages
+        request_usage_percent = min(100, (total_requests / tier_info["max_requests"] * 100)) if tier_info["max_requests"] > 0 else 0
+        cost_usage_percent = min(100, (total_cost_cents / tier_info["max_cost_cents"] * 100)) if tier_info["max_cost_cents"] > 0 else 0
+
+        # Build response
+        response = {
+            "user_id": user_id,
+            "period_days": period_days,
+            "period_start": start_date.isoformat(),
+            "period_end": end_date.isoformat(),
+            "total_requests": total_requests,
+            "total_tokens": total_tokens,
+            "total_cost_cents": total_cost_cents,
+            "by_intent": by_intent,
+            "tier": tier,
+            "tier_info": {
+                "name": tier,
+                "display_name": tier_info["display_name"],
+                "max_requests": tier_info["max_requests"],
+                "max_cost_cents": tier_info["max_cost_cents"],
+                "description": tier_info["description"]
+            },
+            "remaining_requests": remaining_requests,
+            "remaining_cost_cents": remaining_cost_cents,
+            "request_usage_percent": round(request_usage_percent, 1),
+            "cost_usage_percent": round(cost_usage_percent, 1),
+            "first_seen": first_seen.isoformat() if first_seen else None,
+            "last_seen": last_seen.isoformat() if last_seen else None
+        }
+
+        return response
+
+    except Exception as e:
+        logger.error(f"Error getting usage summary for user {user_id}: {e}")
+        # Return empty stats on error
+        return {
+            "user_id": user_id,
+            "period_days": period_days,
+            "total_requests": 0,
+            "total_tokens": 0,
+            "total_cost_cents": 0,
+            "by_intent": {},
+            "tier": DEFAULT_TIER,
+            "tier_info": USAGE_TIERS[DEFAULT_TIER],
+            "remaining_requests": USAGE_TIERS[DEFAULT_TIER]["max_requests"],
+            "remaining_cost_cents": USAGE_TIERS[DEFAULT_TIER]["max_cost_cents"],
+            "request_usage_percent": 0,
+            "cost_usage_percent": 0,
+            "first_seen": None,
+            "last_seen": None,
+            "error": str(e)
+        }
+
+
+def get_usage_trends(
+    db: Session,
+    user_id: int,
+    period_days: int = 30,
+    bucket_size_days: int = 1
+) -> Dict[str, Any]:
+    """
+    Get usage trends over time, bucketed by day/week/month.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        period_days: Number of days to look back
+        bucket_size_days: Size of each bucket (1=daily, 7=weekly)
+
+    Returns:
+        Dictionary with time-series data
+    """
+    try:
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=period_days)
+
+        # Query runs grouped by date
+        query = db.query(
+            func.date_trunc('day', AgentRun.created_at).label('date'),
+            func.count(AgentRun.id).label('requests'),
+            func.sum(AgentRun.total_tokens).label('tokens'),
+            func.sum(AgentRun.cost_cents).label('cost_cents')
+        ).filter(
+            and_(
+                AgentRun.user_id == user_id,
+                AgentRun.created_at >= start_date,
+                AgentRun.created_at <= end_date
+            )
+        ).group_by(
+            func.date_trunc('day', AgentRun.created_at)
+        ).order_by(
+            func.date_trunc('day', AgentRun.created_at)
+        ).all()
+
+        # Format results
+        trends = []
+        for row in query:
+            trends.append({
+                "date": row.date.isoformat() if row.date else None,
+                "requests": row.requests or 0,
+                "tokens": row.tokens or 0,
+                "cost_cents": row.cost_cents or 0
+            })
+
+        return {
+            "user_id": user_id,
+            "period_days": period_days,
+            "bucket_size_days": bucket_size_days,
+            "trends": trends
+        }
+
+    except Exception as e:
+        logger.error(f"Error getting usage trends for user {user_id}: {e}")
+        return {
+            "user_id": user_id,
+            "period_days": period_days,
+            "bucket_size_days": bucket_size_days,
+            "trends": [],
+            "error": str(e)
+        }
+
+
+def get_all_users_usage_summary(
+    db: Session,
+    period_days: int = 30,
+    limit: int = 100
+) -> List[Dict[str, Any]]:
+    """
+    Get usage summary for all users (admin function).
+
+    Args:
+        db: Database session
+        period_days: Number of days to look back
+        limit: Maximum number of users to return
+
+    Returns:
+        List of usage summaries sorted by total_cost_cents
+    """
+    try:
+        end_date = datetime.utcnow()
+        start_date = end_date - timedelta(days=period_days)
+
+        # Query aggregated data for all users
+        query = db.query(
+            AgentRun.user_id,
+            func.count(AgentRun.id).label('total_requests'),
+            func.sum(AgentRun.total_tokens).label('total_tokens'),
+            func.sum(AgentRun.cost_cents).label('total_cost_cents')
+        ).filter(
+            and_(
+                AgentRun.created_at >= start_date,
+                AgentRun.created_at <= end_date
+            )
+        ).group_by(
+            AgentRun.user_id
+        ).order_by(
+            func.sum(AgentRun.cost_cents).desc()
+        ).limit(limit).all()
+
+        summaries = []
+        for row in query:
+            summaries.append({
+                "user_id": row.user_id,
+                "total_requests": row.total_requests or 0,
+                "total_tokens": row.total_tokens or 0,
+                "total_cost_cents": row.total_cost_cents or 0,
+                "tier": get_user_tier(row.user_id, db)
+            })
+
+        return summaries
+
+    except Exception as e:
+        logger.error(f"Error getting all users usage summary: {e}")
+        return []
