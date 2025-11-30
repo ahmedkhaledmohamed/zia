@@ -27,7 +27,7 @@ from gateway.observability.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter(tags=["usage"])
+router = APIRouter(prefix="/usage", tags=["usage"])
 
 
 def get_db():
