@@ -143,11 +143,24 @@ async def get_tier_info(
     """
     try:
         current_tier = get_user_tier(user_id, db)
+        tier_data = USAGE_TIERS.get(current_tier, USAGE_TIERS[DEFAULT_TIER])
+
+        # Build current tier info with name field for iOS compatibility
+        current_tier_info = {
+            "name": current_tier,
+            **tier_data
+        }
+
+        # Build available tiers with name field in each
+        available_tiers = {
+            tier_name: {"name": tier_name, **tier_info}
+            for tier_name, tier_info in USAGE_TIERS.items()
+        }
 
         return {
             "current_tier": current_tier,
-            "current_tier_info": USAGE_TIERS.get(current_tier, USAGE_TIERS[DEFAULT_TIER]),
-            "available_tiers": USAGE_TIERS,
+            "current_tier_info": current_tier_info,
+            "available_tiers": available_tiers,
             "note": "All users are currently on the free beta tier. Premium tiers coming soon!"
         }
 
