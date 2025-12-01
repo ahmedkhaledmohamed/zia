@@ -7,7 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */; };
 		835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */; };
+		9F5625FADF19845F7C7A9A56 /* OnboardingFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */; };
 		AA0001000000000000000001 /* ParentingAssistantApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000001 /* ParentingAssistantApp.swift */; };
 		AA0001000000000000000002 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000002 /* AppConfig.swift */; };
 		AA0001000000000000000003 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000003 /* Keychain.swift */; };
@@ -53,6 +55,7 @@
 
 /* Begin PBXFileReference section */
 		026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
 		AA0002000000000000000001 /* ParentingAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingAssistantApp.swift; sourceTree = "<group>"; };
 		AA0002000000000000000002 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		AA0002000000000000000003 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
@@ -67,6 +70,7 @@
 		AA0002000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0002000000000000000017 /* ParentingAssistant.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ParentingAssistant.entitlements; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* ParentingAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ParentingAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingViewModel.swift; sourceTree = "<group>"; };
 		FA2D03032ED1508E00248272 /* ProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileModels.swift; sourceTree = "<group>"; };
 		FA2D03052ED150A300248272 /* ProfileClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileClient.swift; sourceTree = "<group>"; };
 		FA2D03072ED150B700248272 /* HouseholdProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdProfileView.swift; sourceTree = "<group>"; };
@@ -110,6 +114,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		819BCEE523006A57604427DA /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */,
+				C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */,
+			);
+			name = Onboarding;
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
 		AA0005000000000000000001 = {
 			isa = PBXGroup;
 			children = (
@@ -202,6 +216,7 @@
 				FA8331AD2ECAB70D00560F8C /* MealPlanner */,
 				FA8222AB2EBA51EB00B15D19 /* Chores */,
 				AA0005000000000000000009 /* Auth */,
+				819BCEE523006A57604427DA /* Onboarding */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -415,6 +430,8 @@
 				835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */,
 				FA2D030C2ED6014A00248272 /* TokenRefreshService.swift in Sources */,
 				B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */,
+				9F5625FADF19845F7C7A9A56 /* OnboardingFlowView.swift in Sources */,
+				1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

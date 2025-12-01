@@ -1,11 +1,22 @@
 import SwiftUI
 
 struct HomeView: View {
-    @State private var navigateToMeals = false
+    // Bindings for onboarding handoff navigation
+    @Binding var navigateToMeals: Bool
+    @Binding var navigateToRoutines: Bool
+
+    // Local navigation state
     @State private var navigateToBedtime = false
     @State private var navigateToChores = false
     @State private var navigateToSaved = false
     @State private var navigateToPantry = false
+
+    // Default initializer for standalone use
+    init(navigateToMeals: Binding<Bool> = .constant(false),
+         navigateToRoutines: Binding<Bool> = .constant(false)) {
+        self._navigateToMeals = navigateToMeals
+        self._navigateToRoutines = navigateToRoutines
+    }
 
     var body: some View {
         NavigationStack {
@@ -107,6 +118,10 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $navigateToPantry) {
                 PantryView()
+            }
+            // Onboarding handoff navigation
+            .navigationDestination(isPresented: $navigateToRoutines) {
+                BedtimeRoutineView()
             }
         }
     }
