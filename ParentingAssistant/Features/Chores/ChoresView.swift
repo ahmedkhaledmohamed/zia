@@ -20,47 +20,50 @@ struct ChoresView: View {
     @State private var scheduleDays: [ChoreScheduleDay] = []
     @State private var summary: String?
 
+    // User inputs - presets
+    @State private var selectedIntensity: String = "balanced"
+    @State private var selectedDays: String = "weekdays"
+    @State private var selectedFocus: String = "general"
+
+    // Preset options
+    private let intensityOptions: [(value: String, label: String)] = [
+        ("light", "Light Week"),
+        ("balanced", "Balanced"),
+        ("deep", "Deep Clean")
+    ]
+
+    private let daysOptions: [(value: String, label: String)] = [
+        ("weekdays", "Weekdays Only"),
+        ("full", "Full Week")
+    ]
+
+    private let focusOptions: [(value: String, label: String)] = [
+        ("general", "General Upkeep"),
+        ("kitchen", "Kitchen Focus"),
+        ("declutter", "Declutter"),
+        ("outdoor", "Outdoor Tasks")
+    ]
+
     // Notification reminder toggle
     @State private var choreReminderEnabled = false
     @State private var choreReminderTime = Date()
+
+    // Computed property
+    private var hasContent: Bool {
+        !scheduleDays.isEmpty || !planText.isEmpty
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Header
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        Text("Weekly Chore Chart")
-                            .font(DS.Typography.title.font)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        if scheduleDays.isEmpty && !isGenerating {
-                            Text("Generate a chore schedule to get started")
-                                .font(DS.Typography.body.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        } else if !scheduleDays.isEmpty {
-                            Text("This week's household tasks")
-                                .font(DS.Typography.body.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        }
-                    }
-                    .padding(.top, DS.Spacing.lg)
-
-                    // Loading indicator
-                    if isGenerating {
-                        HStack {
-                            ProgressView()
-                                .padding(.trailing, DS.Spacing.sm)
-                            Text(statusMessage.isEmpty ? "Generating schedule..." : statusMessage)
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(DS.Colors.textSecondary)
-                                .italic()
-                            Spacer()
-                        }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
-                    }
+                    FeatureHeaderView(
+                        icon: "checklist",
+                        iconColor: DS.Colors.accent,
+                        title: "Weekly Chores",
+                        subtitle: hasContent ? "This week's household tasks" : "Keep your home running smoothly"
+                    )
 
                     // Error message
                     if let error = errorMessage {
@@ -92,53 +95,111 @@ struct ChoresView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
-                    // Summary Card
-                    if let summary = summary {
-                        DSCard(title: "This Week") {
-                            Text(summary)
-                                .font(DS.Typography.body.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        }
-                    } else if !scheduleDays.isEmpty {
-                        // Auto-generate summary if not provided
-                        let totalTasks = scheduleDays.reduce(0) { $0 + $1.tasks.count }
-                        let uniqueAssignees = Set(scheduleDays.flatMap { $0.tasks.compactMap { $0.assignee } })
+                    // Empty state with presets
+                    if !hasContent && !isGenerating {
+                        // Presets section
+                        PresetSection(title: "Customize Your Schedule") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                                PresetChipGroup(
+                                    label: "Cleaning Intensity",
+                                    options: intensityOptions,
+                                    selection: $selectedIntensity
+                                )
 
-                        DSCard(title: "This Week") {
-                            Text("\(totalTasks) tasks across \(scheduleDays.count) days" +
-                                 (uniqueAssignees.isEmpty ? "" : " · \(uniqueAssignees.count) people involved"))
-                                .font(DS.Typography.body.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        }
-                    }
+                                PresetChipGroup(
+                                    label: "Days to Include",
+                                    options: daysOptions,
+                                    selection: $selectedDays
+                                )
 
-                    // Display plan text if available
-                    if !planText.isEmpty {
-                        DSCard(title: "Schedule Overview", subtitle: "Generated by AI") {
-                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                Text(planText)
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                    .lineLimit(nil)
+                                PresetChipGroup(
+                                    label: "Focus Area",
+                                    options: focusOptions,
+                                    selection: $selectedFocus
+                                )
                             }
                         }
+
+                        // Empty state with generate button
+                        FeatureEmptyStateView(
+                            icon: "checklist",
+                            iconColor: DS.Colors.accent,
+                            title: "Ready to Organize",
+                            description: "Generate a weekly chore schedule that divides tasks fairly and keeps your home tidy.",
+                            buttonTitle: "Generate Schedule",
+                            buttonIcon: "sparkles",
+                            isLoading: isGenerating
+                        ) {
+                            generateSchedule()
+                        }
                     }
 
-                    // Weekly Schedule - Day Cards
-                    if !scheduleDays.isEmpty {
-                        VStack(spacing: DS.Spacing.sm) {
-                            Text("Weekly Schedule")
-                                .font(DS.Typography.titleSmall)
-                                .foregroundColor(DS.Colors.textPrimary)
+                    // Loading indicator
+                    if isGenerating {
+                        HStack {
+                            ProgressView()
+                                .padding(.trailing, DS.Spacing.sm)
+                            Text(statusMessage.isEmpty ? "Creating your schedule..." : statusMessage)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+                                .italic()
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
 
-                            ForEach(scheduleDays) { day in
-                                ChoreDayCard(day: day)
+                    // Display content when available
+                    if hasContent {
+                        // Summary Card
+                        if let summary = summary {
+                            DSCard(title: "This Week") {
+                                Text(summary)
+                                    .font(DS.Typography.body.font)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                            }
+                        } else if !scheduleDays.isEmpty {
+                            // Auto-generate summary if not provided
+                            let totalTasks = scheduleDays.reduce(0) { $0 + $1.tasks.count }
+                            let uniqueAssignees = Set(scheduleDays.flatMap { $0.tasks.compactMap { $0.assignee } })
+
+                            DSCard(title: "This Week") {
+                                Text("\(totalTasks) tasks across \(scheduleDays.count) days" +
+                                     (uniqueAssignees.isEmpty ? "" : " · \(uniqueAssignees.count) people involved"))
+                                    .font(DS.Typography.body.font)
+                                    .foregroundColor(DS.Colors.textSecondary)
+                            }
+                        }
+
+                        // Display plan text if available
+                        if !planText.isEmpty {
+                            DSCard(title: "Schedule Overview", subtitle: "Generated by AI") {
+                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                    Text(planText)
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                        .lineLimit(nil)
+                                }
+                            }
+                        }
+
+                        // Weekly Schedule - Day Cards
+                        if !scheduleDays.isEmpty {
+                            VStack(spacing: DS.Spacing.sm) {
+                                Text("Weekly Schedule")
+                                    .font(DS.Typography.titleSmall)
+                                    .foregroundColor(DS.Colors.textPrimary)
+
+                                ForEach(scheduleDays) { day in
+                                    ChoreDayCard(day: day)
+                                }
                             }
                         }
                     }
 
                     // Reminder Toggle (show if we have a schedule)
-                    if !scheduleDays.isEmpty || !planText.isEmpty {
+                    if hasContent {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             // Time picker (always show)
                             HStack {
@@ -179,19 +240,8 @@ struct ChoresView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
-                    // Action Buttons
-                    if scheduleDays.isEmpty && planText.isEmpty {
-                        // Single primary button when no schedule exists
-                        DSButton(
-                            "Generate Chore Schedule",
-                            icon: "sparkles",
-                            style: .primary
-                        ) {
-                            generateSchedule()
-                        }
-                        .disabled(isGenerating)
-                        .padding(.top, DS.Spacing.sm)
-                    } else {
+                    // Action Buttons (only show when we have content)
+                    if hasContent {
                         // Horizontal row of actions when schedule exists
                         VStack(spacing: DS.Spacing.sm) {
                             HStack(spacing: DS.Spacing.sm) {
@@ -267,7 +317,38 @@ struct ChoresView: View {
         statusMessage = ""
         errorMessage = nil
 
-        let goal = "Create a weekly chore schedule for a family household"
+        // Build goal from preset selections
+        var goal = "Create a weekly chore schedule for a family household"
+
+        // Add intensity context
+        switch selectedIntensity {
+        case "light":
+            goal += " with light cleaning tasks only (quick daily tidying, minimal deep cleaning)"
+        case "deep":
+            goal += " with a focus on deep cleaning (thorough tasks, less frequent but more intensive)"
+        default: // balanced
+            goal += " with a balanced mix of quick daily tasks and deeper weekly cleaning"
+        }
+
+        // Add days context
+        switch selectedDays {
+        case "full":
+            goal += ". Include all 7 days of the week"
+        default: // weekdays
+            goal += ". Focus on weekdays only (Monday through Friday)"
+        }
+
+        // Add focus area
+        switch selectedFocus {
+        case "kitchen":
+            goal += ". This week, put extra focus on kitchen organization and cleaning"
+        case "declutter":
+            goal += ". This week, include decluttering and organizing tasks"
+        case "outdoor":
+            goal += ". Include outdoor tasks like yard work and garage organization"
+        default: // general
+            goal += ""
+        }
 
         assistClient.generateChoreSchedule(
             goal: goal,

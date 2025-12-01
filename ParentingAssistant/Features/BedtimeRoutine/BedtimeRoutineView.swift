@@ -20,51 +20,50 @@ struct BedtimeRoutineView: View {
     @State private var planText: String = ""
     @State private var totalDuration: Int?
 
-    // User inputs
-    @State private var childAge: String = ""
-    @State private var specialRequests: String = ""
+    // User inputs - presets
+    @State private var selectedNightType: String = "school"
+    @State private var selectedEnergy: String = "typical"
+    @State private var selectedAge: String = "4-6"
+
+    // Preset options
+    private let nightTypeOptions: [(value: String, label: String)] = [
+        ("school", "School Night"),
+        ("weekend", "Weekend")
+    ]
+
+    private let energyOptions: [(value: String, label: String)] = [
+        ("typical", "Typical Night"),
+        ("overtired", "Overtired Tonight"),
+        ("energetic", "Extra Energy")
+    ]
+
+    private let ageOptions: [(value: String, label: String)] = [
+        ("2-3", "2-3 years"),
+        ("4-6", "4-6 years"),
+        ("7-9", "7-9 years"),
+        ("10+", "10+ years")
+    ]
 
     // Notification reminder toggle
     @State private var bedtimeReminderEnabled = false
     @State private var bedtimeReminderTime = Date()
+
+    // Computed property
+    private var hasContent: Bool {
+        !routineSteps.isEmpty || !planText.isEmpty
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Header
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        Text("Bedtime Routine")
-                            .font(DS.Typography.title.font)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        if routineSteps.isEmpty && !isGenerating {
-                            Text("Generate a bedtime routine to get started")
-                                .font(DS.Typography.body.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        } else if !routineSteps.isEmpty {
-                            Text("\(routineSteps.count) steps for a consistent routine")
-                                .font(DS.Typography.body.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        }
-                    }
-                    .padding(.top, DS.Spacing.lg)
-
-                    // Loading indicator
-                    if isGenerating {
-                        HStack {
-                            ProgressView()
-                                .padding(.trailing, DS.Spacing.sm)
-                            Text(statusMessage.isEmpty ? "Generating routine..." : statusMessage)
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(DS.Colors.textSecondary)
-                                .italic()
-                            Spacer()
-                        }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
-                    }
+                    FeatureHeaderView(
+                        icon: "moon.fill",
+                        iconColor: DS.Colors.badgeSleep,
+                        title: "Bedtime Routine",
+                        subtitle: hasContent ? "\(routineSteps.count) steps for peaceful nights" : "Create a calming wind-down routine"
+                    )
 
                     // Error message
                     if let error = errorMessage {
@@ -96,55 +95,113 @@ struct BedtimeRoutineView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
-                    // Total Duration Card (only show if we have data)
-                    if let duration = totalDuration, duration > 0 {
-                        DSCard {
-                            HStack {
-                                Image(systemName: "clock.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 24))
+                    // Empty state with presets
+                    if !hasContent && !isGenerating {
+                        // Presets section
+                        PresetSection(title: "Customize Your Routine") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                                PresetChipGroup(
+                                    label: "Child's Age",
+                                    options: ageOptions,
+                                    selection: $selectedAge
+                                )
 
-                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                    Text("Total Duration")
-                                        .font(DS.Typography.labelMedium)
-                                        .foregroundColor(DS.Colors.textSecondary)
-                                    Text("\(duration) minutes")
-                                        .font(DS.Typography.titleMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
+                                PresetChipGroup(
+                                    label: "Type of Night",
+                                    options: nightTypeOptions,
+                                    selection: $selectedNightType
+                                )
+
+                                PresetChipGroup(
+                                    label: "Energy Level",
+                                    options: energyOptions,
+                                    selection: $selectedEnergy
+                                )
+                            }
+                        }
+
+                        // Empty state with generate button
+                        FeatureEmptyStateView(
+                            icon: "moon.fill",
+                            iconColor: DS.Colors.badgeSleep,
+                            title: "Ready to Wind Down",
+                            description: "Generate a personalized bedtime routine with calming activities and gentle transitions.",
+                            buttonTitle: "Generate Routine",
+                            buttonIcon: "sparkles",
+                            isLoading: isGenerating
+                        ) {
+                            generateRoutine()
+                        }
+                    }
+
+                    // Loading indicator
+                    if isGenerating {
+                        HStack {
+                            ProgressView()
+                                .padding(.trailing, DS.Spacing.sm)
+                            Text(statusMessage.isEmpty ? "Creating your routine..." : statusMessage)
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+                                .italic()
+                            Spacer()
+                        }
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
+                    }
+
+                    // Display content when available
+                    if hasContent {
+                        // Total Duration Card (only show if we have data)
+                        if let duration = totalDuration, duration > 0 {
+                            DSCard {
+                                HStack {
+                                    Image(systemName: "clock.fill")
+                                        .foregroundColor(DS.Colors.primary)
+                                        .font(.system(size: 24))
+
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Total Duration")
+                                            .font(DS.Typography.labelMedium)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                        Text("\(duration) minutes")
+                                            .font(DS.Typography.titleMedium)
+                                            .foregroundColor(DS.Colors.textPrimary)
+                                    }
+
+                                    Spacer()
                                 }
-
-                                Spacer()
                             }
                         }
-                    }
 
-                    // Display routine plan
-                    if !planText.isEmpty {
-                        DSCard(title: "Your Bedtime Routine", subtitle: "Generated by AI") {
-                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                Text(planText)
-                                    .font(DS.Typography.bodyMedium)
+                        // Display routine plan
+                        if !planText.isEmpty {
+                            DSCard(title: "Your Bedtime Routine", subtitle: "Generated by AI") {
+                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                    Text(planText)
+                                        .font(DS.Typography.bodyMedium)
+                                        .foregroundColor(DS.Colors.textPrimary)
+                                        .lineLimit(nil)
+                                }
+                            }
+                        }
+
+                        // Routine Steps - if structured data available
+                        if !routineSteps.isEmpty {
+                            VStack(spacing: DS.Spacing.sm) {
+                                Text("Schedule")
+                                    .font(DS.Typography.titleSmall)
                                     .foregroundColor(DS.Colors.textPrimary)
-                                    .lineLimit(nil)
-                            }
-                        }
-                    }
 
-                    // Routine Steps - if structured data available
-                    if !routineSteps.isEmpty {
-                        VStack(spacing: DS.Spacing.sm) {
-                            Text("Schedule")
-                                .font(DS.Typography.titleSmall)
-                                .foregroundColor(DS.Colors.textPrimary)
-
-                            ForEach(routineSteps) { step in
-                                RoutineStepCard(step: step)
+                                ForEach(routineSteps) { step in
+                                    RoutineStepCard(step: step)
+                                }
                             }
                         }
                     }
 
                     // Reminder Toggle (show if we have a routine)
-                    if !routineSteps.isEmpty || !planText.isEmpty {
+                    if hasContent {
                         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             // Time picker (always show)
                             HStack {
@@ -185,19 +242,8 @@ struct BedtimeRoutineView: View {
                         .cornerRadius(DS.Radius.md)
                     }
 
-                    // Action Buttons
-                    if routineSteps.isEmpty && planText.isEmpty {
-                        // Single primary button when no routine exists
-                        DSButton(
-                            "Generate Routine",
-                            icon: "sparkles",
-                            style: .primary
-                        ) {
-                            generateRoutine()
-                        }
-                        .disabled(isGenerating)
-                        .padding(.top, DS.Spacing.sm)
-                    } else {
+                    // Action Buttons (only show when we have content)
+                    if hasContent {
                         // Horizontal row of actions when routine exists
                         VStack(spacing: DS.Spacing.sm) {
                             HStack(spacing: DS.Spacing.sm) {
@@ -273,13 +319,25 @@ struct BedtimeRoutineView: View {
         statusMessage = ""
         errorMessage = nil
 
-        // Build goal from user inputs
-        var goal = "Create a bedtime routine"
-        if !childAge.isEmpty {
-            goal += " for a \(childAge) year old"
+        // Build goal from preset selections
+        var goal = "Create a bedtime routine for a \(selectedAge) year old child"
+
+        // Add night type context
+        switch selectedNightType {
+        case "weekend":
+            goal += " for a weekend night (can be more relaxed, slightly later bedtime)"
+        default: // school
+            goal += " for a school night (efficient but calming)"
         }
-        if !specialRequests.isEmpty {
-            goal += ". \(specialRequests)"
+
+        // Add energy level context
+        switch selectedEnergy {
+        case "overtired":
+            goal += ". The child is overtired tonight, so include extra calming activities and shorter transitions"
+        case "energetic":
+            goal += ". The child has extra energy tonight, so include some physical wind-down activities before the calming routine"
+        default: // typical
+            goal += ". Include a good balance of activities to help wind down"
         }
 
         // Call Routine agent via AssistClient

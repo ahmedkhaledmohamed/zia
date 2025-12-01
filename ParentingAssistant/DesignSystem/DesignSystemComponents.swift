@@ -175,7 +175,246 @@ struct ChatBubble: View {
     }
 }
 
+// MARK: - FeatureHeaderView
+
+/// Shared header component for vertical flow screens (Meal Planner, Bedtime, Chores)
+struct FeatureHeaderView: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            // Icon badge
+            ZStack {
+                Circle()
+                    .fill(iconColor.opacity(0.15))
+                    .frame(width: 56, height: 56)
+
+                Image(systemName: icon)
+                    .font(.system(size: 24))
+                    .foregroundColor(iconColor)
+            }
+
+            // Title and subtitle
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                Text(title)
+                    .font(DS.Typography.title.font)
+                    .foregroundColor(DS.Colors.textPrimary)
+
+                Text(subtitle)
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+            }
+        }
+        .padding(.top, DS.Spacing.lg)
+    }
+}
+
+// MARK: - FeatureEmptyStateView
+
+/// Consistent empty state for vertical flow screens
+struct FeatureEmptyStateView: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let description: String
+    let buttonTitle: String
+    let buttonIcon: String
+    let isLoading: Bool
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: DS.Spacing.xl) {
+            // Large icon
+            ZStack {
+                Circle()
+                    .fill(iconColor.opacity(0.1))
+                    .frame(width: 100, height: 100)
+
+                Image(systemName: icon)
+                    .font(.system(size: 44))
+                    .foregroundColor(iconColor)
+            }
+
+            // Text content
+            VStack(spacing: DS.Spacing.sm) {
+                Text(title)
+                    .font(DS.Typography.titleMedium)
+                    .foregroundColor(DS.Colors.textPrimary)
+                    .multilineTextAlignment(.center)
+
+                Text(description)
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+            }
+            .padding(.horizontal, DS.Spacing.lg)
+
+            // Generate button
+            DSButton(
+                buttonTitle,
+                icon: buttonIcon,
+                style: .primary
+            ) {
+                action()
+            }
+            .disabled(isLoading)
+            .padding(.horizontal, DS.Spacing.lg)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DS.Spacing.xl)
+    }
+}
+
+// MARK: - PresetChip
+
+/// A selectable chip for preset options
+struct PresetChip: View {
+    let label: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(DS.Typography.labelMedium)
+                .foregroundColor(isSelected ? .white : DS.Colors.textPrimary)
+                .padding(.horizontal, DS.Spacing.md)
+                .padding(.vertical, DS.Spacing.sm)
+                .background(isSelected ? DS.Colors.primary : DS.Colors.surface)
+                .cornerRadius(DS.Radius.pill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.Radius.pill)
+                        .stroke(isSelected ? DS.Colors.primary : DS.Colors.border, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - PresetChipGroup
+
+/// A horizontal scrolling group of preset chips with a label
+struct PresetChipGroup<T: Hashable>: View {
+    let label: String
+    let options: [(value: T, label: String)]
+    @Binding var selection: T
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text(label)
+                .font(DS.Typography.labelMedium)
+                .foregroundColor(DS.Colors.textSecondary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.Spacing.sm) {
+                    ForEach(options, id: \.value) { option in
+                        PresetChip(
+                            label: option.label,
+                            isSelected: selection == option.value
+                        ) {
+                            selection = option.value
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - PresetSection
+
+/// Container for preset options with consistent styling
+struct PresetSection: View {
+    let title: String
+    let content: AnyView
+
+    init<Content: View>(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = AnyView(content())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            Text(title)
+                .font(DS.Typography.titleSmall)
+                .foregroundColor(DS.Colors.textPrimary)
+
+            content
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.surface)
+        .cornerRadius(DS.Radius.md)
+    }
+}
+
 // MARK: - Previews
+
+#Preview("FeatureHeaderView") {
+    VStack(spacing: DS.Spacing.xl) {
+        FeatureHeaderView(
+            icon: "fork.knife",
+            iconColor: DS.Colors.badgeFresh,
+            title: "Meal Planner",
+            subtitle: "Plan delicious meals for your family"
+        )
+
+        FeatureHeaderView(
+            icon: "moon.fill",
+            iconColor: DS.Colors.badgeSleep,
+            title: "Bedtime Routine",
+            subtitle: "Create a calming routine for peaceful nights"
+        )
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("FeatureEmptyStateView") {
+    FeatureEmptyStateView(
+        icon: "fork.knife",
+        iconColor: DS.Colors.badgeFresh,
+        title: "No Meal Plan Yet",
+        description: "Generate a personalized meal plan with kid-friendly recipes and a shopping list.",
+        buttonTitle: "Generate Meal Plan",
+        buttonIcon: "sparkles",
+        isLoading: false
+    ) {}
+    .background(DS.Colors.background)
+}
+
+#Preview("PresetChips") {
+    struct PreviewWrapper: View {
+        @State private var selectedDays = 5
+        @State private var selectedEffort = "balanced"
+
+        var body: some View {
+            VStack(spacing: DS.Spacing.lg) {
+                PresetChipGroup(
+                    label: "Number of Days",
+                    options: [(3, "3 days"), (5, "5 days"), (7, "7 days")],
+                    selection: $selectedDays
+                )
+
+                PresetChipGroup(
+                    label: "Effort Level",
+                    options: [
+                        ("quick", "Quick & Easy"),
+                        ("balanced", "Balanced"),
+                        ("weekend", "Weekend Cooking")
+                    ],
+                    selection: $selectedEffort
+                )
+            }
+            .padding()
+            .background(DS.Colors.background)
+        }
+    }
+    return PreviewWrapper()
+}
 
 #Preview("DSButton Styles") {
     VStack(spacing: DS.Spacing.md) {
