@@ -81,6 +81,19 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Success/Error Feedback** - Real-time messages with auto-dismiss after 3 seconds
 - **Authorization Status** - Checks and displays appropriate UI based on calendar access permissions
 
+### 🚀 Guided Onboarding (Step 40)
+- **4-Step Wizard** - Collects family info on first launch:
+  - **Welcome** - Introduction to the app
+  - **Kids** - Add children with names and ages
+  - **Allergies** - Select dietary restrictions and preferences
+  - **Bedtime** - Set target bedtime preferences
+- **OnboardingFlowView** - SwiftUI view with progress bar and step navigation
+- **OnboardingViewModel** - State management with `@Published` properties for form data
+- **OnboardingStateManager** - App-wide singleton tracking onboarding completion status
+- **Profile Integration** - Data saved to backend profile via ProfileClient
+- **Post-Onboarding Handoff** - User chooses first task (meal plan or bedtime routine)
+- **Re-entry Support** - "Finish setup" or "Update" button in ProfileView for re-running onboarding
+
 ## Architecture
 
 ```
@@ -129,6 +142,9 @@ ParentingAssistant/
     │   └── SavedArtifactsView.swift  # List, filter, and detail views for saved items
     ├── Profile/                      # Profile & Settings (consolidated)
     │   └── ProfileView.swift         # User profile, settings, AI toggle, about info
+    ├── Onboarding/                   # Step 40: First-run wizard
+    │   ├── OnboardingFlowView.swift  # 4-step wizard with progress bar
+    │   └── OnboardingViewModel.swift # State management and API submission
     └── Chores/                       # Chores planning
         └── ChoresView.swift          # Chores planning (SSE streaming)
 ```
@@ -520,6 +536,13 @@ In `Info.plist` (if needed):
   - [x] Add to Calendar button in SavedArtifactsView detail view
   - [x] Permission handling with authorization status checks
   - [x] Sensible event defaults (meal: 6PM, bedtime: 8PM, chores: next Sunday 10AM)
+- [x] **Step 40: Guided Onboarding**
+  - [x] OnboardingFlowView with 4-step wizard (Welcome, Kids, Allergies, Bedtime)
+  - [x] OnboardingViewModel for form state management
+  - [x] OnboardingStateManager singleton for app-wide onboarding status
+  - [x] Post-onboarding handoff with task selection (meal plan or routine)
+  - [x] ProfileView integration with "Finish setup" / "Update" buttons
+  - [x] Navigation bindings for seamless transition to first feature
 - [ ] Error handling and retry logic
 
 ## Contributing
