@@ -57,8 +57,11 @@ def get_or_create_profile(user_id: int) -> Dict[str, Any]:
             "household": {"adults": [{"name": "Me", "role": "parent"}], "kids": []},
             "pantry": {"items": [], "last_updated": None},
             "schedule": {},
-            "preferences": {},
+            "preferences": _ensure_onboarding_defaults({}),
         }
+
+    # Ensure onboarding defaults are present in preferences
+    preferences = _ensure_onboarding_defaults(row[6] or {})
 
     return {
         "user_id": row[0],
@@ -67,8 +70,18 @@ def get_or_create_profile(user_id: int) -> Dict[str, Any]:
         "household": row[3] or {},
         "pantry": row[4] or {},
         "schedule": row[5] or {},
-        "preferences": row[6] or {},
+        "preferences": preferences,
     }
+
+
+def _ensure_onboarding_defaults(preferences: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensure onboarding-related fields have sensible defaults."""
+    if "onboarding_completed" not in preferences:
+        preferences["onboarding_completed"] = False
+    if "onboarding_version" not in preferences:
+        preferences["onboarding_version"] = 0
+    # beta_cohort is optional - only present if explicitly set
+    return preferences
 
 
 def update_profile(user_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:

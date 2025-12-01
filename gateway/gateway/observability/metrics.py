@@ -146,6 +146,30 @@ cost_total_usd_today = Gauge(
     "Total USD model cost for today"
 )
 
+# Step 40: Onboarding and Activation Metrics
+onboarding_started_total = Counter(
+    "onboarding_started_total",
+    "Total onboarding flows started",
+    ["beta_cohort"]  # friends_family, internal, public_waitlist, unknown
+)
+
+onboarding_completed_total = Counter(
+    "onboarding_completed_total",
+    "Total onboarding flows completed",
+    ["beta_cohort"]
+)
+
+first_plan_generated_total = Counter(
+    "first_plan_generated_total",
+    "Total first plans generated for new users",
+    ["intent", "beta_cohort"]  # intent: meals, routines, chores
+)
+
+active_users_onboarded = Gauge(
+    "active_users_onboarded",
+    "Number of users who have completed onboarding"
+)
+
 
 def get_metrics():
     """Return Prometheus metrics in text format."""
