@@ -6,6 +6,7 @@ struct ParentingAssistantApp: App {
     @StateObject private var session = AppSession.shared
     @StateObject private var tokenRefresh = TokenRefreshService.shared
     @StateObject private var notificationManager = NotificationManager.shared
+    @StateObject private var onboardingState = OnboardingStateManager.shared
 
     init() {
         // Configure global navigation bar appearance
@@ -25,12 +26,62 @@ struct ParentingAssistantApp: App {
         WindowGroup {
             Group {
                 if session.isAuthenticated && session.userId != nil {
-                    RootView()
+                    AuthenticatedRootView()
                         .environmentObject(notificationManager)
+                        .environmentObject(onboardingState)
                 } else {
                     SignInWithAppleButtonView()
                 }
             }
+        }
+    }
+}
+
+/// Wrapper view that handles onboarding check for authenticated users
+struct AuthenticatedRootView: View {
+    @EnvironmentObject var onboardingState: OnboardingStateManager
+    @State private var showOnboarding = false
+    @State private var navigateToMeals = false
+    @State private var navigateToRoutines = false
+
+    var body: some View {
+        Group {
+            if onboardingState.isCheckingOnboarding {
+                // Loading state while checking onboarding status
+                VStack(spacing: DS.Spacing.md) {
+                    ProgressView()
+                        .scaleEffect(1.5)
+                    Text("Loading your profile...")
+                        .font(DS.Typography.body.font)
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+            } else {
+                RootView(
+                    navigateToMeals: $navigateToMeals,
+                    navigateToRoutines: $navigateToRoutines
+                )
+                .fullScreenCover(isPresented: $showOnboarding) {
+                    OnboardingFlowView(isPresented: $showOnboarding) { choice in
+                        onboardingState.markOnboardingComplete()
+                        handleOnboardingChoice(choice)
+                    }
+                }
+            }
+        }
+        .task {
+            await onboardingState.checkOnboardingStatus()
+            if onboardingState.shouldShowOnboarding {
+                showOnboarding = true
+            }
+        }
+    }
+
+    private func handleOnboardingChoice(_ choice: OnboardingChoice) {
+        switch choice {
+        case .mealPlan:
+            navigateToMeals = true
+        case .bedtimeRoutine:
+            navigateToRoutines = true
         }
     }
 }

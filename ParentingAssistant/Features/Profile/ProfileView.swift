@@ -3,7 +3,9 @@ import SwiftUI
 /// Profile and settings view (consolidated from old ProfileView + AboutView)
 struct ProfileView: View {
     @StateObject private var session = AppSession.shared
+    @StateObject private var onboardingState = OnboardingStateManager.shared
     @State private var showSignOutAlert = false
+    @State private var showOnboarding = false
     @State private var aiOn = FeatureFlags.aiAssistEnabled
     @State private var apiHost: String = AppConfig.baseURL.absoluteString
     @State private var showSaved = false
@@ -24,6 +26,49 @@ struct ProfileView: View {
                                         .font(DS.Typography.bodyMedium)
                                         .foregroundColor(DS.Colors.textPrimary)
                                     Spacer()
+                                }
+                            }
+                        }
+                    }
+
+                    // Onboarding Status Section (Step 40)
+                    if onboardingState.hasCompletedOnboarding {
+                        DSCard(title: "Setup Status") {
+                            HStack {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(DS.Colors.success)
+                                    .font(.system(size: 20))
+                                Text("Setup complete")
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textPrimary)
+                                Spacer()
+                                Button("Update") {
+                                    showOnboarding = true
+                                }
+                                .font(DS.Typography.labelMedium)
+                                .foregroundColor(DS.Colors.primary)
+                            }
+                        }
+                    } else {
+                        DSCard(title: "Setup Status") {
+                            Button {
+                                showOnboarding = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "exclamationmark.circle.fill")
+                                        .foregroundColor(DS.Colors.accent)
+                                        .font(.system(size: 20))
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text("Finish setup")
+                                            .font(DS.Typography.bodyMedium)
+                                            .foregroundColor(DS.Colors.textPrimary)
+                                        Text("Add your kids and preferences for personalized plans")
+                                            .font(DS.Typography.bodySmall)
+                                            .foregroundColor(DS.Colors.textSecondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .foregroundColor(DS.Colors.textTertiary)
                                 }
                             }
                         }
@@ -320,6 +365,11 @@ struct ProfileView: View {
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
+            }
+            .fullScreenCover(isPresented: $showOnboarding) {
+                OnboardingFlowView(isPresented: $showOnboarding) { _ in
+                    onboardingState.markOnboardingComplete()
+                }
             }
         }
     }
