@@ -126,6 +126,54 @@ final class AssistClient: ObservableObject {
         }
     }
 
+    /// Stream a chat conversation with full meta support for artifact extraction
+    /// - Parameters:
+    ///   - goal: The user's question or request
+    ///   - onToken: Called for each text token as it's generated
+    ///   - onFinal: Called when complete with response text and full meta dictionary
+    ///   - onError: Called if an error occurs
+    func streamChatWithMeta(
+        goal: String,
+        onToken: @escaping (String) -> Void,
+        onFinal: @escaping (String, [String: Any]?) -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let userId = userId else {
+            onError("Not authenticated")
+            return
+        }
+
+        let request = AssistRequest(
+            user_id: userId,
+            goal: goal,
+            mode: AssistMode.generic  // nil for generic parenting agent
+        )
+
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
+            Task { @MainActor in
+                switch event {
+                case .token(let text):
+                    onToken(text)
+                case .final(let data):
+                    // Extract plan_text and meta from dictionary
+                    let planText = data["plan_text"] as? String ?? ""
+                    let meta = data["meta"] as? [String: Any]
+                    onFinal(planText, meta)
+                case .refusal(let message):
+                    onFinal("I'm not able to help with that. \(message)", nil)
+                case .quotaExceeded(let message):
+                    onError(message)
+                case .error(let message):
+                    onError(message)
+                case .unauthorized:
+                    onError("Authentication failed. Please sign in again.")
+                default:
+                    break
+                }
+            }
+        }
+    }
+
     /// Cancel any ongoing streaming request
     func cancel() {
         sseClient.cancel()

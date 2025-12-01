@@ -1,21 +1,76 @@
 import SwiftUI
 
+// MARK: - Artifact Summary Model (uses ArtifactType from ArtifactsModels.swift)
+
+struct ArtifactSummary: Identifiable {
+    let id = UUID()
+    let type: ArtifactType
+    let title: String
+    let subtitle: String
+    let payload: [String: Any]
+
+    var icon: String {
+        switch type {
+        case .mealPlan: return "fork.knife"
+        case .bedtimeRoutine: return "moon.fill"
+        case .choreSchedule: return "checklist"
+        }
+    }
+
+    var iconColor: Color {
+        switch type {
+        case .mealPlan: return DS.Colors.badgeFresh
+        case .bedtimeRoutine: return DS.Colors.badgeSleep
+        case .choreSchedule: return DS.Colors.accent
+        }
+    }
+
+    var actionLabel: String {
+        switch type {
+        case .mealPlan: return "View Meal Plan"
+        case .bedtimeRoutine: return "View Routine"
+        case .choreSchedule: return "View Chore Chart"
+        }
+    }
+}
+
 // MARK: - Chat Message Model
 
 struct ChatMessage: Identifiable {
     let id: UUID
-    var text: String  // Mutable for streaming updates
+    var text: String
     let role: ChatBubbleRole
     let timestamp: Date
-    var isStreaming: Bool  // Track if message is still being streamed
+    var isStreaming: Bool
+    var artifactSummary: ArtifactSummary?
+    var meta: [String: Any]?
 
-    init(id: UUID = UUID(), text: String, role: ChatBubbleRole, timestamp: Date = Date(), isStreaming: Bool = false) {
+    init(
+        id: UUID = UUID(),
+        text: String,
+        role: ChatBubbleRole,
+        timestamp: Date = Date(),
+        isStreaming: Bool = false,
+        artifactSummary: ArtifactSummary? = nil,
+        meta: [String: Any]? = nil
+    ) {
         self.id = id
         self.text = text
         self.role = role
         self.timestamp = timestamp
         self.isStreaming = isStreaming
+        self.artifactSummary = artifactSummary
+        self.meta = meta
     }
+}
+
+// MARK: - Quick Action Chips
+
+struct QuickActionChip {
+    let id = UUID()
+    let label: String
+    let prompt: String
+    let icon: String
 }
 
 // MARK: - ChatView
@@ -30,9 +85,22 @@ struct ChatView: View {
         )
     ]
     @State private var isLoading = false
-    @State private var streamingMessageId: UUID?  // Track which message is currently streaming
+    @State private var streamingMessageId: UUID?
     @State private var errorMessage: String?
+    @State private var showQuickActions = true
     @StateObject private var assistClient = AssistClient()
+
+    // Navigation state for artifact cards
+    @State private var navigateToMeals = false
+    @State private var navigateToRoutines = false
+    @State private var navigateToChores = false
+    @State private var selectedArtifactPayload: [String: Any]?
+
+    private let quickActions: [QuickActionChip] = [
+        QuickActionChip(label: "Plan dinners", prompt: "Plan 5 easy dinners for this week", icon: "fork.knife"),
+        QuickActionChip(label: "Bedtime help", prompt: "Help me create a calm bedtime routine for my 4 year old", icon: "moon.fill"),
+        QuickActionChip(label: "Chore chart", prompt: "Create a weekly chore schedule for our family", icon: "checklist")
+    ]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,74 +108,199 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: DS.Spacing.md) {
-                        ForEach(messages) { message in
-                            ChatBubble(
-                                text: message.text,
-                                role: message.role,
-                                timestamp: message.timestamp
-                            )
-                            .id(message.id)
+                        // Quick Action Chips (show only at start)
+                        if showQuickActions && messages.count <= 1 {
+                            quickActionChipsView
                         }
 
-                        // Show typing indicator when loading but no streaming message yet
-                        if isLoading, streamingMessageId == nil {
-                            HStack {
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                                    .padding(.trailing, DS.Spacing.xs)
-                                Text("Thinking...")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                                    .italic()
-                                Spacer()
+                        ForEach(messages) { message in
+                            VStack(alignment: message.role == .user ? .trailing : .leading, spacing: DS.Spacing.sm) {
+                                ChatBubble(
+                                    text: message.text,
+                                    role: message.role,
+                                    timestamp: message.isStreaming ? nil : message.timestamp
+                                )
+                                .id(message.id)
+
+                                // Show artifact card if present
+                                if let artifact = message.artifactSummary {
+                                    ArtifactSummaryCard(
+                                        artifact: artifact,
+                                        onOpen: {
+                                            handleArtifactOpen(artifact)
+                                        },
+                                        onSave: {
+                                            handleArtifactSave(artifact)
+                                        }
+                                    )
+                                    .padding(.horizontal, DS.Spacing.sm)
+                                }
                             }
-                            .padding(.horizontal, DS.Spacing.lg)
+                        }
+
+                        // Thinking indicator
+                        if isLoading && streamingMessageId == nil {
+                            thinkingIndicator
                         }
                     }
                     .padding(DS.Spacing.lg)
                 }
                 .background(DS.Colors.background)
                 .onChange(of: messages.count) { _, _ in
-                    if let lastMessage = messages.last {
-                        withAnimation {
-                            proxy.scrollTo(lastMessage.id, anchor: .bottom)
-                        }
+                    scrollToBottom(proxy: proxy)
+                }
+                .onChange(of: messages.last?.text) { _, _ in
+                    // Auto-scroll when streaming text updates
+                    if streamingMessageId != nil {
+                        scrollToBottom(proxy: proxy)
                     }
                 }
             }
 
             // Input Bar
-            HStack(spacing: DS.Spacing.sm) {
-                TextField("Type your message...", text: $messageText)
-                    .font(DS.Typography.bodyMedium)
-                    .padding(.horizontal, DS.Spacing.md)
-                    .padding(.vertical, DS.Spacing.sm)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.pill)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.pill)
-                            .stroke(DS.Colors.border, lineWidth: 1)
-                    )
-
-                Button(action: sendMessage) {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 32))
-                        .foregroundColor(messageText.isEmpty ? DS.Colors.textTertiary : DS.Colors.primary)
-                }
-                .disabled(messageText.isEmpty)
-            }
-            .padding(DS.Spacing.lg)
-            .background(DS.Colors.surface)
-            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: -2)
+            inputBar
         }
-        .navigationTitle("AI Chat")
+        .navigationTitle("Chat")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $navigateToMeals) {
+            MealPlannerView()
+        }
+        .navigationDestination(isPresented: $navigateToRoutines) {
+            BedtimeRoutineView()
+        }
+        .navigationDestination(isPresented: $navigateToChores) {
+            ChoresView()
+        }
     }
+
+    // MARK: - Quick Action Chips View
+
+    private var quickActionChipsView: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Quick actions")
+                .font(DS.Typography.caption.font)
+                .foregroundColor(DS.Colors.textTertiary)
+                .padding(.horizontal, DS.Spacing.xs)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.Spacing.sm) {
+                    ForEach(quickActions, id: \.id) { action in
+                        Button {
+                            sendQuickAction(action)
+                        } label: {
+                            HStack(spacing: DS.Spacing.xs) {
+                                Image(systemName: action.icon)
+                                    .font(.system(size: 14))
+                                Text(action.label)
+                                    .font(DS.Typography.labelMedium)
+                            }
+                            .padding(.horizontal, DS.Spacing.md)
+                            .padding(.vertical, DS.Spacing.sm)
+                            .background(DS.Colors.surface)
+                            .foregroundColor(DS.Colors.primary)
+                            .cornerRadius(DS.Radius.pill)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: DS.Radius.pill)
+                                    .stroke(DS.Colors.primary.opacity(0.3), lineWidth: 1)
+                            )
+                        }
+                        .disabled(isLoading)
+                    }
+                }
+            }
+        }
+        .padding(.bottom, DS.Spacing.md)
+    }
+
+    // MARK: - Thinking Indicator
+
+    private var thinkingIndicator: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            // Animated dots
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(DS.Colors.primary.opacity(0.6))
+                        .frame(width: 8, height: 8)
+                        .scaleEffect(thinkingDotScale(for: index))
+                        .animation(
+                            Animation.easeInOut(duration: 0.6)
+                                .repeatForever()
+                                .delay(Double(index) * 0.2),
+                            value: isLoading
+                        )
+                }
+            }
+            .padding(.horizontal, DS.Spacing.md)
+            .padding(.vertical, DS.Spacing.sm)
+            .background(DS.Colors.assistantBubble)
+            .cornerRadius(DS.Radius.md)
+
+            Spacer()
+        }
+    }
+
+    private func thinkingDotScale(for index: Int) -> CGFloat {
+        isLoading ? 1.0 : 0.5
+    }
+
+    // MARK: - Input Bar
+
+    private var inputBar: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            TextField("Type your message...", text: $messageText)
+                .font(DS.Typography.bodyMedium)
+                .padding(.horizontal, DS.Spacing.md)
+                .padding(.vertical, DS.Spacing.sm)
+                .background(DS.Colors.surface)
+                .cornerRadius(DS.Radius.pill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.Radius.pill)
+                        .stroke(DS.Colors.border, lineWidth: 1)
+                )
+                .opacity(isLoading ? 0.6 : 1.0)
+
+            Button(action: sendMessage) {
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.system(size: 32))
+                    .foregroundColor(canSend ? DS.Colors.primary : DS.Colors.textTertiary)
+            }
+            .disabled(!canSend)
+        }
+        .padding(DS.Spacing.lg)
+        .background(DS.Colors.surface)
+        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: -2)
+    }
+
+    private var canSend: Bool {
+        !messageText.isEmpty && !isLoading
+    }
+
+    // MARK: - Scroll Helper
+
+    private func scrollToBottom(proxy: ScrollViewProxy) {
+        if let lastMessage = messages.last {
+            withAnimation(.easeOut(duration: 0.2)) {
+                proxy.scrollTo(lastMessage.id, anchor: .bottom)
+            }
+        }
+    }
+
+    // MARK: - Send Quick Action
+
+    private func sendQuickAction(_ action: QuickActionChip) {
+        messageText = action.prompt
+        showQuickActions = false
+        sendMessage()
+    }
+
+    // MARK: - Send Message
 
     private func sendMessage() {
         guard !messageText.isEmpty, !isLoading else { return }
 
         let userGoal = messageText
+        showQuickActions = false
 
         // Add user message
         let userMessage = ChatMessage(
@@ -123,17 +316,14 @@ struct ChatView: View {
         streamingMessageId = nil
         errorMessage = nil
 
-        // Stream response from backend with real-time token display
-        assistClient.streamChatWithTokens(
+        // Stream response with full meta support
+        assistClient.streamChatWithMeta(
             goal: userGoal,
             onToken: { token in
-                // Check if we already have a streaming message
                 if let streamId = streamingMessageId,
                    let index = messages.firstIndex(where: { $0.id == streamId }) {
-                    // Append token to existing streaming message
                     messages[index].text += token
                 } else {
-                    // Create new streaming message with first token
                     let newMessageId = UUID()
                     let streamingMessage = ChatMessage(
                         id: newMessageId,
@@ -146,31 +336,36 @@ struct ChatView: View {
                     streamingMessageId = newMessageId
                 }
             },
-            onFinal: { responseText in
-                // Mark streaming as complete
+            onFinal: { responseText, meta in
                 if let streamId = streamingMessageId,
                    let index = messages.firstIndex(where: { $0.id == streamId }) {
-                    // Update with final text (in case postcheck modified it)
                     messages[index].text = responseText
                     messages[index].isStreaming = false
+                    messages[index].meta = meta
+
+                    // Parse artifact from meta if present
+                    if let artifact = parseArtifact(from: meta) {
+                        messages[index].artifactSummary = artifact
+                    }
                 } else {
-                    // Fallback: add complete message if no streaming happened
-                    let assistantMessage = ChatMessage(
+                    var assistantMessage = ChatMessage(
                         text: responseText,
                         role: .assistant,
-                        timestamp: Date()
+                        timestamp: Date(),
+                        meta: meta
                     )
+                    if let artifact = parseArtifact(from: meta) {
+                        assistantMessage.artifactSummary = artifact
+                    }
                     messages.append(assistantMessage)
                 }
                 isLoading = false
                 streamingMessageId = nil
             },
             onError: { error in
-                // Remove incomplete streaming message if any
                 if let streamId = streamingMessageId {
                     messages.removeAll { $0.id == streamId }
                 }
-                // Show error as assistant message
                 let errorMsg = ChatMessage(
                     text: "I'm sorry, something went wrong. \(error)",
                     role: .assistant,
@@ -180,6 +375,159 @@ struct ChatView: View {
                 isLoading = false
                 streamingMessageId = nil
             }
+        )
+    }
+
+    // MARK: - Parse Artifact from Meta
+
+    private func parseArtifact(from meta: [String: Any]?) -> ArtifactSummary? {
+        guard let meta = meta else { return nil }
+
+        // Check for explicit artifact object (chores agent)
+        if let artifactDict = meta["artifact"] as? [String: Any],
+           let typeString = artifactDict["type"] as? String,
+           let type = ArtifactType(rawValue: typeString),
+           let payload = artifactDict["payload"] as? [String: Any] {
+            return buildArtifactSummary(type: type, payload: payload, meta: meta)
+        }
+
+        // Check for implicit artifacts based on intent
+        if let intent = meta["intent"] as? String {
+            switch intent {
+            case "meal_planning":
+                // Meal agent returns grocery in meta
+                if let grocery = meta["grocery"] as? [String: Any] {
+                    let payload: [String: Any] = [
+                        "grocery": grocery,
+                        "missing_grocery": meta["missing_grocery"] as Any
+                    ]
+                    return buildArtifactSummary(type: .mealPlan, payload: payload, meta: meta)
+                }
+            case "routines":
+                // Routine agent - check for steps in response
+                if meta["steps"] != nil || meta["routine_type"] != nil {
+                    return buildArtifactSummary(type: .bedtimeRoutine, payload: [:], meta: meta)
+                }
+            default:
+                break
+            }
+        }
+
+        return nil
+    }
+
+    private func buildArtifactSummary(type: ArtifactType, payload: [String: Any], meta: [String: Any]) -> ArtifactSummary {
+        let title: String
+        let subtitle: String
+
+        switch type {
+        case .mealPlan:
+            let recipeCount = (meta["recipes"] as? [String])?.count ?? 0
+            let hasGrocery = meta["grocery"] != nil
+            title = "Meal Plan Ready"
+            subtitle = hasGrocery ? "\(recipeCount) recipes · grocery list included" : "\(recipeCount) recipes"
+
+        case .bedtimeRoutine:
+            let targetTime = meta["target_time"] as? String ?? "bedtime"
+            title = "Bedtime Routine"
+            subtitle = "Routine for \(targetTime)"
+
+        case .choreSchedule:
+            if let days = (payload["days"] as? [[String: Any]]) {
+                let taskCount = days.reduce(0) { $0 + ((($1["tasks"] as? [[String: Any]])?.count) ?? 0) }
+                title = "Chore Schedule"
+                subtitle = "\(days.count) days · \(taskCount) tasks"
+            } else {
+                title = "Chore Schedule"
+                subtitle = "Weekly chore chart"
+            }
+        }
+
+        return ArtifactSummary(
+            type: type,
+            title: title,
+            subtitle: subtitle,
+            payload: payload
+        )
+    }
+
+    // MARK: - Artifact Actions
+
+    private func handleArtifactOpen(_ artifact: ArtifactSummary) {
+        selectedArtifactPayload = artifact.payload
+        switch artifact.type {
+        case .mealPlan:
+            navigateToMeals = true
+        case .bedtimeRoutine:
+            navigateToRoutines = true
+        case .choreSchedule:
+            navigateToChores = true
+        }
+    }
+
+    private func handleArtifactSave(_ artifact: ArtifactSummary) {
+        // TODO: Implement save to artifacts API
+        // For now, just navigate to the feature view
+        handleArtifactOpen(artifact)
+    }
+}
+
+// MARK: - Artifact Summary Card
+
+struct ArtifactSummaryCard: View {
+    let artifact: ArtifactSummary
+    let onOpen: () -> Void
+    let onSave: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            // Header with icon and title
+            HStack(spacing: DS.Spacing.sm) {
+                ZStack {
+                    Circle()
+                        .fill(artifact.iconColor.opacity(0.15))
+                        .frame(width: 36, height: 36)
+
+                    Image(systemName: artifact.icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(artifact.iconColor)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(artifact.title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    Text(artifact.subtitle)
+                        .font(DS.Typography.caption.font)
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+
+                Spacer()
+            }
+
+            // Action buttons
+            HStack(spacing: DS.Spacing.sm) {
+                Button(action: onOpen) {
+                    HStack(spacing: DS.Spacing.xs) {
+                        Image(systemName: "arrow.right.circle")
+                        Text(artifact.actionLabel)
+                    }
+                    .font(DS.Typography.labelMedium)
+                    .foregroundColor(DS.Colors.primary)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.vertical, DS.Spacing.xs)
+                    .background(DS.Colors.primary.opacity(0.1))
+                    .cornerRadius(DS.Radius.sm)
+                }
+            }
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.surface)
+        .cornerRadius(DS.Radius.md)
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.Radius.md)
+                .stroke(artifact.iconColor.opacity(0.3), lineWidth: 1)
         )
     }
 }
