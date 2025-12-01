@@ -295,7 +295,7 @@ function createErrorBannerNode(message, showRetry = true) {
   banner.paddingBottom = DS.Spacing.md;
   banner.itemSpacing = DS.Spacing.sm;
   banner.cornerRadius = DS.Radius.md;
-  banner.fills = [{ type: "SOLID", color: { ...DS.Colors.danger, a: 0.1 } }];
+  banner.fills = [{ type: "SOLID", color: DS.Colors.danger, opacity: 0.1 }];
 
   // Warning icon (triangle)
   const icon = figma.createText();
@@ -340,7 +340,7 @@ function createSuccessBannerNode(message) {
   banner.paddingBottom = DS.Spacing.md;
   banner.itemSpacing = DS.Spacing.sm;
   banner.cornerRadius = DS.Radius.md;
-  banner.fills = [{ type: "SOLID", color: { ...DS.Colors.badgeFresh, a: 0.1 } }];
+  banner.fills = [{ type: "SOLID", color: DS.Colors.badgeFresh, opacity: 0.1 }];
 
   // Checkmark icon
   const icon = figma.createText();
@@ -552,7 +552,7 @@ function createFeatureHeaderNode(icon, iconColorName, title, subtitle) {
   iconContainer.name = "Icon Container";
   iconContainer.resize(56, 56);
   iconContainer.cornerRadius = 28;
-  iconContainer.fills = [{ type: "SOLID", color: { ...iconColor, a: 0.15 } }];
+  iconContainer.fills = [{ type: "SOLID", color: iconColor, opacity: 0.15 }];
   iconContainer.layoutMode = "HORIZONTAL";
   iconContainer.primaryAxisAlignItems = "CENTER";
   iconContainer.counterAxisAlignItems = "CENTER";
