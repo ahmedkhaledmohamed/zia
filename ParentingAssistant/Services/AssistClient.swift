@@ -74,6 +74,58 @@ final class AssistClient: ObservableObject {
         }
     }
 
+    /// Stream a chat conversation with TRUE token-by-token streaming
+    /// Each token from the LLM is emitted individually for real-time display
+    /// - Parameters:
+    ///   - goal: The user's question or request
+    ///   - onToken: Called for each text token as it's generated (accumulate these for growing text)
+    ///   - onFinal: Called when the complete response is ready (final text after any post-processing)
+    ///   - onError: Called if an error occurs
+    func streamChatWithTokens(
+        goal: String,
+        onToken: @escaping (String) -> Void,
+        onFinal: @escaping (String) -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let userId = userId else {
+            onError("Not authenticated")
+            return
+        }
+
+        let request = AssistRequest(
+            user_id: userId,
+            goal: goal,
+            mode: AssistMode.generic  // nil for generic parenting agent (enables true streaming)
+        )
+
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
+            Task { @MainActor in
+                switch event {
+                case .token(let text):
+                    // Each token is a chunk of the response - emit for real-time display
+                    onToken(text)
+                case .final(let data):
+                    // Parse plan_text from dictionary - this is the complete, post-processed response
+                    if let planText = data["plan_text"] as? String {
+                        onFinal(planText)
+                    } else {
+                        onError("Failed to parse final response")
+                    }
+                case .refusal(let message):
+                    onFinal("I'm not able to help with that. \(message)")
+                case .quotaExceeded(let message):
+                    onError(message)
+                case .error(let message):
+                    onError(message)
+                case .unauthorized:
+                    onError("Authentication failed. Please sign in again.")
+                default:
+                    break
+                }
+            }
+        }
+    }
+
     /// Cancel any ongoing streaming request
     func cancel() {
         sseClient.cancel()
