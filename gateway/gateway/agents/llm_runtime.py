@@ -170,6 +170,212 @@ def _call_anthropic_chat(
     }
 
 
+# ============================================================================
+# STREAMING VERSIONS - for true token-by-token streaming
+# ============================================================================
+
+from typing import AsyncGenerator, Tuple
+
+
+async def stream_openai_chat(
+    model: str,
+    messages: List[Dict[str, str]],
+    max_tokens: int = 800,
+    temperature: float = 0.7,
+) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+    """
+    Stream tokens from OpenAI Chat Completion API.
+
+    Yields:
+        Tuple of (token_text, usage_dict_or_none)
+        - During streaming: (token, None)
+        - At end: ("", usage_dict with input_tokens, output_tokens, cost_usd)
+    """
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise ValueError("OPENAI_API_KEY not set")
+
+    url = "https://api.openai.com/v1/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        async with client.stream("POST", url, headers=headers, json=payload) as resp:
+            resp.raise_for_status()
+            usage_data = None
+
+            async for line in resp.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data_str = line[6:]
+                if data_str == "[DONE]":
+                    break
+
+                try:
+                    chunk = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+
+                # Check for usage in final chunk
+                if "usage" in chunk:
+                    usage = chunk["usage"]
+                    input_tokens = usage.get("prompt_tokens", 0)
+                    output_tokens = usage.get("completion_tokens", 0)
+                    cost_usd = (input_tokens * 0.15 / 1_000_000) + (output_tokens * 0.60 / 1_000_000)
+                    usage_data = {
+                        "input_tokens": input_tokens,
+                        "output_tokens": output_tokens,
+                        "total_tokens": input_tokens + output_tokens,
+                        "cost_usd": cost_usd,
+                    }
+
+                # Extract token from delta
+                choices = chunk.get("choices", [])
+                if choices:
+                    delta = choices[0].get("delta", {})
+                    content = delta.get("content", "")
+                    if content:
+                        yield (content, None)
+
+            # Yield final usage data
+            if usage_data:
+                yield ("", usage_data)
+
+
+async def stream_anthropic_chat(
+    model: str,
+    messages: List[Dict[str, str]],
+    max_tokens: int = 800,
+    temperature: float = 0.7,
+) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+    """
+    Stream tokens from Anthropic Messages API.
+
+    Yields:
+        Tuple of (token_text, usage_dict_or_none)
+        - During streaming: (token, None)
+        - At end: ("", usage_dict with input_tokens, output_tokens, cost_usd)
+    """
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise ValueError("ANTHROPIC_API_KEY not set")
+
+    # Separate system message from user/assistant messages
+    system_msg = ""
+    chat_messages = []
+    for msg in messages:
+        if msg["role"] == "system":
+            system_msg = msg["content"]
+        else:
+            chat_messages.append(msg)
+
+    url = "https://api.anthropic.com/v1/messages"
+    headers = {
+        "x-api-key": api_key,
+        "anthropic-version": "2023-06-01",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "messages": chat_messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+    }
+    if system_msg:
+        payload["system"] = system_msg
+
+    input_tokens = 0
+    output_tokens = 0
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        async with client.stream("POST", url, headers=headers, json=payload) as resp:
+            resp.raise_for_status()
+
+            async for line in resp.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data_str = line[6:]
+
+                try:
+                    event = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+
+                event_type = event.get("type", "")
+
+                # Track usage from message_start
+                if event_type == "message_start":
+                    usage = event.get("message", {}).get("usage", {})
+                    input_tokens = usage.get("input_tokens", 0)
+
+                # Stream content deltas
+                elif event_type == "content_block_delta":
+                    delta = event.get("delta", {})
+                    text = delta.get("text", "")
+                    if text:
+                        yield (text, None)
+
+                # Get final usage from message_delta
+                elif event_type == "message_delta":
+                    usage = event.get("usage", {})
+                    output_tokens = usage.get("output_tokens", 0)
+
+                elif event_type == "message_stop":
+                    break
+
+    # Yield final usage data
+    cost_usd = (input_tokens * 3.0 / 1_000_000) + (output_tokens * 15.0 / 1_000_000)
+    yield ("", {
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": input_tokens + output_tokens,
+        "cost_usd": cost_usd,
+    })
+
+
+async def stream_llm_chat(
+    model: str,
+    messages: List[Dict[str, str]],
+    max_tokens: int = 800,
+    temperature: float = 0.7,
+) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+    """
+    Stream tokens from LLM (auto-detect OpenAI vs Anthropic).
+
+    Yields:
+        Tuple of (token_text, usage_dict_or_none)
+    """
+    if model.startswith("openai/"):
+        async for item in stream_openai_chat(
+            model.replace("openai/", ""),
+            messages,
+            max_tokens,
+            temperature,
+        ):
+            yield item
+    elif model.startswith("anthropic/"):
+        async for item in stream_anthropic_chat(
+            model.replace("anthropic/", ""),
+            messages,
+            max_tokens,
+            temperature,
+        ):
+            yield item
+    else:
+        raise ValueError(f"Unknown model provider: {model}")
+
+
 def run_planner(
     model: str,
     system: str,

@@ -26,6 +26,7 @@ class ArtifactType(str, Enum):
     """Supported artifact types."""
     meal_plan = "meal_plan"
     bedtime_routine = "bedtime_routine"
+    chore_schedule = "chore_schedule"
 
 
 class ArtifactCreate(BaseModel):
