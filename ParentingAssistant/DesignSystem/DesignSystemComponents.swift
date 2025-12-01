@@ -351,7 +351,228 @@ struct PresetSection: View {
     }
 }
 
+// MARK: - DSEmptyStateView
+
+/// Generic empty state view for screens with no content
+struct DSEmptyStateView: View {
+    let icon: String
+    let title: String
+    let message: String
+    let actionTitle: String?
+    let action: (() -> Void)?
+
+    init(
+        icon: String,
+        title: String,
+        message: String,
+        actionTitle: String? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.icon = icon
+        self.title = title
+        self.message = message
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(spacing: DS.Spacing.lg) {
+            // Icon
+            Image(systemName: icon)
+                .font(.system(size: 56))
+                .foregroundColor(DS.Colors.textTertiary)
+
+            // Text content
+            VStack(spacing: DS.Spacing.sm) {
+                Text(title)
+                    .font(DS.Typography.titleMedium)
+                    .foregroundColor(DS.Colors.textPrimary)
+                    .multilineTextAlignment(.center)
+
+                Text(message)
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+            }
+            .padding(.horizontal, DS.Spacing.xl)
+
+            // Optional action button
+            if let actionTitle = actionTitle, let action = action {
+                DSButton(actionTitle, icon: nil, style: .primary) {
+                    action()
+                }
+                .padding(.horizontal, DS.Spacing.xl)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DS.Spacing.xxl)
+    }
+}
+
+// MARK: - DSErrorBannerView
+
+/// Consistent error banner with optional retry action
+struct DSErrorBannerView: View {
+    let message: String
+    let retry: (() -> Void)?
+
+    init(message: String, retry: (() -> Void)? = nil) {
+        self.message = message
+        self.retry = retry
+    }
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(DS.Colors.error)
+                .font(.system(size: 18))
+
+            Text(message)
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textPrimary)
+                .lineLimit(2)
+
+            Spacer()
+
+            if let retry = retry {
+                Button("Retry") {
+                    retry()
+                }
+                .font(DS.Typography.labelMedium)
+                .foregroundColor(DS.Colors.primary)
+            }
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.error.opacity(0.1))
+        .cornerRadius(DS.Radius.md)
+    }
+}
+
+// MARK: - DSSuccessBannerView
+
+/// Consistent success banner for confirmations
+struct DSSuccessBannerView: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(DS.Colors.success)
+                .font(.system(size: 18))
+
+            Text(message)
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textPrimary)
+                .lineLimit(2)
+
+            Spacer()
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.success.opacity(0.1))
+        .cornerRadius(DS.Radius.md)
+    }
+}
+
+// MARK: - DSLoadingCardView
+
+/// Loading indicator card with optional message
+struct DSLoadingCardView: View {
+    let message: String?
+
+    init(message: String? = nil) {
+        self.message = message
+    }
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.md) {
+            ProgressView()
+                .progressViewStyle(CircularProgressViewStyle(tint: DS.Colors.primary))
+
+            if let message = message {
+                Text(message)
+                    .font(DS.Typography.bodyMedium)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .italic()
+            }
+
+            Spacer()
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.surface)
+        .cornerRadius(DS.Radius.md)
+    }
+}
+
+// MARK: - DSLoadingView
+
+/// Full-screen loading indicator
+struct DSLoadingView: View {
+    let message: String?
+
+    init(message: String? = nil) {
+        self.message = message
+    }
+
+    var body: some View {
+        VStack(spacing: DS.Spacing.md) {
+            ProgressView()
+                .progressViewStyle(CircularProgressViewStyle(tint: DS.Colors.primary))
+                .scaleEffect(1.2)
+
+            if let message = message {
+                Text(message)
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DS.Colors.background)
+    }
+}
+
 // MARK: - Previews
+
+#Preview("DSEmptyStateView") {
+    DSEmptyStateView(
+        icon: "tray",
+        title: "No saved items yet",
+        message: "Save meal plans and routines to access them later",
+        actionTitle: "Create Something",
+        action: {}
+    )
+    .background(DS.Colors.background)
+}
+
+#Preview("DSErrorBannerView") {
+    VStack(spacing: DS.Spacing.md) {
+        DSErrorBannerView(
+            message: "Failed to load data. Please try again.",
+            retry: {}
+        )
+
+        DSErrorBannerView(
+            message: "Network connection lost."
+        )
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSSuccessBannerView") {
+    DSSuccessBannerView(message: "Successfully saved to your items!")
+        .padding()
+        .background(DS.Colors.background)
+}
+
+#Preview("DSLoadingCardView") {
+    VStack(spacing: DS.Spacing.md) {
+        DSLoadingCardView(message: "Generating your meal plan...")
+        DSLoadingCardView()
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
 
 #Preview("FeatureHeaderView") {
     VStack(spacing: DS.Spacing.xl) {

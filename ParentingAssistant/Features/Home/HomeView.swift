@@ -54,7 +54,9 @@ struct HomeView: View {
                         createSection
                         quickAccessSection
                     case .error(let message):
-                        errorBanner(message: message)
+                        DSErrorBannerView(message: message) {
+                            loadDashboard()
+                        }
                         createSection
                         quickAccessSection
                     }
@@ -209,31 +211,6 @@ struct HomeView: View {
                 navigateToChores = true
             }
         }
-    }
-
-
-    // MARK: - Error Banner
-
-    private func errorBanner(message: String) -> some View {
-        HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(DS.Colors.error)
-
-            Text(message)
-                .font(DS.Typography.body.font)
-                .foregroundColor(DS.Colors.textPrimary)
-
-            Spacer()
-
-            Button("Retry") {
-                loadDashboard()
-            }
-            .font(DS.Typography.labelMedium)
-            .foregroundColor(DS.Colors.primary)
-        }
-        .padding(DS.Spacing.md)
-        .background(DS.Colors.error.opacity(0.1))
-        .cornerRadius(DS.Radius.md)
     }
 
     // MARK: - Create Section

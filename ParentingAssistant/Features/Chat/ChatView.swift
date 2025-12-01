@@ -104,6 +104,15 @@ struct ChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Error banner at top
+            if let error = errorMessage {
+                DSErrorBannerView(message: error) {
+                    errorMessage = nil
+                }
+                .padding(.horizontal, DS.Spacing.lg)
+                .padding(.top, DS.Spacing.sm)
+            }
+
             // Chat Messages
             ScrollViewReader { proxy in
                 ScrollView {
@@ -216,32 +225,19 @@ struct ChatView: View {
 
     private var thinkingIndicator: some View {
         HStack(spacing: DS.Spacing.sm) {
-            // Animated dots
-            HStack(spacing: 4) {
-                ForEach(0..<3, id: \.self) { index in
-                    Circle()
-                        .fill(DS.Colors.primary.opacity(0.6))
-                        .frame(width: 8, height: 8)
-                        .scaleEffect(thinkingDotScale(for: index))
-                        .animation(
-                            Animation.easeInOut(duration: 0.6)
-                                .repeatForever()
-                                .delay(Double(index) * 0.2),
-                            value: isLoading
-                        )
-                }
-            }
-            .padding(.horizontal, DS.Spacing.md)
-            .padding(.vertical, DS.Spacing.sm)
-            .background(DS.Colors.assistantBubble)
-            .cornerRadius(DS.Radius.md)
+            ProgressView()
+                .progressViewStyle(CircularProgressViewStyle(tint: DS.Colors.primary))
+
+            Text("Thinking...")
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textSecondary)
+                .italic()
 
             Spacer()
         }
-    }
-
-    private func thinkingDotScale(for index: Int) -> CGFloat {
-        isLoading ? 1.0 : 0.5
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.assistantBubble)
+        .cornerRadius(DS.Radius.md)
     }
 
     // MARK: - Input Bar

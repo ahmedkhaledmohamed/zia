@@ -12,23 +12,14 @@ struct SavedArtifactsView: View {
         NavigationStack {
             ZStack {
                 if isLoading {
-                    ProgressView("Loading saved items...")
-                        .padding()
+                    DSLoadingView(message: "Loading saved items...")
                 } else if artifacts.isEmpty {
                     // Empty state
-                    VStack(spacing: DS.Spacing.md) {
-                        Image(systemName: "tray")
-                            .font(.system(size: 64))
-                            .foregroundColor(DS.Colors.textTertiary)
-                        Text("No saved items yet")
-                            .font(DS.Typography.titleMedium)
-                            .foregroundColor(DS.Colors.textPrimary)
-                        Text("Save meal plans and routines to access them later")
-                            .font(DS.Typography.bodyMedium)
-                            .foregroundColor(DS.Colors.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, DS.Spacing.xl)
-                    }
+                    DSEmptyStateView(
+                        icon: "tray",
+                        title: "No saved items yet",
+                        message: "Save meal plans and routines to access them later"
+                    )
                 } else {
                     // List of artifacts with swipe-to-delete
                     VStack(spacing: 0) {
@@ -99,18 +90,10 @@ struct SavedArtifactsView: View {
                 if let error = errorMessage {
                     VStack {
                         Spacer()
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.red)
-                            Text(error)
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(.red)
-                            Spacer()
+                        DSErrorBannerView(message: error) {
+                            errorMessage = nil
+                            loadArtifacts()
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
-                        .shadow(radius: 4)
                         .padding(DS.Spacing.md)
                     }
                 }
@@ -332,32 +315,12 @@ struct ArtifactDetailView: View {
 
                 // Error message
                 if let error = errorMessage {
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundColor(.red)
-                        Text(error)
-                            .font(DS.Typography.bodyMedium)
-                            .foregroundColor(.red)
-                        Spacer()
-                    }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.md)
+                    DSErrorBannerView(message: error)
                 }
 
                 // Success message
                 if let success = successMessage {
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                        Text(success)
-                            .font(DS.Typography.bodyMedium)
-                            .foregroundColor(.green)
-                        Spacer()
-                    }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.md)
+                    DSSuccessBannerView(message: success)
                 }
 
                 // Add to Calendar button - show for all states except denied/restricted

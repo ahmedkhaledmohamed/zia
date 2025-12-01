@@ -20,10 +20,11 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Grocery Lists** - Automatic consolidation by aisle
 - **Kid-Friendly** - Respects dietary restrictions and family preferences
 
-### 🎨 Design System (Step 23A)
+### 🎨 Design System (Steps 23A, 41)
 - **DS Tokens** - Centralized colors, spacing, typography, and radius
 - **Shared Components** - DSButton, DSCard, ChatBubble with consistent styling
-- **4 Core Screens** - Home, AI Chat, Meal Planner, Bedtime Routine
+- **State Components** - DSErrorBannerView, DSSuccessBannerView, DSLoadingCardView, DSEmptyStateView
+- **6 Core Screens** - Home, AI Chat, Meal Planner, Bedtime Routine, Chores, Saved Items
 
 ### 🤖 AI Agent Integration (Step 24)
 - **AssistClient** - High-level wrapper around SSEClient for type-safe agent calls
@@ -543,6 +544,14 @@ In `Info.plist` (if needed):
   - [x] Post-onboarding handoff with task selection (meal plan or routine)
   - [x] ProfileView integration with "Finish setup" / "Update" buttons
   - [x] Navigation bindings for seamless transition to first feature
+- [x] **Step 41: Consistent UX State Components**
+  - [x] DSErrorBannerView with retry callback support
+  - [x] DSSuccessBannerView for confirmation messages
+  - [x] DSLoadingCardView for inline loading states
+  - [x] DSLoadingView for full-screen loading
+  - [x] DSEmptyStateView with optional action button
+  - [x] Applied to HomeView, ChatView, MealPlannerView, BedtimeRoutineView, ChoresView, SavedArtifactsView
+  - [x] Figma plugin updated with state components and preset chips
 - [ ] Error handling and retry logic
 
 ## Contributing

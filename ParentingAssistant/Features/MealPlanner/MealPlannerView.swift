@@ -67,32 +67,15 @@ struct MealPlannerView: View {
 
                     // Error message
                     if let error = errorMessage {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.red)
-                            Text(error)
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(.red)
-                            Spacer()
+                        DSErrorBannerView(message: error) {
+                            errorMessage = nil
+                            regenerateMeals()
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
                     }
 
                     // Success message
                     if let success = saveSuccessMessage {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.green)
-                            Text(success)
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(.green)
-                            Spacer()
-                        }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
+                        DSSuccessBannerView(message: success)
                     }
 
                     // Empty state with presets OR content
@@ -153,18 +136,7 @@ struct MealPlannerView: View {
 
                     // Loading indicator
                     if isGenerating {
-                        HStack {
-                            ProgressView()
-                                .padding(.trailing, DS.Spacing.sm)
-                            Text(statusMessage.isEmpty ? "Creating your meal plan..." : statusMessage)
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(DS.Colors.textSecondary)
-                                .italic()
-                            Spacer()
-                        }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
+                        DSLoadingCardView(message: statusMessage.isEmpty ? "Creating your meal plan..." : statusMessage)
                     }
 
                     // Display meal plan content
