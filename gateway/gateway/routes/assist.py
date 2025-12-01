@@ -173,6 +173,10 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         # Determine if we should use streaming (only for generic/chat mode)
         use_streaming = (inp.mode is None or inp.mode == "generic")
 
+        # Initialize mode for metrics tracking (used in both branches)
+        mode = inp.mode or "generic"
+        result = None
+
         try:
             if use_streaming:
                 # TRUE STREAMING: Use streaming agent for chat

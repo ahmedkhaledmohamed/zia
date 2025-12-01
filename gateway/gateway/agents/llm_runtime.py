@@ -227,7 +227,7 @@ async def stream_openai_chat(
                     continue
 
                 # Check for usage in final chunk
-                if "usage" in chunk:
+                if "usage" in chunk and chunk["usage"] is not None:
                     usage = chunk["usage"]
                     input_tokens = usage.get("prompt_tokens", 0)
                     output_tokens = usage.get("completion_tokens", 0)
