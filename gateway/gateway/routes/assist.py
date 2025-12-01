@@ -23,7 +23,13 @@ from gateway.experiments.config import load_experiments
 from gateway.experiments.bucketer import bucket
 from gateway.safety.moderation import ensure_safe_prompt, enforce_budget
 from gateway.eval.queue import enqueue_eval
-from gateway.observability.metrics import experiment_assignments_total, moderation_blocks_total, cost_total_usd_today
+from gateway.observability.metrics import (
+    experiment_assignments_total,
+    moderation_blocks_total,
+    cost_total_usd_today,
+    first_plan_generated_total,
+)
+from gateway.store.profile import get_or_create_profile
 
 router = APIRouter(tags=["assist"])
 
@@ -238,6 +244,20 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
                 s.commit()
                 s.refresh(agent_run)
                 run_id = agent_run.id
+
+                # Step 40: Check if this is user's first plan (for activation metrics)
+                run_count = s.query(AgentRun).filter(AgentRun.user_id == inp.user_id).count()
+                if run_count == 1:
+                    # First successful plan - track activation metric
+                    try:
+                        user_profile = get_or_create_profile(inp.user_id)
+                        beta_cohort = user_profile.get("preferences", {}).get("beta_cohort", "unknown")
+                        first_plan_generated_total.labels(
+                            intent=mode,
+                            beta_cohort=beta_cohort
+                        ).inc()
+                    except Exception:
+                        pass  # Don't fail if metrics tracking fails
 
             # Also persist run metric for backwards compatibility
             rm = RunMetric(

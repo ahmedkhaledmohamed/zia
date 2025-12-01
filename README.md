@@ -236,6 +236,17 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **User Privacy**: Sign in with Apple provides privacy-first authentication with email hiding options
 - **Production Verified**: ✅ Fully deployed and tested on DigitalOcean App Platform (Nov 2025)
 
+### 🚀 Guided Onboarding & Beta Cohort Instrumentation (Step 40)
+- **Onboarding Defaults**: New profiles automatically get `onboarding_completed: false` and `onboarding_version: 0`
+- **Prometheus Metrics**: Three counters for activation funnel tracking:
+  - `onboarding_started_total{beta_cohort}` - Flows started
+  - `onboarding_completed_total{beta_cohort}` - Flows completed
+  - `first_plan_generated_total{intent, beta_cohort}` - First AI plans generated
+- **Completion Detection**: Profile PATCH endpoint increments `onboarding_completed_total` when flag changes from false to true
+- **First Plan Tracking**: Assist endpoint tracks first run per user with intent label (meals/routines)
+- **Beta Cohort Tagging**: Optional `beta_cohort` field in preferences for A/B testing
+- **Production Ready**: Metrics exportable to Grafana for funnel analysis
+
 ### 🛡️ Secrets Management & Deployment Safety
 - **Automated Backup System**: `.do/backup-secrets.sh` script for encrypted secret backups
 - **AES-256 Encryption**: GPG-encrypted backups with passphrase protection
@@ -990,6 +1001,7 @@ GitHub Actions workflow runs on PR:
 - [x] Step 30: Household Profile Management (default adults, structured schema, iOS integration, data migration)
 - [x] Step 31: Assistant Personal Memory & Profile-Aware Planning (profile normalization, domain-scoped memories, personalized agents, allergy safety, memory writeback)
 - [x] Automatic Token Refresh (JWT refresh endpoint, iOS background service, seamless re-authentication)
+- [x] Step 40: Guided Onboarding & Beta Cohort Instrumentation (onboarding defaults, Prometheus metrics, completion tracking)
 - [ ] Step 32+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing

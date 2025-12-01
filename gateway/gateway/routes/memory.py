@@ -2,6 +2,8 @@
 
 Provides endpoints for managing user profiles and long-term memories.
 Includes consent gates and authentication.
+
+Step 40: Added onboarding completion tracking with metrics.
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -15,6 +17,12 @@ from gateway.store.profile import (
     query_memories,
     delete_memory,
 )
+from gateway.observability.metrics import (
+    onboarding_completed_total,
+)
+from gateway.observability.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter()
 
@@ -60,8 +68,28 @@ def api_patch_profile(
     patch: ProfilePatch,
     user_id: int = Depends(get_current_user)
 ):
-    """Update user profile with partial data."""
+    """Update user profile with partial data.
+
+    Step 40: Tracks onboarding completion metrics when preferences.onboarding_completed
+    transitions from false to true.
+    """
+    # Get current profile to check onboarding state before update
+    current_profile = get_or_create_profile(user_id)
+    was_onboarded = current_profile.get("preferences", {}).get("onboarding_completed", False)
+
+    # Perform the update
     prof = update_profile(user_id, patch.model_dump(exclude_none=True))
+
+    # Check if onboarding just completed
+    new_preferences = prof.get("preferences", {})
+    is_now_onboarded = new_preferences.get("onboarding_completed", False)
+
+    if not was_onboarded and is_now_onboarded:
+        # Onboarding just completed - increment metric
+        beta_cohort = new_preferences.get("beta_cohort", "unknown")
+        onboarding_completed_total.labels(beta_cohort=beta_cohort).inc()
+        logger.info(f"User {user_id} completed onboarding (cohort: {beta_cohort})")
+
     return prof
 
 
