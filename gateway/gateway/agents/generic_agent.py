@@ -7,11 +7,11 @@ and synthesizes helpful advice.
 """
 import os
 import json
-from typing import Dict, Any
+from typing import Dict, Any, AsyncGenerator, Tuple, Optional
 
 from gateway.agents.base import BaseAgent
-from gateway.agents.llm_runtime import embed_and_retrieve
-from gateway.agents.routing import run_synthesis_routed
+from gateway.agents.llm_runtime import embed_and_retrieve, stream_llm_chat
+from gateway.agents.routing import run_synthesis_routed, choose_model
 
 
 class GenericParentingAgent(BaseAgent):
@@ -119,3 +119,96 @@ Provide helpful parenting advice."""
                 "synthesis_cache_hit": synthesis_meta.get("cache_hit", False),
             },
         }
+
+    async def run_streaming(
+        self,
+        user_id: int,
+        prompt: str,
+        profile: Dict[str, Any],
+        context: Dict[str, Any],
+    ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+        """
+        Execute streaming parenting advice workflow.
+
+        Yields tokens as they're generated for real-time streaming to client.
+
+        Yields:
+            Tuple of (token_text, final_result_or_none)
+            - During streaming: (token, None)
+            - At end: ("", {text, usage, cost_usd, meta})
+        """
+        # Extract household info from profile
+        household = profile.get("household", {})
+        children = household.get("children", [])
+        child_ages = [child.get("age") for child in children if child.get("age")]
+
+        # Phase 1: RAG - retrieve relevant parenting knowledge
+        knowledge = await embed_and_retrieve(
+            query=prompt,
+            k=5,
+            domain=None,
+        )
+
+        # Extract relevant context from retrieved knowledge
+        knowledge_snippets = []
+        topics = set()
+        for item in knowledge[:4]:
+            content = item.get("content", "")
+            meta = item.get("meta", {})
+            if "domain" in meta:
+                topics.add(meta["domain"])
+            knowledge_snippets.append(content[:250] + "...")
+
+        # Phase 2: Streaming synthesis
+        synthesis_system = """You are a knowledgeable, supportive parenting assistant.
+Provide practical, evidence-based advice for parenting questions.
+
+Guidelines:
+- Be warm and encouraging
+- Give specific, actionable suggestions
+- Acknowledge that every child is different
+- Cite general best practices when appropriate
+- If the question involves medical concerns, gently suggest consulting a pediatrician
+- Keep responses concise but helpful (3-5 paragraphs max)"""
+
+        knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
+
+        synthesis_user = f"""User question: {prompt}
+
+Child ages: {child_ages if child_ages else "not specified"}
+
+Relevant knowledge from our database:
+{knowledge_str}
+Provide helpful parenting advice."""
+
+        messages = [
+            {"role": "system", "content": synthesis_system},
+            {"role": "user", "content": synthesis_user},
+        ]
+
+        # Choose model based on routing logic
+        model = choose_model("synthesis", "generic", synthesis_user)
+
+        # Stream tokens
+        full_text = ""
+        usage_data = None
+
+        async for token, usage in stream_llm_chat(model, messages, max_tokens=800, temperature=0.7):
+            if token:
+                full_text += token
+                yield (token, None)
+            if usage:
+                usage_data = usage
+
+        # Yield final result
+        yield ("", {
+            "text": full_text,
+            "usage": usage_data or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+            "cost_usd": usage_data.get("cost_usd", 0.0) if usage_data else 0.0,
+            "meta": {
+                "topics": list(topics),
+                "num_knowledge_items": len(knowledge),
+                "synthesis_model": model,
+                "streaming": True,
+            },
+        })
