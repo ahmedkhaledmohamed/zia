@@ -9,13 +9,66 @@
 //    - Bedtime Routine
 //    - Weekly Chore Chart
 //
-// 2) A page "Parenting Assistant – Design System" with basic wireframe components:
+// 2) A page "Parenting Assistant – Design System" with components:
 //    - Buttons (primary / secondary / ghost)
 //    - Cards (meal card, routine card, chore card)
 //    - Chat bubbles (user / assistant)
+//    - State components (empty, error, success, loading)
+//    - Preset chips (selected / unselected)
+//    - Feature headers
 
 const APP_PAGE_NAME = "Parenting Assistant UI (Generated)";
 const DS_PAGE_NAME = "Parenting Assistant – Design System";
+
+// ------------------------------
+// Design Tokens (synced with iOS DesignSystem.swift)
+// ------------------------------
+
+const DS = {
+  Colors: {
+    bgPrimary: { r: 1, g: 1, b: 1 },                      // #FFFFFF
+    bgSurface: { r: 0.969, g: 0.969, b: 0.980 },          // #F7F7FA
+    accent: { r: 0.145, g: 0.388, b: 0.922 },             // #2563EB
+    accentSoft: { r: 0.878, g: 0.929, b: 1 },             // #E0EDFF
+    danger: { r: 0.863, g: 0.149, b: 0.149 },             // #DC2626
+    textPrimary: { r: 0.067, g: 0.094, b: 0.153 },        // #111827
+    textSecondary: { r: 0.420, g: 0.447, b: 0.502 },      // #6B7280
+    textTertiary: { r: 0.612, g: 0.639, b: 0.686 },       // #9CA3AF
+    badgeFresh: { r: 0.133, g: 0.773, b: 0.369 },         // #22C55E (success/green)
+    badgeSleep: { r: 0.545, g: 0.361, b: 0.965 },         // #8B5CF6 (purple)
+    border: { r: 0.898, g: 0.906, b: 0.922 },             // #E5E7EB
+    divider: { r: 0.953, g: 0.957, b: 0.965 },            // #F3F4F6
+    surfaceElevated: { r: 0.976, g: 0.980, b: 0.984 },    // #F9FAFB
+  },
+  Spacing: {
+    xxs: 2,
+    xs: 4,
+    sm: 8,
+    md: 12,
+    lg: 16,
+    xl: 24,
+    xxl: 32,
+  },
+  Radius: {
+    sm: 8,
+    md: 12,
+    lg: 16,
+    pill: 999,
+  },
+  Typography: {
+    title: { size: 24, weight: "Bold" },
+    subtitle: { size: 18, weight: "Medium" },
+    titleMedium: { size: 20, weight: "Medium" },
+    titleSmall: { size: 18, weight: "Medium" },
+    body: { size: 15, weight: "Regular" },
+    bodyMedium: { size: 15, weight: "Regular" },
+    bodySmall: { size: 13, weight: "Regular" },
+    caption: { size: 13, weight: "Regular" },
+    labelLarge: { size: 15, weight: "Medium" },
+    labelMedium: { size: 13, weight: "Medium" },
+    labelSmall: { size: 11, weight: "Medium" },
+  }
+};
 
 async function loadFonts() {
   await figma.loadFontAsync({ family: "Inter", style: "Regular" }).catch(() => {});
@@ -47,7 +100,7 @@ function createFrameBase(name, x, y) {
   frame.resize(390, 844); // iPhone 15-ish
   frame.x = x;
   frame.y = y;
-  frame.fills = [{ type: "SOLID", color: { r: 0.973, g: 0.976, b: 0.988 } }]; // bgSurface-ish
+  frame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
   frame.cornerRadius = 40;
   frame.clipsContent = true;
 
@@ -57,11 +110,11 @@ function createFrameBase(name, x, y) {
   frame.counterAxisSizingMode = "FIXED";
   frame.primaryAxisAlignItems = "MIN";
   frame.counterAxisAlignItems = "CENTER";
-  frame.paddingTop = 24;
-  frame.paddingBottom = 24;
-  frame.paddingLeft = 20;
-  frame.paddingRight = 20;
-  frame.itemSpacing = 16;
+  frame.paddingTop = DS.Spacing.xl;
+  frame.paddingBottom = DS.Spacing.xl;
+  frame.paddingLeft = DS.Spacing.lg;
+  frame.paddingRight = DS.Spacing.lg;
+  frame.itemSpacing = DS.Spacing.lg;
 
   return frame;
 }
@@ -70,9 +123,9 @@ function createTitle(frame, text) {
   const title = figma.createText();
   title.name = "Title";
   title.characters = text;
-  title.fontSize = 24;
-  title.fontName = { family: "Inter", style: "Bold" };
-  title.fills = [{ type: "SOLID", color: { r: 0.067, g: 0.094, b: 0.153 } }]; // textPrimary-ish
+  title.fontSize = DS.Typography.title.size;
+  title.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  title.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
   frame.appendChild(title);
 }
 
@@ -80,10 +133,9 @@ function createSubTitle(frame, text) {
   const sub = figma.createText();
   sub.name = "Subtitle";
   sub.characters = text;
-  sub.fontSize = 14;
-  sub.fontName = { family: "Inter", style: "Regular" };
-  sub.fills = [{ type: "SOLID", color: { r: 0.38, g: 0.4, b: 0.45 } }]; // textSecondary-ish
-  sub.opacity = 0.9;
+  sub.fontSize = DS.Typography.body.size;
+  sub.fontName = { family: "Inter", style: DS.Typography.body.weight };
+  sub.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
   frame.appendChild(sub);
 }
 
@@ -91,7 +143,8 @@ function createSubTitle(frame, text) {
 // Helpers: button / card primitives
 // ------------------------------
 
-function createButtonNode(label, accentColor, variant = "primary") {
+function createButtonNode(label, variant = "primary", customColor = null) {
+  const accentColor = customColor || DS.Colors.accent;
   const button = figma.createFrame();
   button.name = `Button / ${variant}`;
 
@@ -100,12 +153,12 @@ function createButtonNode(label, accentColor, variant = "primary") {
   button.counterAxisSizingMode = "AUTO";
   button.primaryAxisAlignItems = "CENTER";
   button.counterAxisAlignItems = "CENTER";
-  button.paddingLeft = 16;
-  button.paddingRight = 16;
-  button.paddingTop = 10;
-  button.paddingBottom = 10;
-  button.itemSpacing = 8;
-  button.cornerRadius = 999;
+  button.paddingLeft = DS.Spacing.lg;
+  button.paddingRight = DS.Spacing.lg;
+  button.paddingTop = DS.Spacing.sm;
+  button.paddingBottom = DS.Spacing.sm;
+  button.itemSpacing = DS.Spacing.xs;
+  button.cornerRadius = DS.Radius.md;
 
   if (variant === "primary") {
     button.fills = [{ type: "SOLID", color: accentColor }];
@@ -121,24 +174,21 @@ function createButtonNode(label, accentColor, variant = "primary") {
       }
     ];
   } else if (variant === "secondary") {
-    button.fills = [{ type: "SOLID", color: { r: 0.878, g: 0.929, b: 0.988 } }]; // accentSoft-ish
-  } else {
-    button.fills = [{ type: "SOLID", color: { r: 1, g: 1, b: 1, a: 0 } }]; // ghost
+    button.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
     button.strokes = [{ type: "SOLID", color: accentColor }];
-    button.strokeWeight = 1;
+    button.strokeWeight = 1.5;
+  } else {
+    button.fills = []; // ghost
   }
 
   const labelNode = figma.createText();
   labelNode.characters = label;
-  labelNode.fontSize = 14;
-  labelNode.fontName = { family: "Inter", style: "Medium" };
+  labelNode.fontSize = DS.Typography.labelLarge.size;
+  labelNode.fontName = { family: "Inter", style: DS.Typography.labelLarge.weight };
   labelNode.fills = [
     {
       type: "SOLID",
-      color:
-        variant === "primary"
-          ? { r: 1, g: 1, b: 1 }
-          : { r: 0.067, g: 0.094, b: 0.153 }
+      color: variant === "primary" ? DS.Colors.bgPrimary : accentColor
     }
   ];
 
@@ -154,21 +204,19 @@ function createCardNode(titleText, bodyText, kind = "generic") {
   card.counterAxisSizingMode = "AUTO";
   card.primaryAxisAlignItems = "MIN";
   card.counterAxisAlignItems = "MIN";
-  card.paddingLeft = 16;
-  card.paddingRight = 16;
-  card.paddingTop = 14;
-  card.paddingBottom = 14;
-  card.itemSpacing = 4;
-  card.cornerRadius = 16;
-  card.fills = [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }];
-  card.strokes = [{ type: "SOLID", color: { r: 0.89, g: 0.9, b: 0.93 } }];
-  card.strokeWeight = 1;
+  card.paddingLeft = DS.Spacing.md;
+  card.paddingRight = DS.Spacing.md;
+  card.paddingTop = DS.Spacing.md;
+  card.paddingBottom = DS.Spacing.md;
+  card.itemSpacing = DS.Spacing.sm;
+  card.cornerRadius = DS.Radius.lg;
+  card.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
   card.effects = [
     {
       type: "DROP_SHADOW",
       color: { r: 0, g: 0, b: 0, a: 0.05 },
       offset: { x: 0, y: 2 },
-      radius: 4,
+      radius: 8,
       spread: 0,
       visible: true,
       blendMode: "NORMAL"
@@ -177,16 +225,15 @@ function createCardNode(titleText, bodyText, kind = "generic") {
 
   const title = figma.createText();
   title.characters = titleText;
-  title.fontSize = 16;
-  title.fontName = { family: "Inter", style: "Medium" };
-  title.fills = [{ type: "SOLID", color: { r: 0.067, g: 0.094, b: 0.153 } }];
+  title.fontSize = DS.Typography.titleSmall.size;
+  title.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
+  title.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
 
   const body = figma.createText();
   body.characters = bodyText;
-  body.fontSize = 13;
-  body.fontName = { family: "Inter", style: "Regular" };
-  body.fills = [{ type: "SOLID", color: { r: 0.38, g: 0.4, b: 0.45 } }];
-  body.opacity = 0.95;
+  body.fontSize = DS.Typography.bodyMedium.size;
+  body.fontName = { family: "Inter", style: DS.Typography.bodyMedium.weight };
+  body.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
 
   card.appendChild(title);
   card.appendChild(body);
@@ -197,34 +244,32 @@ function createCardNode(titleText, bodyText, kind = "generic") {
 // Helpers: chat bubbles
 // ------------------------------
 
-function createChatBubbleNode(text, sender, accentColor) {
+function createChatBubbleNode(text, sender) {
   const frame = figma.createFrame();
   frame.name = `Bubble / ${sender === "user" ? "User" : "Assistant"}`;
   frame.layoutMode = "VERTICAL";
   frame.primaryAxisSizingMode = "AUTO";
   frame.counterAxisSizingMode = "AUTO";
-  frame.paddingLeft = 12;
-  frame.paddingRight = 12;
-  frame.paddingTop = 8;
-  frame.paddingBottom = 8;
-  frame.cornerRadius = 16;
+  frame.paddingLeft = DS.Spacing.md;
+  frame.paddingRight = DS.Spacing.md;
+  frame.paddingTop = DS.Spacing.sm;
+  frame.paddingBottom = DS.Spacing.sm;
+  frame.cornerRadius = DS.Radius.md;
 
   if (sender === "user") {
-    frame.fills = [{ type: "SOLID", color: accentColor }];
+    frame.fills = [{ type: "SOLID", color: DS.Colors.accent }];
   } else {
-    frame.fills = [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }];
-    frame.strokes = [{ type: "SOLID", color: { r: 0.89, g: 0.9, b: 0.93 } }];
-    frame.strokeWeight = 1;
+    frame.fills = [{ type: "SOLID", color: DS.Colors.accentSoft }];
   }
 
   const t = figma.createText();
   t.characters = text;
-  t.fontSize = 14;
+  t.fontSize = DS.Typography.bodyMedium.size;
   t.fontName = { family: "Inter", style: sender === "user" ? "Medium" : "Regular" };
   t.fills = [
     {
       type: "SOLID",
-      color: sender === "user" ? { r: 1, g: 1, b: 1 } : { r: 0.067, g: 0.094, b: 0.153 }
+      color: sender === "user" ? DS.Colors.bgPrimary : DS.Colors.textPrimary
     }
   ];
 
@@ -233,245 +278,746 @@ function createChatBubbleNode(text, sender, accentColor) {
 }
 
 // ------------------------------
+// NEW: State Components
+// ------------------------------
+
+function createErrorBannerNode(message, showRetry = true) {
+  const banner = figma.createFrame();
+  banner.name = "DSErrorBannerView";
+  banner.layoutMode = "HORIZONTAL";
+  banner.primaryAxisSizingMode = "AUTO";
+  banner.counterAxisSizingMode = "AUTO";
+  banner.primaryAxisAlignItems = "CENTER";
+  banner.counterAxisAlignItems = "CENTER";
+  banner.paddingLeft = DS.Spacing.md;
+  banner.paddingRight = DS.Spacing.md;
+  banner.paddingTop = DS.Spacing.md;
+  banner.paddingBottom = DS.Spacing.md;
+  banner.itemSpacing = DS.Spacing.sm;
+  banner.cornerRadius = DS.Radius.md;
+  banner.fills = [{ type: "SOLID", color: { ...DS.Colors.danger, a: 0.1 } }];
+
+  // Warning icon (triangle)
+  const icon = figma.createText();
+  icon.characters = "⚠";
+  icon.fontSize = 18;
+  icon.fontName = { family: "Inter", style: "Regular" };
+  icon.fills = [{ type: "SOLID", color: DS.Colors.danger }];
+  banner.appendChild(icon);
+
+  // Message
+  const msg = figma.createText();
+  msg.characters = message;
+  msg.fontSize = DS.Typography.bodyMedium.size;
+  msg.fontName = { family: "Inter", style: DS.Typography.bodyMedium.weight };
+  msg.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  banner.appendChild(msg);
+
+  // Retry button
+  if (showRetry) {
+    const retry = figma.createText();
+    retry.characters = "Retry";
+    retry.fontSize = DS.Typography.labelMedium.size;
+    retry.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+    retry.fills = [{ type: "SOLID", color: DS.Colors.accent }];
+    banner.appendChild(retry);
+  }
+
+  return banner;
+}
+
+function createSuccessBannerNode(message) {
+  const banner = figma.createFrame();
+  banner.name = "DSSuccessBannerView";
+  banner.layoutMode = "HORIZONTAL";
+  banner.primaryAxisSizingMode = "AUTO";
+  banner.counterAxisSizingMode = "AUTO";
+  banner.primaryAxisAlignItems = "CENTER";
+  banner.counterAxisAlignItems = "CENTER";
+  banner.paddingLeft = DS.Spacing.md;
+  banner.paddingRight = DS.Spacing.md;
+  banner.paddingTop = DS.Spacing.md;
+  banner.paddingBottom = DS.Spacing.md;
+  banner.itemSpacing = DS.Spacing.sm;
+  banner.cornerRadius = DS.Radius.md;
+  banner.fills = [{ type: "SOLID", color: { ...DS.Colors.badgeFresh, a: 0.1 } }];
+
+  // Checkmark icon
+  const icon = figma.createText();
+  icon.characters = "✓";
+  icon.fontSize = 18;
+  icon.fontName = { family: "Inter", style: "Bold" };
+  icon.fills = [{ type: "SOLID", color: DS.Colors.badgeFresh }];
+  banner.appendChild(icon);
+
+  // Message
+  const msg = figma.createText();
+  msg.characters = message;
+  msg.fontSize = DS.Typography.bodyMedium.size;
+  msg.fontName = { family: "Inter", style: DS.Typography.bodyMedium.weight };
+  msg.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  banner.appendChild(msg);
+
+  return banner;
+}
+
+function createLoadingCardNode(message) {
+  const card = figma.createFrame();
+  card.name = "DSLoadingCardView";
+  card.layoutMode = "HORIZONTAL";
+  card.primaryAxisSizingMode = "AUTO";
+  card.counterAxisSizingMode = "AUTO";
+  card.primaryAxisAlignItems = "CENTER";
+  card.counterAxisAlignItems = "CENTER";
+  card.paddingLeft = DS.Spacing.md;
+  card.paddingRight = DS.Spacing.md;
+  card.paddingTop = DS.Spacing.md;
+  card.paddingBottom = DS.Spacing.md;
+  card.itemSpacing = DS.Spacing.md;
+  card.cornerRadius = DS.Radius.md;
+  card.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
+
+  // Spinner placeholder (circle)
+  const spinner = figma.createEllipse();
+  spinner.name = "Spinner";
+  spinner.resize(20, 20);
+  spinner.fills = [];
+  spinner.strokes = [{ type: "SOLID", color: DS.Colors.accent }];
+  spinner.strokeWeight = 2;
+  card.appendChild(spinner);
+
+  // Message
+  const msg = figma.createText();
+  msg.characters = message;
+  msg.fontSize = DS.Typography.bodyMedium.size;
+  msg.fontName = { family: "Inter", style: "Regular" };
+  msg.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  msg.fontName = { family: "Inter", style: "Regular" };
+  card.appendChild(msg);
+
+  return card;
+}
+
+function createEmptyStateNode(icon, title, message, actionTitle = null) {
+  const container = figma.createFrame();
+  container.name = "DSEmptyStateView";
+  container.layoutMode = "VERTICAL";
+  container.primaryAxisSizingMode = "AUTO";
+  container.counterAxisSizingMode = "AUTO";
+  container.primaryAxisAlignItems = "CENTER";
+  container.counterAxisAlignItems = "CENTER";
+  container.itemSpacing = DS.Spacing.lg;
+  container.paddingTop = DS.Spacing.xxl;
+  container.paddingBottom = DS.Spacing.xxl;
+  container.paddingLeft = DS.Spacing.xl;
+  container.paddingRight = DS.Spacing.xl;
+  container.fills = [];
+
+  // Icon circle
+  const iconCircle = figma.createEllipse();
+  iconCircle.name = "Icon Background";
+  iconCircle.resize(100, 100);
+  iconCircle.fills = [{ type: "SOLID", color: DS.Colors.textTertiary, opacity: 0.1 }];
+  container.appendChild(iconCircle);
+
+  // Icon text placeholder
+  const iconText = figma.createText();
+  iconText.characters = icon;
+  iconText.fontSize = 44;
+  iconText.fontName = { family: "Inter", style: "Regular" };
+  iconText.fills = [{ type: "SOLID", color: DS.Colors.textTertiary }];
+  container.appendChild(iconText);
+
+  // Title
+  const titleNode = figma.createText();
+  titleNode.characters = title;
+  titleNode.fontSize = DS.Typography.titleMedium.size;
+  titleNode.fontName = { family: "Inter", style: DS.Typography.titleMedium.weight };
+  titleNode.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  titleNode.textAlignHorizontal = "CENTER";
+  container.appendChild(titleNode);
+
+  // Message
+  const msgNode = figma.createText();
+  msgNode.characters = message;
+  msgNode.fontSize = DS.Typography.body.size;
+  msgNode.fontName = { family: "Inter", style: DS.Typography.body.weight };
+  msgNode.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  msgNode.textAlignHorizontal = "CENTER";
+  container.appendChild(msgNode);
+
+  // Action button
+  if (actionTitle) {
+    const btn = createButtonNode(actionTitle, "primary");
+    container.appendChild(btn);
+  }
+
+  return container;
+}
+
+// ------------------------------
+// NEW: Preset Chips
+// ------------------------------
+
+function createPresetChipNode(label, isSelected = false) {
+  const chip = figma.createFrame();
+  chip.name = `PresetChip / ${isSelected ? "Selected" : "Unselected"}`;
+  chip.layoutMode = "HORIZONTAL";
+  chip.primaryAxisSizingMode = "AUTO";
+  chip.counterAxisSizingMode = "AUTO";
+  chip.primaryAxisAlignItems = "CENTER";
+  chip.counterAxisAlignItems = "CENTER";
+  chip.paddingLeft = DS.Spacing.md;
+  chip.paddingRight = DS.Spacing.md;
+  chip.paddingTop = DS.Spacing.sm;
+  chip.paddingBottom = DS.Spacing.sm;
+  chip.cornerRadius = DS.Radius.pill;
+
+  if (isSelected) {
+    chip.fills = [{ type: "SOLID", color: DS.Colors.accent }];
+  } else {
+    chip.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
+    chip.strokes = [{ type: "SOLID", color: DS.Colors.border }];
+    chip.strokeWeight = 1;
+  }
+
+  const labelNode = figma.createText();
+  labelNode.characters = label;
+  labelNode.fontSize = DS.Typography.labelMedium.size;
+  labelNode.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  labelNode.fills = [
+    {
+      type: "SOLID",
+      color: isSelected ? DS.Colors.bgPrimary : DS.Colors.textPrimary
+    }
+  ];
+
+  chip.appendChild(labelNode);
+  return chip;
+}
+
+function createPresetChipGroupNode(label, options, selectedIndex = 0) {
+  const group = figma.createFrame();
+  group.name = `PresetChipGroup / ${label}`;
+  group.layoutMode = "VERTICAL";
+  group.primaryAxisSizingMode = "AUTO";
+  group.counterAxisSizingMode = "AUTO";
+  group.itemSpacing = DS.Spacing.sm;
+  group.fills = [];
+
+  // Label
+  const labelNode = figma.createText();
+  labelNode.characters = label;
+  labelNode.fontSize = DS.Typography.labelMedium.size;
+  labelNode.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  labelNode.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  group.appendChild(labelNode);
+
+  // Chips row
+  const chipsRow = figma.createFrame();
+  chipsRow.name = "Chips";
+  chipsRow.layoutMode = "HORIZONTAL";
+  chipsRow.primaryAxisSizingMode = "AUTO";
+  chipsRow.counterAxisSizingMode = "AUTO";
+  chipsRow.itemSpacing = DS.Spacing.sm;
+  chipsRow.fills = [];
+
+  options.forEach((opt, i) => {
+    const chip = createPresetChipNode(opt, i === selectedIndex);
+    chipsRow.appendChild(chip);
+  });
+
+  group.appendChild(chipsRow);
+  return group;
+}
+
+// ------------------------------
+// NEW: Feature Header
+// ------------------------------
+
+function createFeatureHeaderNode(icon, iconColorName, title, subtitle) {
+  const iconColor = DS.Colors[iconColorName] || DS.Colors.accent;
+
+  const header = figma.createFrame();
+  header.name = "FeatureHeaderView";
+  header.layoutMode = "VERTICAL";
+  header.primaryAxisSizingMode = "AUTO";
+  header.counterAxisSizingMode = "AUTO";
+  header.itemSpacing = DS.Spacing.md;
+  header.paddingTop = DS.Spacing.lg;
+  header.fills = [];
+
+  // Icon circle
+  const iconContainer = figma.createFrame();
+  iconContainer.name = "Icon Container";
+  iconContainer.resize(56, 56);
+  iconContainer.cornerRadius = 28;
+  iconContainer.fills = [{ type: "SOLID", color: { ...iconColor, a: 0.15 } }];
+  iconContainer.layoutMode = "HORIZONTAL";
+  iconContainer.primaryAxisAlignItems = "CENTER";
+  iconContainer.counterAxisAlignItems = "CENTER";
+
+  const iconText = figma.createText();
+  iconText.characters = icon;
+  iconText.fontSize = 24;
+  iconText.fontName = { family: "Inter", style: "Regular" };
+  iconText.fills = [{ type: "SOLID", color: iconColor }];
+  iconContainer.appendChild(iconText);
+  header.appendChild(iconContainer);
+
+  // Title
+  const titleNode = figma.createText();
+  titleNode.characters = title;
+  titleNode.fontSize = DS.Typography.title.size;
+  titleNode.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  titleNode.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  header.appendChild(titleNode);
+
+  // Subtitle
+  const subtitleNode = figma.createText();
+  subtitleNode.characters = subtitle;
+  subtitleNode.fontSize = DS.Typography.body.size;
+  subtitleNode.fontName = { family: "Inter", style: DS.Typography.body.weight };
+  subtitleNode.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  header.appendChild(subtitleNode);
+
+  return header;
+}
+
+// ------------------------------
 // App screens (wireframes)
 // ------------------------------
 
-function buildHomeScreen(page, accentColor) {
+function buildHomeScreen(page) {
   const frame = createFrameBase("Home", 0, 0);
 
-  createTitle(frame, "Parenting Assistant");
-  createSubTitle(frame, "What do you want help with today?");
+  createTitle(frame, "Good morning");
+  createSubTitle(frame, "Here's what's happening today");
 
-  frame.appendChild(createButtonNode("Meal Planning", accentColor, "primary"));
-  frame.appendChild(createButtonNode("Bedtime Routine", { r: 0.55, g: 0.4, b: 0.89 }, "secondary"));
-  frame.appendChild(createButtonNode("Household Tasks", { r: 0.1, g: 0.75, b: 0.4 }, "secondary"));
+  // Today section with summary rows
+  const todaySection = figma.createFrame();
+  todaySection.name = "Today Section";
+  todaySection.layoutMode = "VERTICAL";
+  todaySection.primaryAxisSizingMode = "AUTO";
+  todaySection.counterAxisSizingMode = "FIXED";
+  todaySection.resize(358, 100);
+  todaySection.itemSpacing = DS.Spacing.sm;
+  todaySection.fills = [];
 
-  const summaryCard = createCardNode(
-    "This week",
-    "You have 3 saved meal plans and 2 bedtime routines.",
-    "summary"
-  );
-  frame.appendChild(summaryCard);
+  const sectionLabel = figma.createText();
+  sectionLabel.characters = "Today";
+  sectionLabel.fontSize = DS.Typography.subtitle.size;
+  sectionLabel.fontName = { family: "Inter", style: DS.Typography.subtitle.weight };
+  sectionLabel.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  todaySection.appendChild(sectionLabel);
+
+  todaySection.appendChild(createCardNode("Dinner: Chicken Tacos", "Prep time ~30 min", "meal"));
+  todaySection.appendChild(createCardNode("Bedtime at 7:30 PM", "4 steps · 45 min routine", "routine"));
+  todaySection.appendChild(createCardNode("3 chores today", "Kitchen, vacuum, trash", "chore"));
+
+  frame.appendChild(todaySection);
+
+  // Quick Access
+  const quickAccess = figma.createFrame();
+  quickAccess.name = "Quick Access";
+  quickAccess.layoutMode = "HORIZONTAL";
+  quickAccess.primaryAxisSizingMode = "AUTO";
+  quickAccess.counterAxisSizingMode = "AUTO";
+  quickAccess.itemSpacing = DS.Spacing.md;
+  quickAccess.fills = [];
+
+  quickAccess.appendChild(createButtonNode("Pantry", "secondary"));
+  quickAccess.appendChild(createButtonNode("Saved", "secondary"));
+
+  frame.appendChild(quickAccess);
 
   page.appendChild(frame);
 }
 
-function buildChatScreen(page, accentColor) {
+function buildChatScreen(page) {
   const frame = createFrameBase("AI Chat", 420, 0);
 
-  createTitle(frame, "AI Chat");
-  createSubTitle(frame, "Ask anything about meals, routines, or daily chaos.");
+  createTitle(frame, "Chat");
 
-  const userBubble = createChatBubbleNode(
-    "Can you plan 3 easy dinners for this week?",
-    "user",
-    accentColor
-  );
-  const assistantBubble = createChatBubbleNode(
-    "Sure — I'll suggest 3 dinners tailored to your family and allergies.",
-    "assistant",
-    accentColor
-  );
+  // Quick action chips
+  const chipsRow = figma.createFrame();
+  chipsRow.name = "Quick Actions";
+  chipsRow.layoutMode = "HORIZONTAL";
+  chipsRow.primaryAxisSizingMode = "AUTO";
+  chipsRow.counterAxisSizingMode = "AUTO";
+  chipsRow.itemSpacing = DS.Spacing.sm;
+  chipsRow.fills = [];
 
-  frame.appendChild(userBubble);
-  frame.appendChild(assistantBubble);
+  chipsRow.appendChild(createPresetChipNode("Plan dinners", false));
+  chipsRow.appendChild(createPresetChipNode("Bedtime help", false));
+  chipsRow.appendChild(createPresetChipNode("Chore chart", false));
+
+  frame.appendChild(chipsRow);
+
+  // Chat bubbles
+  frame.appendChild(createChatBubbleNode("Plan 5 easy dinners for this week", "user"));
+  frame.appendChild(createChatBubbleNode("I'll create a meal plan with kid-friendly recipes and a grocery list.", "assistant"));
+
+  // Thinking indicator
+  frame.appendChild(createLoadingCardNode("Thinking..."));
 
   page.appendChild(frame);
 }
 
-function buildMealPlannerScreen(page, accentColor) {
+function buildMealPlannerScreen(page) {
   const frame = createFrameBase("Meal Planner", 840, 0);
 
-  createTitle(frame, "Meal planner");
-  createSubTitle(frame, "This week's dinners");
+  // Feature header
+  const header = createFeatureHeaderNode("🍴", "badgeFresh", "Meal Planner", "Plan delicious kid-friendly meals");
+  frame.appendChild(header);
 
-  frame.appendChild(
-    createCardNode(
-      "Monday — One-pot chicken & rice",
-      "20 min · Kid-friendly · Uses pantry basics.",
-      "meal"
-    )
-  );
-  frame.appendChild(
-    createCardNode(
-      "Wednesday — Lentil pasta with veggies",
-      "High protein · One pan · Halal-friendly.",
-      "meal"
-    )
-  );
-  frame.appendChild(
-    createCardNode(
-      "Friday — Sheet-pan salmon & potatoes",
-      "Hands-off · ~30 min total time.",
-      "meal"
-    )
-  );
+  // Preset section
+  const presetSection = figma.createFrame();
+  presetSection.name = "Preset Section";
+  presetSection.layoutMode = "VERTICAL";
+  presetSection.primaryAxisSizingMode = "AUTO";
+  presetSection.counterAxisSizingMode = "AUTO";
+  presetSection.itemSpacing = DS.Spacing.lg;
+  presetSection.paddingLeft = DS.Spacing.md;
+  presetSection.paddingRight = DS.Spacing.md;
+  presetSection.paddingTop = DS.Spacing.md;
+  presetSection.paddingBottom = DS.Spacing.md;
+  presetSection.cornerRadius = DS.Radius.md;
+  presetSection.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
 
-  frame.appendChild(createButtonNode("Generate grocery list", accentColor, "primary"));
+  const presetTitle = figma.createText();
+  presetTitle.characters = "Customize Your Plan";
+  presetTitle.fontSize = DS.Typography.titleSmall.size;
+  presetTitle.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
+  presetTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  presetSection.appendChild(presetTitle);
+
+  presetSection.appendChild(createPresetChipGroupNode("Number of Days", ["3 days", "5 days", "Full week"], 1));
+  presetSection.appendChild(createPresetChipGroupNode("Effort Level", ["Quick & Easy", "Balanced", "Weekend Cooking"], 1));
+  presetSection.appendChild(createPresetChipGroupNode("Cuisine Mood", ["Mixed", "Italian", "Mexican", "Asian"], 0));
+
+  frame.appendChild(presetSection);
+
+  // Generate button
+  frame.appendChild(createButtonNode("Generate Meal Plan", "primary"));
 
   page.appendChild(frame);
 }
 
-function buildRoutineScreen(page, accentColor) {
+function buildRoutineScreen(page) {
   const frame = createFrameBase("Bedtime Routine", 1260, 0);
 
-  createTitle(frame, "Bedtime routine");
-  createSubTitle(frame, "Calm 45-minute routine for a 4-year-old.");
+  // Feature header
+  const header = createFeatureHeaderNode("🌙", "badgeSleep", "Bedtime Routine", "Create a calming wind-down routine");
+  frame.appendChild(header);
 
-  frame.appendChild(
-    createCardNode("6:30 – Wind down", "Screens off, quiet play, dim lights.", "routine")
-  );
-  frame.appendChild(
-    createCardNode("7:00 – Bathroom & pajamas", "Toothbrushing, toilet, cozy PJs.", "routine")
-  );
-  frame.appendChild(
-    createCardNode("7:15 – Story time", "Pick 2 short books or 1 longer one.", "routine")
-  );
-  frame.appendChild(
-    createCardNode("7:30 – Lights out", "Consistent goodnight ritual and song.", "routine")
-  );
+  // Preset section
+  const presetSection = figma.createFrame();
+  presetSection.name = "Preset Section";
+  presetSection.layoutMode = "VERTICAL";
+  presetSection.primaryAxisSizingMode = "AUTO";
+  presetSection.counterAxisSizingMode = "AUTO";
+  presetSection.itemSpacing = DS.Spacing.lg;
+  presetSection.paddingLeft = DS.Spacing.md;
+  presetSection.paddingRight = DS.Spacing.md;
+  presetSection.paddingTop = DS.Spacing.md;
+  presetSection.paddingBottom = DS.Spacing.md;
+  presetSection.cornerRadius = DS.Radius.md;
+  presetSection.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
 
-  frame.appendChild(createButtonNode("Save as routine", accentColor, "primary"));
+  const presetTitle = figma.createText();
+  presetTitle.characters = "Customize Your Routine";
+  presetTitle.fontSize = DS.Typography.titleSmall.size;
+  presetTitle.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
+  presetTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  presetSection.appendChild(presetTitle);
+
+  presetSection.appendChild(createPresetChipGroupNode("Child's Age", ["2-3 years", "4-6 years", "7-9 years", "10+ years"], 1));
+  presetSection.appendChild(createPresetChipGroupNode("Type of Night", ["School Night", "Weekend"], 0));
+  presetSection.appendChild(createPresetChipGroupNode("Energy Level", ["Typical Night", "Overtired Tonight", "Extra Energy"], 0));
+
+  frame.appendChild(presetSection);
+
+  // Generate button
+  frame.appendChild(createButtonNode("Generate Routine", "primary"));
 
   page.appendChild(frame);
 }
 
-function buildChoresScreen(page, accentColor) {
+function buildChoresScreen(page) {
   const frame = createFrameBase("Weekly Chore Chart", 1680, 0);
 
-  createTitle(frame, "Weekly Chore Chart");
-  createSubTitle(frame, "This week's household tasks");
+  // Feature header
+  const header = createFeatureHeaderNode("✓", "accent", "Weekly Chores", "Keep your home running smoothly");
+  frame.appendChild(header);
 
-  // Summary card
-  const summaryCard = createCardNode(
-    "This Week",
-    "7 tasks across 3 days · 2 people involved",
-    "summary"
-  );
-  frame.appendChild(summaryCard);
+  // Preset section
+  const presetSection = figma.createFrame();
+  presetSection.name = "Preset Section";
+  presetSection.layoutMode = "VERTICAL";
+  presetSection.primaryAxisSizingMode = "AUTO";
+  presetSection.counterAxisSizingMode = "AUTO";
+  presetSection.itemSpacing = DS.Spacing.lg;
+  presetSection.paddingLeft = DS.Spacing.md;
+  presetSection.paddingRight = DS.Spacing.md;
+  presetSection.paddingTop = DS.Spacing.md;
+  presetSection.paddingBottom = DS.Spacing.md;
+  presetSection.cornerRadius = DS.Radius.md;
+  presetSection.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
 
-  // Day cards with task list
-  frame.appendChild(
-    createCardNode("Monday", "Kitchen cleanup (Mom, 15m) · Vacuum living room (Dad, 20m)", "chore")
-  );
-  frame.appendChild(
-    createCardNode("Wednesday", "Bathroom cleaning (Mom, 25m) · Take out trash (Dad, 5m)", "chore")
-  );
-  frame.appendChild(
-    createCardNode("Friday", "Laundry (Mom, 30m) · Mow lawn (Dad, 45m)", "chore")
-  );
+  const presetTitle = figma.createText();
+  presetTitle.characters = "Customize Your Schedule";
+  presetTitle.fontSize = DS.Typography.titleSmall.size;
+  presetTitle.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
+  presetTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  presetSection.appendChild(presetTitle);
 
-  frame.appendChild(createButtonNode("Save Schedule", accentColor, "primary"));
-  frame.appendChild(createButtonNode("Regenerate Schedule", accentColor, "secondary"));
+  presetSection.appendChild(createPresetChipGroupNode("Cleaning Intensity", ["Light Week", "Balanced", "Deep Clean"], 1));
+  presetSection.appendChild(createPresetChipGroupNode("Days to Include", ["Weekdays Only", "Full Week"], 0));
+  presetSection.appendChild(createPresetChipGroupNode("Focus Area", ["General Upkeep", "Kitchen Focus", "Declutter", "Outdoor Tasks"], 0));
+
+  frame.appendChild(presetSection);
+
+  // Generate button
+  frame.appendChild(createButtonNode("Generate Schedule", "primary"));
+
+  page.appendChild(frame);
+}
+
+function buildSavedItemsScreen(page) {
+  const frame = createFrameBase("Saved Items", 2100, 0);
+
+  createTitle(frame, "Saved Items");
+
+  // Filter chips
+  const filterRow = figma.createFrame();
+  filterRow.name = "Filters";
+  filterRow.layoutMode = "HORIZONTAL";
+  filterRow.primaryAxisSizingMode = "AUTO";
+  filterRow.counterAxisSizingMode = "AUTO";
+  filterRow.itemSpacing = DS.Spacing.sm;
+  filterRow.fills = [];
+
+  filterRow.appendChild(createPresetChipNode("All", true));
+  filterRow.appendChild(createPresetChipNode("Meal Plans", false));
+  filterRow.appendChild(createPresetChipNode("Routines", false));
+  filterRow.appendChild(createPresetChipNode("Chores", false));
+
+  frame.appendChild(filterRow);
+
+  // Saved item cards
+  frame.appendChild(createCardNode("Meal Plan - Nov 28, 2025", "5 recipes · grocery list included", "meal"));
+  frame.appendChild(createCardNode("Bedtime Routine - Nov 25, 2025", "4 steps for 4-6 year old", "routine"));
+
+  // Empty state example (commented out - would show when no items)
+  // const emptyState = createEmptyStateNode("📁", "No saved items yet", "Save meal plans and routines to access them later");
+  // frame.appendChild(emptyState);
 
   page.appendChild(frame);
 }
 
 // ------------------------------
-// Design System page (wireframes)
+// Design System page (components)
 // ------------------------------
 
-function buildDesignSystemPage(accentColor) {
+function buildDesignSystemPage() {
   const page = getOrCreatePage(DS_PAGE_NAME);
   figma.currentPage = page;
 
-  // Clear existing DS frames (but not other stuff if someone adds more later)
+  // Clear existing DS frames
+  const framesToRemove = ["Buttons", "Cards", "Chat", "State Components", "Preset Chips", "Feature Headers"];
   for (const node of [...page.children]) {
-    if (node.type === "FRAME" && (node.name === "Buttons" || node.name === "Cards" || node.name === "Chat")) {
+    if (node.type === "FRAME" && framesToRemove.includes(node.name)) {
       node.remove();
     }
   }
 
-  // Buttons frame
+  let xOffset = 0;
+  const frameSpacing = 400;
+
+  // ========== Buttons frame ==========
   const buttonsFrame = figma.createFrame();
   buttonsFrame.name = "Buttons";
   buttonsFrame.layoutMode = "VERTICAL";
   buttonsFrame.primaryAxisSizingMode = "AUTO";
   buttonsFrame.counterAxisSizingMode = "AUTO";
-  buttonsFrame.primaryAxisAlignItems = "MIN";
-  buttonsFrame.counterAxisAlignItems = "MIN";
-  buttonsFrame.itemSpacing = 12;
-  buttonsFrame.paddingLeft = 24;
-  buttonsFrame.paddingRight = 24;
-  buttonsFrame.paddingTop = 24;
-  buttonsFrame.paddingBottom = 24;
-  buttonsFrame.fills = [{ type: "SOLID", color: { r: 0.973, g: 0.976, b: 0.988 } }];
-  buttonsFrame.x = 0;
+  buttonsFrame.itemSpacing = DS.Spacing.md;
+  buttonsFrame.paddingLeft = DS.Spacing.xl;
+  buttonsFrame.paddingRight = DS.Spacing.xl;
+  buttonsFrame.paddingTop = DS.Spacing.xl;
+  buttonsFrame.paddingBottom = DS.Spacing.xl;
+  buttonsFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  buttonsFrame.x = xOffset;
   buttonsFrame.y = 0;
 
-  const primaryBtn = createButtonNode("Primary", accentColor, "primary");
-  const secondaryBtn = createButtonNode("Secondary", accentColor, "secondary");
-  const ghostBtn = createButtonNode("Ghost", accentColor, "ghost");
+  const btnTitle = figma.createText();
+  btnTitle.characters = "Buttons";
+  btnTitle.fontSize = DS.Typography.title.size;
+  btnTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  btnTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  buttonsFrame.appendChild(btnTitle);
 
-  buttonsFrame.appendChild(primaryBtn);
-  buttonsFrame.appendChild(secondaryBtn);
-  buttonsFrame.appendChild(ghostBtn);
+  buttonsFrame.appendChild(createButtonNode("Primary Button", "primary"));
+  buttonsFrame.appendChild(createButtonNode("Secondary Button", "secondary"));
+  buttonsFrame.appendChild(createButtonNode("Ghost Button", "ghost"));
 
   page.appendChild(buttonsFrame);
+  xOffset += frameSpacing;
 
-  // Cards frame
+  // ========== Cards frame ==========
   const cardsFrame = figma.createFrame();
   cardsFrame.name = "Cards";
   cardsFrame.layoutMode = "VERTICAL";
   cardsFrame.primaryAxisSizingMode = "AUTO";
   cardsFrame.counterAxisSizingMode = "AUTO";
-  cardsFrame.primaryAxisAlignItems = "MIN";
-  cardsFrame.counterAxisAlignItems = "MIN";
-  cardsFrame.itemSpacing = 12;
-  cardsFrame.paddingLeft = 24;
-  cardsFrame.paddingRight = 24;
-  cardsFrame.paddingTop = 24;
-  cardsFrame.paddingBottom = 24;
-  cardsFrame.fills = [{ type: "SOLID", color: { r: 0.973, g: 0.976, b: 0.988 } }];
-  cardsFrame.x = 480;
+  cardsFrame.itemSpacing = DS.Spacing.md;
+  cardsFrame.paddingLeft = DS.Spacing.xl;
+  cardsFrame.paddingRight = DS.Spacing.xl;
+  cardsFrame.paddingTop = DS.Spacing.xl;
+  cardsFrame.paddingBottom = DS.Spacing.xl;
+  cardsFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  cardsFrame.x = xOffset;
   cardsFrame.y = 0;
 
-  const mealCard = createCardNode(
-    "Meal card",
-    "Title + metadata, used in Meal planner.",
-    "meal"
-  );
-  const routineCard = createCardNode(
-    "Routine card",
-    "Step time + description, used in Bedtime routine.",
-    "routine"
-  );
-  const choreCard = createCardNode(
-    "Chore card",
-    "Day + tasks with assignees, used in Weekly Chore Chart.",
-    "chore"
-  );
+  const cardTitle = figma.createText();
+  cardTitle.characters = "Cards";
+  cardTitle.fontSize = DS.Typography.title.size;
+  cardTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  cardTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  cardsFrame.appendChild(cardTitle);
 
-  cardsFrame.appendChild(mealCard);
-  cardsFrame.appendChild(routineCard);
-  cardsFrame.appendChild(choreCard);
+  cardsFrame.appendChild(createCardNode("Meal Card", "Title + metadata, used in Meal planner.", "meal"));
+  cardsFrame.appendChild(createCardNode("Routine Card", "Step time + description, used in Bedtime routine.", "routine"));
+  cardsFrame.appendChild(createCardNode("Chore Card", "Day + tasks with assignees.", "chore"));
 
   page.appendChild(cardsFrame);
+  xOffset += frameSpacing;
 
-  // Chat frame
+  // ========== Chat frame ==========
   const chatFrame = figma.createFrame();
   chatFrame.name = "Chat";
   chatFrame.layoutMode = "VERTICAL";
   chatFrame.primaryAxisSizingMode = "AUTO";
   chatFrame.counterAxisSizingMode = "AUTO";
-  chatFrame.primaryAxisAlignItems = "MIN";
-  chatFrame.counterAxisAlignItems = "MIN";
-  chatFrame.itemSpacing = 12;
-  chatFrame.paddingLeft = 24;
-  chatFrame.paddingRight = 24;
-  chatFrame.paddingTop = 24;
-  chatFrame.paddingBottom = 24;
-  chatFrame.fills = [{ type: "SOLID", color: { r: 0.973, g: 0.976, b: 0.988 } }];
-  chatFrame.x = 960;
+  chatFrame.itemSpacing = DS.Spacing.md;
+  chatFrame.paddingLeft = DS.Spacing.xl;
+  chatFrame.paddingRight = DS.Spacing.xl;
+  chatFrame.paddingTop = DS.Spacing.xl;
+  chatFrame.paddingBottom = DS.Spacing.xl;
+  chatFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  chatFrame.x = xOffset;
   chatFrame.y = 0;
 
-  const userBubble = createChatBubbleNode("User message", "user", accentColor);
-  const assistantBubble = createChatBubbleNode("Assistant reply", "assistant", accentColor);
+  const chatTitle = figma.createText();
+  chatTitle.characters = "Chat Bubbles";
+  chatTitle.fontSize = DS.Typography.title.size;
+  chatTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  chatTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  chatFrame.appendChild(chatTitle);
 
-  chatFrame.appendChild(userBubble);
-  chatFrame.appendChild(assistantBubble);
+  chatFrame.appendChild(createChatBubbleNode("User message", "user"));
+  chatFrame.appendChild(createChatBubbleNode("Assistant reply", "assistant"));
 
   page.appendChild(chatFrame);
+  xOffset += frameSpacing;
+
+  // ========== State Components frame ==========
+  const stateFrame = figma.createFrame();
+  stateFrame.name = "State Components";
+  stateFrame.layoutMode = "VERTICAL";
+  stateFrame.primaryAxisSizingMode = "AUTO";
+  stateFrame.counterAxisSizingMode = "AUTO";
+  stateFrame.itemSpacing = DS.Spacing.lg;
+  stateFrame.paddingLeft = DS.Spacing.xl;
+  stateFrame.paddingRight = DS.Spacing.xl;
+  stateFrame.paddingTop = DS.Spacing.xl;
+  stateFrame.paddingBottom = DS.Spacing.xl;
+  stateFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  stateFrame.x = xOffset;
+  stateFrame.y = 0;
+
+  const stateTitle = figma.createText();
+  stateTitle.characters = "State Components";
+  stateTitle.fontSize = DS.Typography.title.size;
+  stateTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  stateTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  stateFrame.appendChild(stateTitle);
+
+  stateFrame.appendChild(createErrorBannerNode("Could not generate meal plan. Please try again."));
+  stateFrame.appendChild(createSuccessBannerNode("Meal plan saved successfully!"));
+  stateFrame.appendChild(createLoadingCardNode("Creating your meal plan..."));
+  stateFrame.appendChild(createEmptyStateNode("📁", "No saved items yet", "Save meal plans and routines to access them later", "Create Something"));
+
+  page.appendChild(stateFrame);
+  xOffset += frameSpacing + 100;
+
+  // ========== Preset Chips frame ==========
+  const chipsFrame = figma.createFrame();
+  chipsFrame.name = "Preset Chips";
+  chipsFrame.layoutMode = "VERTICAL";
+  chipsFrame.primaryAxisSizingMode = "AUTO";
+  chipsFrame.counterAxisSizingMode = "AUTO";
+  chipsFrame.itemSpacing = DS.Spacing.lg;
+  chipsFrame.paddingLeft = DS.Spacing.xl;
+  chipsFrame.paddingRight = DS.Spacing.xl;
+  chipsFrame.paddingTop = DS.Spacing.xl;
+  chipsFrame.paddingBottom = DS.Spacing.xl;
+  chipsFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  chipsFrame.x = xOffset;
+  chipsFrame.y = 0;
+
+  const chipsTitle = figma.createText();
+  chipsTitle.characters = "Preset Chips";
+  chipsTitle.fontSize = DS.Typography.title.size;
+  chipsTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  chipsTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  chipsFrame.appendChild(chipsTitle);
+
+  // Individual chips
+  const chipRow = figma.createFrame();
+  chipRow.name = "Chip States";
+  chipRow.layoutMode = "HORIZONTAL";
+  chipRow.primaryAxisSizingMode = "AUTO";
+  chipRow.counterAxisSizingMode = "AUTO";
+  chipRow.itemSpacing = DS.Spacing.sm;
+  chipRow.fills = [];
+  chipRow.appendChild(createPresetChipNode("Selected", true));
+  chipRow.appendChild(createPresetChipNode("Unselected", false));
+  chipsFrame.appendChild(chipRow);
+
+  // Chip group
+  chipsFrame.appendChild(createPresetChipGroupNode("Number of Days", ["3 days", "5 days", "7 days"], 1));
+
+  page.appendChild(chipsFrame);
+  xOffset += frameSpacing;
+
+  // ========== Feature Headers frame ==========
+  const headersFrame = figma.createFrame();
+  headersFrame.name = "Feature Headers";
+  headersFrame.layoutMode = "VERTICAL";
+  headersFrame.primaryAxisSizingMode = "AUTO";
+  headersFrame.counterAxisSizingMode = "AUTO";
+  headersFrame.itemSpacing = DS.Spacing.xl;
+  headersFrame.paddingLeft = DS.Spacing.xl;
+  headersFrame.paddingRight = DS.Spacing.xl;
+  headersFrame.paddingTop = DS.Spacing.xl;
+  headersFrame.paddingBottom = DS.Spacing.xl;
+  headersFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  headersFrame.x = xOffset;
+  headersFrame.y = 0;
+
+  const headersTitle = figma.createText();
+  headersTitle.characters = "Feature Headers";
+  headersTitle.fontSize = DS.Typography.title.size;
+  headersTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  headersTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  headersFrame.appendChild(headersTitle);
+
+  headersFrame.appendChild(createFeatureHeaderNode("🍴", "badgeFresh", "Meal Planner", "Plan delicious meals for your family"));
+  headersFrame.appendChild(createFeatureHeaderNode("🌙", "badgeSleep", "Bedtime Routine", "Create a calming routine for peaceful nights"));
+  headersFrame.appendChild(createFeatureHeaderNode("✓", "accent", "Weekly Chores", "Keep your home running smoothly"));
+
+  page.appendChild(headersFrame);
 }
 
 // ------------------------------
@@ -481,34 +1027,27 @@ function buildDesignSystemPage(accentColor) {
 async function run() {
   await loadFonts();
 
-  const accentColor = { r: 0.145, g: 0.388, b: 0.933 }; // ~#2563EB
-
   // 1) App screens page
   const appPage = getOrCreatePage(APP_PAGE_NAME);
   figma.currentPage = appPage;
 
   // Clear old frames for main screens
+  const screensToRemove = ["Home", "AI Chat", "Meal Planner", "Bedtime Routine", "Weekly Chore Chart", "Saved Items"];
   for (const node of [...appPage.children]) {
-    if (
-      node.type === "FRAME" &&
-      (node.name === "Home" ||
-        node.name === "AI Chat" ||
-        node.name === "Meal Planner" ||
-        node.name === "Bedtime Routine" ||
-        node.name === "Weekly Chore Chart")
-    ) {
+    if (node.type === "FRAME" && screensToRemove.includes(node.name)) {
       node.remove();
     }
   }
 
-  buildHomeScreen(appPage, accentColor);
-  buildChatScreen(appPage, accentColor);
-  buildMealPlannerScreen(appPage, accentColor);
-  buildRoutineScreen(appPage, accentColor);
-  buildChoresScreen(appPage, accentColor);
+  buildHomeScreen(appPage);
+  buildChatScreen(appPage);
+  buildMealPlannerScreen(appPage);
+  buildRoutineScreen(appPage);
+  buildChoresScreen(appPage);
+  buildSavedItemsScreen(appPage);
 
   // 2) Design System page
-  buildDesignSystemPage(accentColor);
+  buildDesignSystemPage();
 
   figma.notify("Parenting Assistant UI + Design System generated ✅");
   figma.closePlugin();
