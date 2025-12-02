@@ -107,9 +107,9 @@ struct ChoresView: View {
                         FeatureEmptyStateView(
                             icon: "checklist",
                             iconColor: DS.Colors.accent,
-                            title: "Ready to Organize",
-                            description: "Generate a weekly chore schedule that divides tasks fairly and keeps your home tidy.",
-                            buttonTitle: "Generate Schedule",
+                            title: "Share the Load",
+                            description: "Let's divide tasks fairly across the family this week.",
+                            buttonTitle: "Lighten this week's chores",
                             buttonIcon: "sparkles",
                             isLoading: isGenerating
                         ) {
@@ -119,7 +119,7 @@ struct ChoresView: View {
 
                     // Loading indicator
                     if isGenerating {
-                        DSLoadingCardView(message: statusMessage.isEmpty ? "Creating your schedule..." : statusMessage)
+                        DSLoadingCardView(message: statusMessage.isEmpty ? "Organizing fair chores for everyone…" : statusMessage)
                     }
 
                     // Display content when available
@@ -218,7 +218,7 @@ struct ChoresView: View {
                         VStack(spacing: DS.Spacing.sm) {
                             HStack(spacing: DS.Spacing.sm) {
                                 DSButton(
-                                    "Save",
+                                    "Save chore chart",
                                     icon: "square.and.arrow.down.fill",
                                     style: .primary
                                 ) {
@@ -227,7 +227,7 @@ struct ChoresView: View {
                                 .disabled(isGenerating || isSaving)
 
                                 DSButton(
-                                    "Regenerate",
+                                    "Try again",
                                     icon: "arrow.clockwise",
                                     style: .secondary
                                 ) {

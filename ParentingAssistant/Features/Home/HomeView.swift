@@ -258,15 +258,15 @@ struct HomeView: View {
 
     private var createSection: some View {
         VStack(spacing: DS.Spacing.md) {
-            DSButton("Meal Planning", icon: "fork.knife", style: .secondary) {
+            DSButton("Plan meals", icon: "fork.knife", style: .secondary) {
                 navigateToMeals = true
             }
 
-            DSButton("Bedtime Routine", icon: "moon.fill", style: .secondary) {
+            DSButton("Bedtime help", icon: "moon.fill", style: .secondary) {
                 navigateToBedtime = true
             }
 
-            DSButton("Household Tasks", icon: "checklist", style: .secondary) {
+            DSButton("Household help", icon: "checklist", style: .secondary) {
                 navigateToChores = true
             }
         }

@@ -107,9 +107,9 @@ struct BedtimeRoutineView: View {
                         FeatureEmptyStateView(
                             icon: "moon.fill",
                             iconColor: DS.Colors.badgeSleep,
-                            title: "Ready to Wind Down",
-                            description: "Generate a personalized bedtime routine with calming activities and gentle transitions.",
-                            buttonTitle: "Generate Routine",
+                            title: "Time for Bed",
+                            description: "I'll design a calm, age-appropriate wind-down for tonight.",
+                            buttonTitle: "Design tonight's routine",
                             buttonIcon: "sparkles",
                             isLoading: isGenerating
                         ) {
@@ -218,7 +218,7 @@ struct BedtimeRoutineView: View {
                         VStack(spacing: DS.Spacing.sm) {
                             HStack(spacing: DS.Spacing.sm) {
                                 DSButton(
-                                    "Save",
+                                    "Save routine",
                                     icon: "square.and.arrow.down.fill",
                                     style: .primary
                                 ) {
@@ -227,7 +227,7 @@ struct BedtimeRoutineView: View {
                                 .disabled(isGenerating || isSaving)
 
                                 DSButton(
-                                    "Regenerate",
+                                    "Try again",
                                     icon: "arrow.clockwise",
                                     style: .secondary
                                 ) {

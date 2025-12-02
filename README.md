@@ -559,6 +559,14 @@ In `Info.plist` (if needed):
   - [x] DurationBadgeView showing total/estimated duration
   - [x] Updated BedtimeRoutineView to use timeline instead of flat list
   - [x] Figma plugin updated with timeline components
+- [x] **Step 43: Microcopy and Tone Improvements**
+  - [x] Human-centered, agentic button labels ("Plan this week's dinners" vs "Generate Meal Plan")
+  - [x] Friendly empty states ("What's for Dinner?", "Time for Bed", "Share the Load")
+  - [x] Outcome-focused descriptions ("Tell me about your week and I'll plan dinners that fit.")
+  - [x] Consistent save labels ("Save meal plan", "Save routine", "Save chore chart")
+  - [x] Warm loading messages ("Planning your week's dinners…", "Organizing fair chores for everyone…")
+  - [x] HomeView action buttons updated ("Plan meals", "Bedtime help", "Household help")
+  - [x] SavedArtifactsView empty state improved
 - [ ] Error handling and retry logic
 
 ## Contributing

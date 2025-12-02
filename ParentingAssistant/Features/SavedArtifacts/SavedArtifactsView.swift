@@ -17,8 +17,8 @@ struct SavedArtifactsView: View {
                     // Empty state
                     DSEmptyStateView(
                         icon: "tray",
-                        title: "No saved items yet",
-                        message: "Save meal plans and routines to access them later"
+                        title: "Nothing saved yet",
+                        message: "Save your plans to revisit them anytime."
                     )
                 } else {
                     // List of artifacts with swipe-to-delete

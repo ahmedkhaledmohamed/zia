@@ -124,9 +124,9 @@ struct MealPlannerView: View {
                         FeatureEmptyStateView(
                             icon: "fork.knife",
                             iconColor: DS.Colors.badgeFresh,
-                            title: "Ready to Plan",
-                            description: "Generate a personalized meal plan with kid-friendly recipes and a shopping list.",
-                            buttonTitle: "Generate Meal Plan",
+                            title: "What's for Dinner?",
+                            description: "Tell me about your week and I'll plan dinners that fit.",
+                            buttonTitle: "Plan this week's dinners",
                             buttonIcon: "sparkles",
                             isLoading: isGenerating
                         ) {
@@ -136,7 +136,7 @@ struct MealPlannerView: View {
 
                     // Loading indicator
                     if isGenerating {
-                        DSLoadingCardView(message: statusMessage.isEmpty ? "Creating your meal plan..." : statusMessage)
+                        DSLoadingCardView(message: statusMessage.isEmpty ? "Planning your week's dinners…" : statusMessage)
                     }
 
                     // Display meal plan content
@@ -236,7 +236,7 @@ struct MealPlannerView: View {
                         VStack(spacing: DS.Spacing.sm) {
                             HStack(spacing: DS.Spacing.sm) {
                                 DSButton(
-                                    "Save",
+                                    "Save meal plan",
                                     icon: "square.and.arrow.down.fill",
                                     style: .primary
                                 ) {
@@ -245,7 +245,7 @@ struct MealPlannerView: View {
                                 .disabled(isGenerating || isSaving)
 
                                 DSButton(
-                                    "Regenerate",
+                                    "Try again",
                                     icon: "arrow.clockwise",
                                     style: .secondary
                                 ) {
