@@ -2,12 +2,13 @@
 // Plain JS Figma plugin – no bundler needed.
 // When run, it creates or updates:
 //
-// 1) A page "Parenting Assistant UI (Generated)" with 5 core screens:
+// 1) A page "Parenting Assistant UI (Generated)" with 6 core screens:
 //    - Home
 //    - AI Chat
 //    - Meal Planner
-//    - Bedtime Routine
+//    - Bedtime Routine (with timeline visualization)
 //    - Weekly Chore Chart
+//    - Saved Items
 //
 // 2) A page "Parenting Assistant – Design System" with components:
 //    - Buttons (primary / secondary / ghost)
@@ -16,6 +17,7 @@
 //    - State components (empty, error, success, loading)
 //    - Preset chips (selected / unselected)
 //    - Feature headers
+//    - Timeline components (duration badge, timeline view with steps)
 
 const APP_PAGE_NAME = "Parenting Assistant UI (Generated)";
 const DS_PAGE_NAME = "Parenting Assistant – Design System";
@@ -585,6 +587,205 @@ function createFeatureHeaderNode(icon, iconColorName, title, subtitle) {
 }
 
 // ------------------------------
+// NEW: Timeline Components
+// ------------------------------
+
+function createDurationBadgeNode(duration, isApproximate = false, colorName = "badgeSleep") {
+  const color = DS.Colors[colorName] || DS.Colors.badgeSleep;
+
+  const badge = figma.createFrame();
+  badge.name = "DurationBadgeView";
+  badge.layoutMode = "HORIZONTAL";
+  badge.primaryAxisSizingMode = "AUTO";
+  badge.counterAxisSizingMode = "AUTO";
+  badge.primaryAxisAlignItems = "CENTER";
+  badge.counterAxisAlignItems = "CENTER";
+  badge.paddingLeft = DS.Spacing.md;
+  badge.paddingRight = DS.Spacing.md;
+  badge.paddingTop = DS.Spacing.sm;
+  badge.paddingBottom = DS.Spacing.sm;
+  badge.itemSpacing = DS.Spacing.sm;
+  badge.cornerRadius = DS.Radius.pill;
+  badge.fills = [{ type: "SOLID", color: color, opacity: 0.1 }];
+
+  // Clock icon
+  const icon = figma.createText();
+  icon.characters = "🕐";
+  icon.fontSize = 16;
+  icon.fontName = { family: "Inter", style: "Regular" };
+  badge.appendChild(icon);
+
+  // Duration text
+  const text = figma.createText();
+  text.characters = isApproximate ? `~${duration} min` : `${duration} min total`;
+  text.fontSize = DS.Typography.labelLarge.size;
+  text.fontName = { family: "Inter", style: DS.Typography.labelLarge.weight };
+  text.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  badge.appendChild(text);
+
+  return badge;
+}
+
+function createTimelineStepCardNode(timeLabel, title, description, colorName = "badgeSleep") {
+  const color = DS.Colors[colorName] || DS.Colors.badgeSleep;
+
+  const card = figma.createFrame();
+  card.name = "TimelineStepCard";
+  card.layoutMode = "VERTICAL";
+  card.primaryAxisSizingMode = "AUTO";
+  card.counterAxisSizingMode = "AUTO";
+  card.primaryAxisAlignItems = "MIN";
+  card.counterAxisAlignItems = "MIN";
+  card.paddingLeft = DS.Spacing.md;
+  card.paddingRight = DS.Spacing.md;
+  card.paddingTop = DS.Spacing.md;
+  card.paddingBottom = DS.Spacing.md;
+  card.itemSpacing = DS.Spacing.sm;
+  card.cornerRadius = DS.Radius.md;
+  card.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
+  card.effects = [
+    {
+      type: "DROP_SHADOW",
+      color: { r: 0, g: 0, b: 0, a: 0.03 },
+      offset: { x: 0, y: 2 },
+      radius: 4,
+      spread: 0,
+      visible: true,
+      blendMode: "NORMAL"
+    }
+  ];
+
+  // Time label badge
+  const timeBadge = figma.createFrame();
+  timeBadge.name = "Time Badge";
+  timeBadge.layoutMode = "HORIZONTAL";
+  timeBadge.primaryAxisSizingMode = "AUTO";
+  timeBadge.counterAxisSizingMode = "AUTO";
+  timeBadge.paddingLeft = DS.Spacing.sm;
+  timeBadge.paddingRight = DS.Spacing.sm;
+  timeBadge.paddingTop = DS.Spacing.xxs;
+  timeBadge.paddingBottom = DS.Spacing.xxs;
+  timeBadge.cornerRadius = DS.Radius.sm;
+  timeBadge.fills = [{ type: "SOLID", color: color, opacity: 0.1 }];
+
+  const timeText = figma.createText();
+  timeText.characters = timeLabel;
+  timeText.fontSize = DS.Typography.labelMedium.size;
+  timeText.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  timeText.fills = [{ type: "SOLID", color: color }];
+  timeBadge.appendChild(timeText);
+  card.appendChild(timeBadge);
+
+  // Title
+  const titleNode = figma.createText();
+  titleNode.characters = title;
+  titleNode.fontSize = DS.Typography.titleSmall.size;
+  titleNode.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
+  titleNode.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  card.appendChild(titleNode);
+
+  // Description
+  const descNode = figma.createText();
+  descNode.characters = description;
+  descNode.fontSize = DS.Typography.bodyMedium.size;
+  descNode.fontName = { family: "Inter", style: DS.Typography.bodyMedium.weight };
+  descNode.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  card.appendChild(descNode);
+
+  return card;
+}
+
+function createTimelineRowNode(timeLabel, title, description, isFirst, isLast, colorName = "badgeSleep") {
+  const color = DS.Colors[colorName] || DS.Colors.badgeSleep;
+
+  const row = figma.createFrame();
+  row.name = "TimelineRow";
+  row.layoutMode = "HORIZONTAL";
+  row.primaryAxisSizingMode = "AUTO";
+  row.counterAxisSizingMode = "AUTO";
+  row.primaryAxisAlignItems = "MIN";
+  row.counterAxisAlignItems = "MIN";
+  row.itemSpacing = DS.Spacing.md;
+  row.fills = [];
+
+  // Timeline column (line + node)
+  const timelineCol = figma.createFrame();
+  timelineCol.name = "Timeline Column";
+  timelineCol.layoutMode = "VERTICAL";
+  timelineCol.primaryAxisSizingMode = "AUTO";
+  timelineCol.counterAxisSizingMode = "FIXED";
+  timelineCol.resize(32, 80);
+  timelineCol.primaryAxisAlignItems = "CENTER";
+  timelineCol.counterAxisAlignItems = "CENTER";
+  timelineCol.fills = [];
+
+  // Top line segment (hidden for first)
+  if (!isFirst) {
+    const topLine = figma.createRectangle();
+    topLine.name = "Top Line";
+    topLine.resize(2, DS.Spacing.sm);
+    topLine.fills = [{ type: "SOLID", color: color }];
+    timelineCol.appendChild(topLine);
+  }
+
+  // Node circle
+  const nodeOuter = figma.createEllipse();
+  nodeOuter.name = "Node Outer";
+  nodeOuter.resize(16, 16);
+  nodeOuter.fills = [{ type: "SOLID", color: color, opacity: 0.2 }];
+  timelineCol.appendChild(nodeOuter);
+
+  const nodeInner = figma.createEllipse();
+  nodeInner.name = "Node Inner";
+  nodeInner.resize(8, 8);
+  nodeInner.fills = [{ type: "SOLID", color: color }];
+  timelineCol.appendChild(nodeInner);
+
+  // Bottom line segment (hidden for last)
+  if (!isLast) {
+    const bottomLine = figma.createRectangle();
+    bottomLine.name = "Bottom Line";
+    bottomLine.resize(2, 40);
+    bottomLine.fills = [{ type: "SOLID", color: color }];
+    timelineCol.appendChild(bottomLine);
+  }
+
+  row.appendChild(timelineCol);
+
+  // Step card
+  const stepCard = createTimelineStepCardNode(timeLabel, title, description, colorName);
+  row.appendChild(stepCard);
+
+  return row;
+}
+
+function createRoutineTimelineNode(steps, colorName = "badgeSleep") {
+  const timeline = figma.createFrame();
+  timeline.name = "RoutineTimelineView";
+  timeline.layoutMode = "VERTICAL";
+  timeline.primaryAxisSizingMode = "AUTO";
+  timeline.counterAxisSizingMode = "AUTO";
+  timeline.itemSpacing = 0;
+  timeline.fills = [];
+
+  steps.forEach((step, index) => {
+    const isFirst = index === 0;
+    const isLast = index === steps.length - 1;
+    const row = createTimelineRowNode(
+      step.timeLabel,
+      step.title,
+      step.description,
+      isFirst,
+      isLast,
+      colorName
+    );
+    timeline.appendChild(row);
+  });
+
+  return timeline;
+}
+
+// ------------------------------
 // App screens (wireframes)
 // ------------------------------
 
@@ -708,38 +909,45 @@ function buildRoutineScreen(page) {
   const frame = createFrameBase("Bedtime Routine", 1260, 0);
 
   // Feature header
-  const header = createFeatureHeaderNode("🌙", "badgeSleep", "Bedtime Routine", "Create a calming wind-down routine");
+  const header = createFeatureHeaderNode("🌙", "badgeSleep", "Bedtime Routine", "4 steps for peaceful nights");
   frame.appendChild(header);
 
-  // Preset section
-  const presetSection = figma.createFrame();
-  presetSection.name = "Preset Section";
-  presetSection.layoutMode = "VERTICAL";
-  presetSection.primaryAxisSizingMode = "AUTO";
-  presetSection.counterAxisSizingMode = "AUTO";
-  presetSection.itemSpacing = DS.Spacing.lg;
-  presetSection.paddingLeft = DS.Spacing.md;
-  presetSection.paddingRight = DS.Spacing.md;
-  presetSection.paddingTop = DS.Spacing.md;
-  presetSection.paddingBottom = DS.Spacing.md;
-  presetSection.cornerRadius = DS.Radius.md;
-  presetSection.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
+  // Duration badge
+  const durationBadge = createDurationBadgeNode(40, true, "badgeSleep");
+  frame.appendChild(durationBadge);
 
-  const presetTitle = figma.createText();
-  presetTitle.characters = "Customize Your Routine";
-  presetTitle.fontSize = DS.Typography.titleSmall.size;
-  presetTitle.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
-  presetTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
-  presetSection.appendChild(presetTitle);
+  // Section title
+  const sectionTitle = figma.createText();
+  sectionTitle.characters = "Tonight's Schedule";
+  sectionTitle.fontSize = DS.Typography.titleSmall.size;
+  sectionTitle.fontName = { family: "Inter", style: DS.Typography.titleSmall.weight };
+  sectionTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  frame.appendChild(sectionTitle);
 
-  presetSection.appendChild(createPresetChipGroupNode("Child's Age", ["2-3 years", "4-6 years", "7-9 years", "10+ years"], 1));
-  presetSection.appendChild(createPresetChipGroupNode("Type of Night", ["School Night", "Weekend"], 0));
-  presetSection.appendChild(createPresetChipGroupNode("Energy Level", ["Typical Night", "Overtired Tonight", "Extra Energy"], 0));
+  // Timeline with sample steps
+  const sampleSteps = [
+    { timeLabel: "7:00 PM", title: "Bath Time", description: "Warm bath to relax and wind down" },
+    { timeLabel: "7:20 PM", title: "Pajamas & Teeth", description: "Put on cozy pajamas and brush teeth" },
+    { timeLabel: "7:30 PM", title: "Story Time", description: "Read 1-2 calming stories together" },
+    { timeLabel: "7:45 PM", title: "Lights Out", description: "Tuck in with a goodnight kiss" }
+  ];
 
-  frame.appendChild(presetSection);
+  const timeline = createRoutineTimelineNode(sampleSteps, "badgeSleep");
+  frame.appendChild(timeline);
 
-  // Generate button
-  frame.appendChild(createButtonNode("Generate Routine", "primary"));
+  // Action buttons
+  const buttonRow = figma.createFrame();
+  buttonRow.name = "Actions";
+  buttonRow.layoutMode = "HORIZONTAL";
+  buttonRow.primaryAxisSizingMode = "AUTO";
+  buttonRow.counterAxisSizingMode = "AUTO";
+  buttonRow.itemSpacing = DS.Spacing.sm;
+  buttonRow.fills = [];
+
+  buttonRow.appendChild(createButtonNode("Save", "primary"));
+  buttonRow.appendChild(createButtonNode("Regenerate", "secondary"));
+
+  frame.appendChild(buttonRow);
 
   page.appendChild(frame);
 }
@@ -825,7 +1033,7 @@ function buildDesignSystemPage() {
   figma.currentPage = page;
 
   // Clear existing DS frames
-  const framesToRemove = ["Buttons", "Cards", "Chat", "State Components", "Preset Chips", "Feature Headers"];
+  const framesToRemove = ["Buttons", "Cards", "Chat", "State Components", "Preset Chips", "Feature Headers", "Timeline Components"];
   for (const node of [...page.children]) {
     if (node.type === "FRAME" && framesToRemove.includes(node.name)) {
       node.remove();
@@ -1018,6 +1226,67 @@ function buildDesignSystemPage() {
   headersFrame.appendChild(createFeatureHeaderNode("✓", "accent", "Weekly Chores", "Keep your home running smoothly"));
 
   page.appendChild(headersFrame);
+  xOffset += frameSpacing;
+
+  // ========== Timeline Components frame ==========
+  const timelineFrame = figma.createFrame();
+  timelineFrame.name = "Timeline Components";
+  timelineFrame.layoutMode = "VERTICAL";
+  timelineFrame.primaryAxisSizingMode = "AUTO";
+  timelineFrame.counterAxisSizingMode = "AUTO";
+  timelineFrame.itemSpacing = DS.Spacing.xl;
+  timelineFrame.paddingLeft = DS.Spacing.xl;
+  timelineFrame.paddingRight = DS.Spacing.xl;
+  timelineFrame.paddingTop = DS.Spacing.xl;
+  timelineFrame.paddingBottom = DS.Spacing.xl;
+  timelineFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  timelineFrame.x = xOffset;
+  timelineFrame.y = 0;
+
+  const timelineTitle = figma.createText();
+  timelineTitle.characters = "Timeline Components";
+  timelineTitle.fontSize = DS.Typography.title.size;
+  timelineTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  timelineTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  timelineFrame.appendChild(timelineTitle);
+
+  // Duration badges
+  const badgesRow = figma.createFrame();
+  badgesRow.name = "Duration Badges";
+  badgesRow.layoutMode = "HORIZONTAL";
+  badgesRow.primaryAxisSizingMode = "AUTO";
+  badgesRow.counterAxisSizingMode = "AUTO";
+  badgesRow.itemSpacing = DS.Spacing.md;
+  badgesRow.fills = [];
+  badgesRow.appendChild(createDurationBadgeNode(30, false, "badgeSleep"));
+  badgesRow.appendChild(createDurationBadgeNode(45, true, "badgeSleep"));
+  timelineFrame.appendChild(badgesRow);
+
+  // Single timeline step
+  const stepLabel = figma.createText();
+  stepLabel.characters = "Timeline Step Card";
+  stepLabel.fontSize = DS.Typography.labelMedium.size;
+  stepLabel.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  stepLabel.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  timelineFrame.appendChild(stepLabel);
+
+  timelineFrame.appendChild(createTimelineStepCardNode("7:00 PM", "Bath Time", "Warm bath to relax and wind down", "badgeSleep"));
+
+  // Mini timeline example
+  const timelineLabel = figma.createText();
+  timelineLabel.characters = "Timeline View (2 steps)";
+  timelineLabel.fontSize = DS.Typography.labelMedium.size;
+  timelineLabel.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  timelineLabel.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  timelineFrame.appendChild(timelineLabel);
+
+  const miniTimeline = createRoutineTimelineNode([
+    { timeLabel: "7:30 PM", title: "Story Time", description: "Read a calming story" },
+    { timeLabel: "7:45 PM", title: "Lights Out", description: "Tuck in with goodnight kiss" }
+  ], "badgeSleep");
+  timelineFrame.appendChild(miniTimeline);
+
+  page.appendChild(timelineFrame);
 }
 
 // ------------------------------
