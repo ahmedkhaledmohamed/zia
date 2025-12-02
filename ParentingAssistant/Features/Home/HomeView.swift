@@ -27,6 +27,8 @@ struct HomeView: View {
     @State private var navigateToChores = false
     @State private var navigateToSaved = false
     @State private var navigateToPantry = false
+    @State private var navigateToChat = false
+    @State private var selectedMission: Mission?
     @State private var selectedArtifactId: Int?
 
     // Default initializer for standalone use
@@ -42,6 +44,9 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Hero Header
                     heroHeader
+
+                    // Mission chips - quick access to AI workflows
+                    missionChipsSection
 
                     // Content based on state
                     switch viewState {
@@ -82,6 +87,10 @@ struct HomeView: View {
             // Onboarding handoff navigation
             .navigationDestination(isPresented: $navigateToRoutines) {
                 BedtimeRoutineView()
+            }
+            // Mission-triggered chat navigation
+            .navigationDestination(isPresented: $navigateToChat) {
+                ChatView(initialMission: selectedMission)
             }
             .onAppear {
                 loadDashboard()
@@ -126,6 +135,32 @@ struct HomeView: View {
             return "What would you like help with?"
         case .loading:
             return "Loading your plans..."
+        }
+    }
+
+    // MARK: - Mission Chips Section
+
+    private var missionChipsSection: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Quick Actions")
+                .font(DS.Typography.subtitle.font)
+                .foregroundColor(DS.Colors.textPrimary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.Spacing.sm) {
+                    ForEach(Missions.all) { mission in
+                        DSMissionChip(
+                            icon: mission.icon,
+                            iconColor: mission.iconColor,
+                            title: mission.title,
+                            subtitle: mission.subtitle
+                        ) {
+                            selectedMission = mission
+                            navigateToChat = true
+                        }
+                    }
+                }
+            }
         }
     }
 

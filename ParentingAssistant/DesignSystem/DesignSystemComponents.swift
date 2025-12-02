@@ -523,6 +523,94 @@ struct PresetSection: View {
     }
 }
 
+// MARK: - DSMissionChip
+
+/// A mission chip for agent-driven entry points
+/// Pill-shaped button with icon, title, and optional subtitle - looks like a first-class AI action
+struct DSMissionChip: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let subtitle: String?
+    let action: () -> Void
+
+    @State private var isPressed = false
+
+    init(
+        icon: String,
+        iconColor: Color = DS.Colors.primary,
+        title: String,
+        subtitle: String? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.icon = icon
+        self.iconColor = iconColor
+        self.title = title
+        self.subtitle = subtitle
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.sm) {
+                // Icon with colored background
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 36, height: 36)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(iconColor)
+                }
+
+                // Title and optional subtitle
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    if let subtitle = subtitle {
+                        Text(subtitle)
+                            .font(DS.Typography.caption.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                // Chevron to indicate action
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(DS.Colors.textTertiary)
+            }
+            .padding(.horizontal, DS.Spacing.md)
+            .padding(.vertical, DS.Spacing.sm)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.lg)
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.Radius.lg)
+                    .stroke(isPressed ? iconColor : iconColor.opacity(0.3), lineWidth: isPressed ? 2 : 1)
+            )
+            .shadow(color: Color.black.opacity(0.05), radius: 4, x: 0, y: 2)
+            .scaleEffect(isPressed ? 0.98 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    withAnimation(.easeInOut(duration: 0.1)) {
+                        isPressed = true
+                    }
+                }
+                .onEnded { _ in
+                    withAnimation(.easeInOut(duration: 0.1)) {
+                        isPressed = false
+                    }
+                }
+        )
+    }
+}
+
 // MARK: - DSEmptyStateView
 
 /// Generic empty state view for screens with no content
@@ -899,6 +987,33 @@ struct DSLoadingView: View {
             role: .assistant,
             timestamp: Date()
         )
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSMissionChip") {
+    VStack(spacing: DS.Spacing.md) {
+        DSMissionChip(
+            icon: "fork.knife",
+            iconColor: DS.Colors.badgeFresh,
+            title: "Plan dinners this week",
+            subtitle: "5 easy family meals"
+        ) {}
+
+        DSMissionChip(
+            icon: "moon.fill",
+            iconColor: DS.Colors.badgeSleep,
+            title: "Fix bedtime battles",
+            subtitle: "Calm evening routine"
+        ) {}
+
+        DSMissionChip(
+            icon: "checklist",
+            iconColor: DS.Colors.accent,
+            title: "Lighten housework",
+            subtitle: "Weekly chore schedule"
+        ) {}
     }
     .padding()
     .background(DS.Colors.background)

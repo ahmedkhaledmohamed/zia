@@ -64,18 +64,12 @@ struct ChatMessage: Identifiable {
     }
 }
 
-// MARK: - Quick Action Chips
-
-struct QuickActionChip {
-    let id = UUID()
-    let label: String
-    let prompt: String
-    let icon: String
-}
-
 // MARK: - ChatView
 
 struct ChatView: View {
+    // Optional initial mission from Home navigation
+    let initialMission: Mission?
+
     @State private var messageText = ""
     @State private var messages: [ChatMessage] = [
         ChatMessage(
@@ -88,6 +82,7 @@ struct ChatView: View {
     @State private var streamingMessageId: UUID?
     @State private var errorMessage: String?
     @State private var showQuickActions = true
+    @State private var hasProcessedInitialMission = false
     @StateObject private var assistClient = AssistClient()
 
     // Navigation state for artifact cards
@@ -96,11 +91,9 @@ struct ChatView: View {
     @State private var navigateToChores = false
     @State private var selectedArtifactPayload: [String: Any]?
 
-    private let quickActions: [QuickActionChip] = [
-        QuickActionChip(label: "Plan dinners", prompt: "Plan 5 easy dinners for this week", icon: "fork.knife"),
-        QuickActionChip(label: "Bedtime help", prompt: "Help me create a calm bedtime routine for my 4 year old", icon: "moon.fill"),
-        QuickActionChip(label: "Chore chart", prompt: "Create a weekly chore schedule for our family", icon: "checklist")
-    ]
+    init(initialMission: Mission? = nil) {
+        self.initialMission = initialMission
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -117,9 +110,9 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: DS.Spacing.md) {
-                        // Quick Action Chips (show only at start)
-                        if showQuickActions && messages.count <= 1 {
-                            quickActionChipsView
+                        // Mission Chips (show only at start when no initial mission)
+                        if showQuickActions && messages.count <= 1 && initialMission == nil {
+                            missionChipsView
                         }
 
                         ForEach(messages) { message in
@@ -180,11 +173,21 @@ struct ChatView: View {
         .navigationDestination(isPresented: $navigateToChores) {
             ChoresView()
         }
+        .onAppear {
+            // Process initial mission from Home if present
+            if let mission = initialMission, !hasProcessedInitialMission {
+                hasProcessedInitialMission = true
+                // Small delay to ensure view is fully loaded
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    sendMission(mission)
+                }
+            }
+        }
     }
 
-    // MARK: - Quick Action Chips View
+    // MARK: - Mission Chips View
 
-    private var quickActionChipsView: some View {
+    private var missionChipsView: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("Quick actions")
                 .font(DS.Typography.caption.font)
@@ -193,25 +196,14 @@ struct ChatView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: DS.Spacing.sm) {
-                    ForEach(quickActions, id: \.id) { action in
-                        Button {
-                            sendQuickAction(action)
-                        } label: {
-                            HStack(spacing: DS.Spacing.xs) {
-                                Image(systemName: action.icon)
-                                    .font(.system(size: 14))
-                                Text(action.label)
-                                    .font(DS.Typography.labelMedium)
-                            }
-                            .padding(.horizontal, DS.Spacing.md)
-                            .padding(.vertical, DS.Spacing.sm)
-                            .background(DS.Colors.surface)
-                            .foregroundColor(DS.Colors.primary)
-                            .cornerRadius(DS.Radius.pill)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: DS.Radius.pill)
-                                    .stroke(DS.Colors.primary.opacity(0.3), lineWidth: 1)
-                            )
+                    ForEach(Missions.all) { mission in
+                        DSMissionChip(
+                            icon: mission.icon,
+                            iconColor: mission.iconColor,
+                            title: mission.title,
+                            subtitle: mission.subtitle
+                        ) {
+                            sendMission(mission)
                         }
                         .disabled(isLoading)
                     }
@@ -282,12 +274,92 @@ struct ChatView: View {
         }
     }
 
-    // MARK: - Send Quick Action
+    // MARK: - Send Mission
 
-    private func sendQuickAction(_ action: QuickActionChip) {
-        messageText = action.prompt
+    private func sendMission(_ mission: Mission) {
+        guard !isLoading else { return }
+
         showQuickActions = false
-        sendMessage()
+
+        // Add user message with mission prompt
+        let userMessage = ChatMessage(
+            text: mission.prompt,
+            role: .user,
+            timestamp: Date()
+        )
+        messages.append(userMessage)
+
+        // Start streaming with mode hint
+        streamWithMode(goal: mission.prompt, mode: mission.modeHint)
+    }
+
+    // MARK: - Stream with Mode
+
+    private func streamWithMode(goal: String, mode: String?) {
+        isLoading = true
+        streamingMessageId = nil
+        errorMessage = nil
+
+        assistClient.streamChatWithMode(
+            goal: goal,
+            mode: mode,
+            onToken: { token in
+                if let streamId = streamingMessageId,
+                   let index = messages.firstIndex(where: { $0.id == streamId }) {
+                    messages[index].text += token
+                } else {
+                    let newMessageId = UUID()
+                    let streamingMessage = ChatMessage(
+                        id: newMessageId,
+                        text: token,
+                        role: .assistant,
+                        timestamp: Date(),
+                        isStreaming: true
+                    )
+                    messages.append(streamingMessage)
+                    streamingMessageId = newMessageId
+                }
+            },
+            onFinal: { responseText, meta in
+                if let streamId = streamingMessageId,
+                   let index = messages.firstIndex(where: { $0.id == streamId }) {
+                    messages[index].text = responseText
+                    messages[index].isStreaming = false
+                    messages[index].meta = meta
+
+                    // Parse artifact from meta if present
+                    if let artifact = parseArtifact(from: meta) {
+                        messages[index].artifactSummary = artifact
+                    }
+                } else {
+                    var assistantMessage = ChatMessage(
+                        text: responseText,
+                        role: .assistant,
+                        timestamp: Date(),
+                        meta: meta
+                    )
+                    if let artifact = parseArtifact(from: meta) {
+                        assistantMessage.artifactSummary = artifact
+                    }
+                    messages.append(assistantMessage)
+                }
+                isLoading = false
+                streamingMessageId = nil
+            },
+            onError: { error in
+                if let streamId = streamingMessageId {
+                    messages.removeAll { $0.id == streamId }
+                }
+                let errorMsg = ChatMessage(
+                    text: "I'm sorry, something went wrong. \(error)",
+                    role: .assistant,
+                    timestamp: Date()
+                )
+                messages.append(errorMsg)
+                isLoading = false
+                streamingMessageId = nil
+            }
+        )
     }
 
     // MARK: - Send Message
@@ -528,8 +600,14 @@ struct ArtifactSummaryCard: View {
     }
 }
 
-#Preview {
+#Preview("Chat - Default") {
     NavigationStack {
         ChatView()
+    }
+}
+
+#Preview("Chat - With Mission") {
+    NavigationStack {
+        ChatView(initialMission: Missions.planDinners)
     }
 }

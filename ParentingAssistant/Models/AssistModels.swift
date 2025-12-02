@@ -84,3 +84,76 @@ enum AssistMode {
     static let routines = "routines"
     static let generic: String? = nil  // nil for generic agent
 }
+
+// MARK: - Mission (Pre-configured Agent Tasks)
+
+/// A mission represents a pre-configured agent task that users can trigger with one tap
+struct Mission: Identifiable {
+    let id: String
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let subtitle: String
+    let prompt: String
+    let modeHint: String?  // Optional mode to force specific agent routing
+
+    init(
+        id: String,
+        icon: String,
+        iconColor: Color,
+        title: String,
+        subtitle: String,
+        prompt: String,
+        modeHint: String? = nil
+    ) {
+        self.id = id
+        self.icon = icon
+        self.iconColor = iconColor
+        self.title = title
+        self.subtitle = subtitle
+        self.prompt = prompt
+        self.modeHint = modeHint
+    }
+}
+
+import SwiftUI
+
+/// Predefined missions for quick access across the app
+enum Missions {
+    static let planDinners = Mission(
+        id: "plan_dinners",
+        icon: "fork.knife",
+        iconColor: DS.Colors.badgeFresh,
+        title: "Plan dinners this week",
+        subtitle: "5 easy family meals",
+        prompt: "Plan 5 easy dinners for this week that my whole family will love. Include a grocery list organized by aisle.",
+        modeHint: AssistMode.meals
+    )
+
+    static let fixBedtime = Mission(
+        id: "fix_bedtime",
+        icon: "moon.fill",
+        iconColor: DS.Colors.badgeSleep,
+        title: "Fix bedtime battles",
+        subtitle: "Calm evening routine",
+        prompt: "Help me create a calm, screen-free bedtime routine that will help my kids wind down and fall asleep easier.",
+        modeHint: AssistMode.routines
+    )
+
+    static let lightenHousework = Mission(
+        id: "lighten_housework",
+        icon: "checklist",
+        iconColor: DS.Colors.accent,
+        title: "Lighten housework",
+        subtitle: "Weekly chore schedule",
+        prompt: "Create a realistic weekly chore schedule for our family that distributes tasks fairly and keeps the house tidy.",
+        modeHint: AssistMode.chores
+    )
+
+    /// All available missions for display
+    static let all: [Mission] = [
+        planDinners,
+        fixBedtime,
+        lightenHousework
+    ]
+}
