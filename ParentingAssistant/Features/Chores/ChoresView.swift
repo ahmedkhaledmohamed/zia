@@ -56,14 +56,6 @@ struct ChoresView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                // Header
-                FeatureHeaderView(
-                    icon: "checklist",
-                    iconColor: DS.Colors.accent,
-                    title: "Weekly Chores",
-                    subtitle: hasContent ? "This week's household tasks" : "Keep your home running smoothly"
-                )
-
                 // Error message
                 if let error = errorMessage {
                     DSErrorBannerView(message: error) {

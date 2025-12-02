@@ -56,14 +56,6 @@ struct MealPlannerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                // Header
-                FeatureHeaderView(
-                    icon: "fork.knife",
-                    iconColor: DS.Colors.badgeFresh,
-                    title: "Meal Planner",
-                    subtitle: hasContent ? "This week's dinners" : "Plan delicious kid-friendly meals"
-                )
-
                 // Error message
                 if let error = errorMessage {
                     DSErrorBannerView(message: error) {

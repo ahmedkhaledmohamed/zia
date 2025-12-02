@@ -56,14 +56,6 @@ struct BedtimeRoutineView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                // Header
-                FeatureHeaderView(
-                    icon: "moon.fill",
-                    iconColor: DS.Colors.badgeSleep,
-                    title: "Bedtime Routine",
-                    subtitle: hasContent ? "\(routineSteps.count) steps for peaceful nights" : "Create a calming wind-down routine"
-                )
-
                 // Error message
                 if let error = errorMessage {
                     DSErrorBannerView(message: error) {
