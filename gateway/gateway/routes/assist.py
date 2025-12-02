@@ -170,100 +170,50 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         # Step 18: Use agent orchestrator instead of direct planner calls
         orchestrator = ParentingOrchestrator(db)
 
-        # Determine if we should use streaming (only for generic/chat mode)
-        use_streaming = (inp.mode is None or inp.mode == "generic")
-
-        # Initialize mode for metrics tracking (used in both branches)
+        # Initialize mode for metrics tracking
         mode = inp.mode or "generic"
         result = None
 
         try:
-            if use_streaming:
-                # TRUE STREAMING: Use streaming agent for chat
-                from gateway.agents.generic_agent import GenericParentingAgent
-                agent = GenericParentingAgent()
+            # ALL MODES NOW STREAM: Use streaming for consistent UX
+            full_text = ""
 
-                # Get profile from context
-                profile = context.get("profile", {})
+            async for token, final_result in orchestrator.run_streaming(
+                user_id=inp.user_id,
+                prompt=pc["goal_sanitized"],
+                context=context,
+            ):
+                if token:
+                    # Emit each token for real-time display
+                    yield json.dumps({"event":"token","data":token})
+                if final_result:
+                    result = final_result
+                    full_text = final_result["text"]
 
-                # Stream tokens as they're generated
-                result = None
-                full_text = ""
+            # Apply safety postcheck
+            mode = result["meta"].get("intent", inp.mode or "generic") if result else "generic"
+            chk = postcheck(mode, full_text)
+            final_text = chk["text"]
+            final_answer = final_text
 
-                async for token, final_result in agent.run_streaming(
-                    user_id=inp.user_id,
-                    prompt=pc["goal_sanitized"],
-                    profile=profile,
-                    context=context,
-                ):
-                    if token:
-                        # Emit each token for real-time display
-                        yield json.dumps({"event":"token","data":token})
-                    if final_result:
-                        result = final_result
-                        full_text = final_result["text"]
+            # Build meta with intent/agent info
+            meta = result.get("meta", {}) if result else {}
 
-                # Apply safety postcheck
-                mode = "generic"
-                chk = postcheck(mode, full_text)
-                final_text = chk["text"]
-                final_answer = final_text
+            # Emit final event with full response
+            yield json.dumps({
+                "event":"final",
+                "data":{
+                    "plan_text": final_text,
+                    "meta": meta
+                }
+            })
 
-                # Build meta with intent/agent info
-                meta = result.get("meta", {}) if result else {}
-                meta["intent"] = "generic"
-                meta["agent"] = "generic_parenting"
-
-                # Emit final event with full response
-                yield json.dumps({
-                    "event":"final",
-                    "data":{
-                        "plan_text": final_text,
-                        "meta": meta
-                    }
-                })
-
-                # Update router_instance token counts for metrics tracking
-                if result:
-                    usage = result.get("usage", {})
-                    router_instance.input_tokens = usage.get("input_tokens", 0)
-                    router_instance.output_tokens = usage.get("output_tokens", 0)
-                    router_instance.total_tokens = usage.get("total_tokens", 0)
-
-            else:
-                # NON-STREAMING: Use orchestrator for meals/routines/chores (structured output)
-                # Emit progress token
-                yield json.dumps({"event":"token","data":"Planning your request..."})
-
-                # Step 31: Call orchestrator with full context (profile + memories)
-                result = await orchestrator.run(
-                    user_id=inp.user_id,
-                    prompt=pc["goal_sanitized"],
-                    context=context  # Pass full context with profile and memories
-                )
-
-                # Apply safety postcheck
-                final_text = result["text"]
-                mode = result["meta"].get("intent", inp.mode or "generic")
-                chk = postcheck(mode, final_text)
-                final_text = chk["text"]
-
-                # Track for eval sampling
-                final_answer = final_text
-
-                # Emit final event with agent response
-                yield json.dumps({
-                    "event":"final",
-                    "data":{
-                        "plan_text": final_text,
-                        "meta": result["meta"]
-                    }
-                })
-
-                # Update router_instance token counts for metrics tracking
-                router_instance.input_tokens = result["usage"]["input_tokens"]
-                router_instance.output_tokens = result["usage"]["output_tokens"]
-                router_instance.total_tokens = result["usage"]["total_tokens"]
+            # Update router_instance token counts for metrics tracking
+            if result:
+                usage = result.get("usage", {})
+                router_instance.input_tokens = usage.get("input_tokens", 0)
+                router_instance.output_tokens = usage.get("output_tokens", 0)
+                router_instance.total_tokens = usage.get("total_tokens", 0)
 
         except Exception as e:
             # Error handling - emit error event

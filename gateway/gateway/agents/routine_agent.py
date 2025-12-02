@@ -10,11 +10,12 @@ import os
 import json
 import numpy as np
 from datetime import date
-from typing import Dict, Any, List
+from typing import Dict, Any, List, AsyncGenerator, Tuple, Optional
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
-from gateway.agents.routing import run_planner_routed, run_synthesis_routed
+from gateway.agents.routing import run_planner_routed, run_synthesis_routed, choose_model
+from gateway.agents.llm_runtime import stream_llm_chat
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
 
@@ -316,3 +317,199 @@ Create a helpful routine guide."""
                 "num_variety_attempts": attempt + 1,
             },
         }
+
+    async def run_streaming(
+        self,
+        user_id: int,
+        prompt: str,
+        profile: Dict[str, Any],
+        context: Dict[str, Any],
+    ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+        """
+        Execute streaming routine planning workflow.
+
+        Yields tokens as they're generated for real-time streaming to client.
+        Planning and RAG phases are non-streaming, only synthesis streams.
+
+        Yields:
+            Tuple of (token_text, final_result_or_none)
+            - During streaming: (token, None)
+            - At end: ("", {text, usage, cost_usd, meta})
+        """
+        # Extract household info from profile (same as run())
+        household = profile.get("household") or {}
+        schedule = profile.get("schedule") or {}
+
+        kids = household.get("kids") or []
+        child_ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
+
+        bedtime_prefs = schedule.get("bedtime") or {}
+        weekday_bedtime = bedtime_prefs.get("weekday") or ""
+        weekend_bedtime = bedtime_prefs.get("weekend") or ""
+        wind_down_minutes = bedtime_prefs.get("wind_down_minutes") or 0
+
+        children = household.get("children") or []
+        if not child_ages and children:
+            child_ages = [child.get("age") for child in children if child.get("age")]
+
+        memories = context.get("memories", [])
+        soothing_activities = []
+        avoid_activities = []
+        for mem in memories:
+            val = mem.get("value", {})
+            if isinstance(val, dict) and val.get("domain") == "routines":
+                sentiment = val.get("sentiment", "")
+                activity = val.get("activity", "")
+                if sentiment == "like" and activity:
+                    soothing_activities.append(activity)
+                elif sentiment == "dislike" and activity:
+                    avoid_activities.append(activity)
+                if val.get("avoid", False) and activity:
+                    avoid_activities.append(activity)
+
+        # Phase 1: Planning (non-streaming)
+        planning_system = """You are a routine planning assistant.
+Analyze the user's request and determine what type of routine they need.
+
+Return ONLY a JSON object with this structure:
+{
+    "routine_type": "bedtime|morning|nap|other",
+    "age_range": "0-2|3-5|6-12",
+    "search_query": "brief search terms for routine knowledge"
+}"""
+
+        planning_user = f"""User request: {prompt}
+
+Children ages: {child_ages if child_ages else "not specified"}
+Bedtime schedule:
+- Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
+- Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
+- Wind-down time: {wind_down_minutes} minutes
+
+Routine preferences from history:
+- Soothing activities that helped: {soothing_activities[:5] if soothing_activities else "none recorded"}
+- Activities to avoid: {avoid_activities[:5] if avoid_activities else "none recorded"}
+
+Determine the routine type and search query."""
+
+        planning_result = run_planner_routed(
+            intent="routines",
+            user_prompt=planning_user,
+            system=planning_system,
+            user_id=user_id,
+            max_tokens=200,
+        )
+
+        try:
+            plan = json.loads(planning_result["text"])
+            if not isinstance(plan, dict):
+                raise ValueError("LLM returned non-dict JSON")
+            routine_type = plan.get("routine_type", "bedtime")
+            age_range = plan.get("age_range", "3-5")
+            search_query = plan.get("search_query", prompt)
+        except (json.JSONDecodeError, ValueError, AttributeError):
+            routine_type = "bedtime"
+            age_range = "3-5"
+            search_query = prompt
+
+        # Phase 2: RAG (non-streaming)
+        knowledge = await embed_and_retrieve(
+            query=search_query,
+            k=4,
+            domain="routines",
+        )
+
+        knowledge_snippets = []
+        for item in knowledge[:3]:
+            content = item.get("content", "")
+            knowledge_snippets.append(content[:200] + "...")
+
+        today = date.today().strftime("%B %d, %Y")
+
+        # Build synthesis prompt
+        synthesis_system = """You are a caring parenting assistant.
+Create a warm, practical daily routine guide based on the user's request and knowledge base.
+
+Include:
+- Brief introduction
+- Step-by-step routine (5-8 steps)
+- Tips for consistency and success
+- Encouragement for the parent
+
+Keep it age-appropriate, calm, and screen-free."""
+
+        knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
+
+        synthesis_user = f"""Today's date: {today}
+
+User request: {prompt}
+
+Routine type: {routine_type}
+Child ages: {child_ages if child_ages else "general"}
+
+Schedule context:
+- Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
+- Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
+- Wind-down time: {wind_down_minutes} minutes before bedtime
+
+Activity preferences from history:
+- Soothing activities that helped: {soothing_activities[:3] if soothing_activities else "none"}
+- Activities to avoid (triggers/dislikes): {avoid_activities[:3] if avoid_activities else "none"}
+
+Relevant knowledge:
+{knowledge_str}
+IMPORTANT:
+1. Design routine to finish by the target bedtime
+2. Include {wind_down_minutes} minutes of wind-down activities before sleep
+3. Prefer soothing activities that have worked before
+4. AVOID known trigger activities or dislikes
+
+Create a helpful routine guide."""
+
+        messages = [
+            {"role": "system", "content": synthesis_system},
+            {"role": "user", "content": synthesis_user},
+        ]
+
+        model = choose_model("synthesis", "routines", synthesis_user)
+
+        # Phase 3: Streaming synthesis
+        full_text = ""
+        usage_data = None
+
+        async for token, usage in stream_llm_chat(model, messages, max_tokens=800, temperature=0.7):
+            if token:
+                full_text += token
+                yield (token, None)
+            if usage:
+                usage_data = usage
+
+        # Calculate totals
+        planning_usage = planning_result["usage"]
+        synth_usage = usage_data or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+
+        total_usage = {
+            "input_tokens": planning_usage["input_tokens"] + synth_usage.get("input_tokens", 0),
+            "output_tokens": planning_usage["output_tokens"] + synth_usage.get("output_tokens", 0),
+            "total_tokens": planning_usage["total_tokens"] + synth_usage.get("total_tokens", 0),
+        }
+
+        total_cost = planning_result["cost_usd"] + (synth_usage.get("cost_usd", 0.0) if usage_data else 0.0)
+
+        planning_meta = planning_result.get("meta", {})
+
+        yield ("", {
+            "text": full_text,
+            "usage": total_usage,
+            "cost_usd": total_cost,
+            "meta": {
+                "routine_type": routine_type,
+                "age_range": age_range,
+                "search_query": search_query,
+                "num_knowledge_items": len(knowledge),
+                "planning_model": planning_meta.get("routed_model"),
+                "planning_cache_hit": planning_meta.get("cache_hit", False),
+                "synthesis_model": model,
+                "streaming": True,
+            },
+        })

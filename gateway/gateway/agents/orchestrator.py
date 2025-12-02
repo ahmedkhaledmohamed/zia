@@ -5,7 +5,7 @@ Routes user requests to specialized agents based on intent classification.
 Manages user profile retrieval and aggregates results.
 """
 import os
-from typing import Dict, Any
+from typing import Dict, Any, AsyncGenerator, Tuple, Optional
 from sqlalchemy.orm import Session
 
 from gateway.agents.intent import classify_intent
@@ -145,3 +145,56 @@ class ParentingOrchestrator:
             "schedule": {},
             "preferences": {},
         }
+
+    async def run_streaming(
+        self,
+        user_id: int,
+        prompt: str,
+        context: Dict[str, Any],
+    ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+        """
+        Execute the streaming orchestration workflow.
+
+        Yields tokens as they're generated, then the final result.
+
+        Args:
+            user_id: User ID
+            prompt: User's natural language request
+            context: Full context with profile, memories, domains
+
+        Yields:
+            Tuple of (token_text, final_result_or_none)
+            - During streaming: (token, None)
+            - At end: ("", {text, usage, cost_usd, meta})
+        """
+        # Step 1: Classify intent
+        intent = classify_intent(prompt, context)
+
+        # Step 2: Get user profile from context
+        profile = context.get("profile", {})
+        if not profile:
+            profile = self._get_user_profile(user_id)
+
+        # Step 3: Route to appropriate agent's streaming method
+        agent = self.agents.get(intent, self.agents["generic"])
+
+        # Check if agent has streaming support
+        if hasattr(agent, "run_streaming"):
+            result = None
+            async for token, final_result in agent.run_streaming(user_id, prompt, profile, context):
+                if token:
+                    yield (token, None)
+                if final_result:
+                    result = final_result
+
+            # Add orchestration metadata
+            if result:
+                result["meta"]["intent"] = intent
+                result["meta"]["agent"] = agent.name
+                yield ("", result)
+        else:
+            # Fallback to non-streaming run
+            result = await agent.run(user_id, prompt, profile, context)
+            result["meta"]["intent"] = intent
+            result["meta"]["agent"] = agent.name
+            yield ("", result)

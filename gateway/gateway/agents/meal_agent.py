@@ -11,11 +11,12 @@ import json
 import random
 import numpy as np
 from datetime import date
-from typing import Dict, Any, List
+from typing import Dict, Any, List, AsyncGenerator, Tuple, Optional
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
-from gateway.agents.routing import run_planner_routed, run_synthesis_routed
+from gateway.agents.routing import run_planner_routed, run_synthesis_routed, choose_model
+from gateway.agents.llm_runtime import stream_llm_chat
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
 from gateway.tools.groceries import consolidate_groceries, ConsolidateGroceriesIn
@@ -392,3 +393,248 @@ Create a helpful meal plan response."""
                 "missing_grocery": missing_grocery,  # Step 37: Add pantry-filtered grocery list
             },
         }
+
+    async def run_streaming(
+        self,
+        user_id: int,
+        prompt: str,
+        profile: Dict[str, Any],
+        context: Dict[str, Any],
+    ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+        """
+        Execute streaming meal planning workflow.
+
+        Yields tokens as they're generated for real-time streaming to client.
+        Planning and RAG phases are non-streaming, only synthesis streams.
+
+        Yields:
+            Tuple of (token_text, final_result_or_none)
+            - During streaming: (token, None)
+            - At end: ("", {text, usage, cost_usd, meta})
+        """
+        # Extract preferences from profile (same as run())
+        household = profile.get("household") or {}
+        pantry = profile.get("pantry") or {}
+        preferences = profile.get("preferences") or {}
+
+        kids = household.get("kids") or []
+        ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
+
+        diet = preferences.get("diet") or {}
+        allergies = diet.get("allergies") or []
+        avoid_ingredients = diet.get("avoid_ingredients") or []
+        preferred_cuisines = diet.get("preferred_cuisines") or []
+        diet_style = diet.get("diet_style") or ""
+
+        pantry_items = get_pantry_items_list(pantry)
+
+        children = household.get("children") or []
+        dietary_restrictions = []
+        for child in children:
+            dietary_restrictions.extend(child.get("dietary_restrictions") or [])
+
+        all_restrictions = list(set(allergies + avoid_ingredients + dietary_restrictions))
+        cuisines = preferences.get("cuisine", preferred_cuisines) if preferred_cuisines else (preferences.get("cuisine") or [])
+        cooking_time = preferences.get("cooking_time") or "30min"
+
+        memories = context.get("memories") or []
+        liked_meals = []
+        disliked_meals = []
+        for mem in memories:
+            val = mem.get("value", {})
+            if isinstance(val, dict) and val.get("domain") == "meals":
+                sentiment = val.get("sentiment", "")
+                meal_name = val.get("meal_name", "")
+                if sentiment == "like" and meal_name:
+                    liked_meals.append(meal_name)
+                elif sentiment == "dislike" and meal_name:
+                    disliked_meals.append(meal_name)
+
+        # Phase 1: Planning (non-streaming)
+        planning_system = """You are a meal planning assistant.
+Generate a concise search query to find recipes based on the user's request and household preferences.
+Consider dietary restrictions, cuisines, and cooking time preferences.
+
+Return ONLY a JSON object with this structure:
+{
+    "query": "brief search terms for recipe retrieval",
+    "filters": {
+        "dietary_restrictions": ["list", "of", "restrictions"],
+        "max_time_minutes": 30
+    }
+}"""
+
+        planning_user = f"""User request: {prompt}
+
+Household info:
+- Children: {len(kids)} kids, ages: {ages if ages else "not specified"}
+- CRITICAL - Allergies: {allergies if allergies else "none"} (MUST avoid these)
+- Avoid ingredients: {avoid_ingredients if avoid_ingredients else "none"}
+- Dietary restrictions: {all_restrictions if all_restrictions else "none"}
+- Diet style: {diet_style if diet_style else "any"}
+- Preferred cuisines: {preferred_cuisines if preferred_cuisines else cuisines if cuisines else "any"}
+- Cooking time: {cooking_time}
+
+Pantry items available: {', '.join(pantry_items[:10]) if pantry_items else "none"}
+
+Meal preferences from history:
+- Liked meals: {liked_meals[:5] if liked_meals else "none recorded"}
+- Disliked meals: {disliked_meals[:5] if disliked_meals else "none recorded"}
+
+Generate a search query that:
+1. ALWAYS respects allergies and avoid_ingredients
+2. Prefers the user's preferred cuisines and diet style
+3. Leans towards liked meals and away from disliked meals
+4. Considers pantry items when possible (prefer recipes using what's on hand)"""
+
+        planning_result = run_planner_routed(
+            intent="meal_planning",
+            user_prompt=planning_user,
+            system=planning_system,
+            user_id=user_id,
+            max_tokens=300,
+        )
+
+        try:
+            plan = json.loads(planning_result["text"])
+            if not isinstance(plan, dict):
+                raise ValueError("LLM returned non-dict JSON")
+            search_query = plan.get("query", prompt)
+            filters = plan.get("filters", {})
+        except (json.JSONDecodeError, ValueError, AttributeError):
+            search_query = prompt
+            filters = {"dietary_restrictions": dietary_restrictions}
+
+        # Phase 2: RAG (non-streaming)
+        k_fetch = int(os.getenv("MEAL_PLAN_RECIPE_FETCH_COUNT", "12"))
+        k_sample = int(os.getenv("MEAL_PLAN_RECIPE_SAMPLE_COUNT", "6"))
+
+        all_recipes = await embed_and_retrieve(
+            query=search_query,
+            k=k_fetch,
+            domain="meal_planning",
+        )
+
+        if len(all_recipes) > k_sample:
+            recipes = random.sample(all_recipes, k_sample)
+        else:
+            recipes = all_recipes
+
+        recipe_titles = [r.get("meta", {}).get("title", "Untitled") for r in recipes[:5]]
+
+        # Fetch recent meal plans for variety
+        recent_artifacts = list_artifacts(user_id=user_id, artifact_type="meal_plan", limit=5)
+        recent_titles = [art["title"] for art in recent_artifacts[:3]]
+
+        today = date.today().strftime("%B %d, %Y")
+
+        # Build synthesis prompt
+        variety_note = ""
+        if recent_titles:
+            variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods."
+
+        synthesis_system = f"""You are a helpful meal planning assistant.
+Create a concise, family-friendly meal plan based on the retrieved recipes.
+Include:
+- Brief introduction
+- 3-5 meal suggestions with descriptions
+- Tips for preparation or customization
+
+Keep it warm, practical, and encouraging.
+IMPORTANT: Make sure this meal plan is fresh and different from the user's recent saved plans."""
+
+        synthesis_user = f"""Today's date: {today}
+
+User request: {prompt}
+
+Retrieved recipes:
+{", ".join(recipe_titles)}
+
+Family context:
+- Kids ages: {ages if ages else "not specified"}
+- CRITICAL - Allergies to AVOID: {allergies if allergies else "none"}
+- Ingredients to avoid: {avoid_ingredients if avoid_ingredients else "none"}
+- Diet style: {diet_style if diet_style else "any"}
+- Preferred cuisines: {preferred_cuisines if preferred_cuisines else "any"}
+
+Meal preferences:
+- Previously liked: {liked_meals[:3] if liked_meals else "none"}
+- Previously disliked: {disliked_meals[:3] if disliked_meals else "none"}
+
+IMPORTANT:
+1. NEVER include allergies or avoid_ingredients in suggestions
+2. Prefer liked meals and avoid disliked meals
+3. Consider kids' ages for portion sizes and complexity{variety_note}
+
+Create a helpful meal plan response."""
+
+        messages = [
+            {"role": "system", "content": synthesis_system},
+            {"role": "user", "content": synthesis_user},
+        ]
+
+        model = choose_model("synthesis", "meal_planning", synthesis_user)
+
+        # Phase 3: Streaming synthesis
+        full_text = ""
+        usage_data = None
+
+        async for token, usage in stream_llm_chat(model, messages, max_tokens=800, temperature=0.7):
+            if token:
+                full_text += token
+                yield (token, None)
+            if usage:
+                usage_data = usage
+
+        # Calculate totals
+        planning_usage = planning_result["usage"]
+        synth_usage = usage_data or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+
+        total_usage = {
+            "input_tokens": planning_usage["input_tokens"] + synth_usage.get("input_tokens", 0),
+            "output_tokens": planning_usage["output_tokens"] + synth_usage.get("output_tokens", 0),
+            "total_tokens": planning_usage["total_tokens"] + synth_usage.get("total_tokens", 0),
+        }
+
+        total_cost = planning_result["cost_usd"] + (synth_usage.get("cost_usd", 0.0) if usage_data else 0.0)
+
+        # Generate grocery list
+        all_ingredients = []
+        for recipe in recipes:
+            recipe_meta = recipe.get("meta", {})
+            ingredients = recipe_meta.get("ingredients", [])
+            all_ingredients.extend(ingredients)
+
+        grocery_result = None
+        missing_grocery = None
+        if all_ingredients:
+            grocery_out = consolidate_groceries(ConsolidateGroceriesIn(ingredients=all_ingredients))
+            grocery_result = {
+                "aisles": {
+                    aisle: [item.name for item in items]
+                    for aisle, items in grocery_out.aisles.items()
+                }
+            }
+            if pantry and pantry.get("items"):
+                missing_grocery = compute_missing_items(pantry, grocery_result)
+
+        # Yield final result
+        planning_meta = planning_result.get("meta", {})
+
+        yield ("", {
+            "text": full_text,
+            "usage": total_usage,
+            "cost_usd": total_cost,
+            "meta": {
+                "query": search_query,
+                "filters": filters,
+                "recipes": recipe_titles,
+                "num_recipes_retrieved": len(recipes),
+                "planning_model": planning_meta.get("routed_model"),
+                "planning_cache_hit": planning_meta.get("cache_hit", False),
+                "synthesis_model": model,
+                "streaming": True,
+                "grocery": grocery_result,
+                "missing_grocery": missing_grocery,
+            },
+        })

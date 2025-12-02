@@ -243,3 +243,81 @@ def run_synthesis_routed(
     _cache_set("synthesis", intent, user_prompt, user_id, res)
 
     return res
+
+
+from typing import AsyncGenerator, Callable, Awaitable
+
+async def stream_synthesis_routed(
+    intent: str,
+    user_prompt: str,
+    system: str,
+    user_id: int,
+    max_tokens: int = 800,
+    on_token: Optional[Callable[[str], Awaitable[None]]] = None,
+) -> Dict[str, Any]:
+    """
+    Stream synthesis with model routing. Yields tokens via callback.
+
+    Args:
+        intent: User intent (meal_planning, routines, generic)
+        user_prompt: User message
+        system: System prompt
+        user_id: Current user ID
+        max_tokens: Max output tokens
+        on_token: Optional async callback for each token
+
+    Returns:
+        Same format as run_synthesis_routed
+    """
+    from gateway.agents.llm_runtime import stream_llm_chat
+
+    # Check cache first
+    cached = _cache_get("synthesis", intent, user_prompt, user_id)
+    if cached:
+        cached.pop("_cache_user_id", None)
+        cached["cost_usd"] = 0.0
+        cached.setdefault("meta", {})
+        cached["meta"]["cache_hit"] = True
+        cached["meta"]["cache_step"] = "synthesis"
+        # Stream cached text token by token for consistent UX
+        if on_token and cached.get("text"):
+            # Split into chunks to simulate streaming
+            text = cached["text"]
+            chunk_size = 10  # characters per chunk
+            for i in range(0, len(text), chunk_size):
+                await on_token(text[i:i+chunk_size])
+        return cached
+
+    model = choose_model("synthesis", intent, user_prompt)
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    full_text = ""
+    usage_data = None
+
+    async for token, usage in stream_llm_chat(model, messages, max_tokens=max_tokens, temperature=0.7):
+        if token:
+            full_text += token
+            if on_token:
+                await on_token(token)
+        if usage:
+            usage_data = usage
+
+    # Build result
+    res = {
+        "text": full_text,
+        "usage": usage_data or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+        "cost_usd": usage_data.get("cost_usd", 0.0) if usage_data else 0.0,
+        "meta": {
+            "routed_model": model,
+            "cache_hit": False,
+            "cache_step": "synthesis",
+        }
+    }
+
+    # Cache the result
+    _cache_set("synthesis", intent, user_prompt, user_id, res)
+
+    return res
