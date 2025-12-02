@@ -89,21 +89,22 @@ class RoutineAgent(BaseAgent):
             }
         """
         # Step 31: Extract household info from canonical profile structure
-        household = profile.get("household", {})
-        schedule = profile.get("schedule", {})
+        # Use `or {}` to handle explicit null values in profile
+        household = profile.get("household") or {}
+        schedule = profile.get("schedule") or {}
 
         # Extract kids' ages from canonical structure
-        kids = household.get("kids", [])
+        kids = household.get("kids") or []
         child_ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
 
         # Extract bedtime preferences from canonical structure
-        bedtime_prefs = schedule.get("bedtime", {})
-        weekday_bedtime = bedtime_prefs.get("weekday", "")
-        weekend_bedtime = bedtime_prefs.get("weekend", "")
-        wind_down_minutes = bedtime_prefs.get("wind_down_minutes", 0)
+        bedtime_prefs = schedule.get("bedtime") or {}
+        weekday_bedtime = bedtime_prefs.get("weekday") or ""
+        weekend_bedtime = bedtime_prefs.get("weekend") or ""
+        wind_down_minutes = bedtime_prefs.get("wind_down_minutes") or 0
 
         # Legacy: also check old children structure
-        children = household.get("children", [])
+        children = household.get("children") or []
         if not child_ages and children:
             child_ages = [child.get("age") for child in children if child.get("age")]
 

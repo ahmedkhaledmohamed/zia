@@ -95,40 +95,41 @@ class MealPlannerAgent(BaseAgent):
             }
         """
         # Step 31: Extract preferences from canonical profile structure
-        household = profile.get("household", {})
-        pantry = profile.get("pantry", {})
-        preferences = profile.get("preferences", {})
+        # Use `or {}` to handle explicit null values in profile
+        household = profile.get("household") or {}
+        pantry = profile.get("pantry") or {}
+        preferences = profile.get("preferences") or {}
 
         # Extract kids' ages from canonical structure
-        kids = household.get("kids", [])
+        kids = household.get("kids") or []
         ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
 
         # Extract diet preferences from canonical structure
-        diet = preferences.get("diet", {})
-        allergies = diet.get("allergies", [])
-        avoid_ingredients = diet.get("avoid_ingredients", [])
-        preferred_cuisines = diet.get("preferred_cuisines", [])
-        diet_style = diet.get("diet_style", "")
+        diet = preferences.get("diet") or {}
+        allergies = diet.get("allergies") or []
+        avoid_ingredients = diet.get("avoid_ingredients") or []
+        preferred_cuisines = diet.get("preferred_cuisines") or []
+        diet_style = diet.get("diet_style") or ""
 
         # Extract pantry items (Step 37)
-        pantry = profile.get("pantry", {})
+        pantry = profile.get("pantry") or {}
         pantry_items = get_pantry_items_list(pantry)
 
         # Legacy: also check old children structure for dietary restrictions
-        children = household.get("children", [])
+        children = household.get("children") or []
         dietary_restrictions = []
         for child in children:
-            dietary_restrictions.extend(child.get("dietary_restrictions", []))
+            dietary_restrictions.extend(child.get("dietary_restrictions") or [])
 
         # Combine legacy and new diet preferences
         all_restrictions = list(set(allergies + avoid_ingredients + dietary_restrictions))
 
         # Legacy preferences
-        cuisines = preferences.get("cuisine", preferred_cuisines) if preferred_cuisines else preferences.get("cuisine", [])
-        cooking_time = preferences.get("cooking_time", "30min")
+        cuisines = preferences.get("cuisine", preferred_cuisines) if preferred_cuisines else (preferences.get("cuisine") or [])
+        cooking_time = preferences.get("cooking_time") or "30min"
 
         # Step 31: Extract liked/disliked meals from memories
-        memories = context.get("memories", [])
+        memories = context.get("memories") or []
         liked_meals = []
         disliked_meals = []
         for mem in memories:

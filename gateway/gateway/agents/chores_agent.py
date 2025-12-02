@@ -48,12 +48,13 @@ class ChoresAgent(BaseAgent):
             }
         """
         # Extract household info from profile
-        household = profile.get("household", {})
-        schedule = profile.get("schedule", {})
+        # Use `or {}` to handle explicit null values in profile
+        household = profile.get("household") or {}
+        schedule = profile.get("schedule") or {}
 
-        children = household.get("children", [])
+        children = household.get("children") or []
         child_ages = [child.get("age") for child in children if child.get("age")]
-        num_adults = household.get("adults", 2)
+        num_adults = household.get("adults") or 2
 
         # Phase 1: Planning - determine chore details and weekly structure
         planning_system = """You are a household chore planning assistant.
