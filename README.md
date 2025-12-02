@@ -1002,6 +1002,8 @@ GitHub Actions workflow runs on PR:
 - [x] Step 31: Assistant Personal Memory & Profile-Aware Planning (profile normalization, domain-scoped memories, personalized agents, allergy safety, memory writeback)
 - [x] Automatic Token Refresh (JWT refresh endpoint, iOS background service, seamless re-authentication)
 - [x] Step 40: Guided Onboarding & Beta Cohort Instrumentation (onboarding defaults, Prometheus metrics, completion tracking)
+- [x] Step 42: Bedtime Routine Timeline Visualization (iOS timeline components, Figma plugin update)
+- [x] Step 43: Microcopy and Tone Improvements (human-centered button labels, friendly empty states, agentic voice)
 - [ ] Step 32+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
