@@ -161,11 +161,13 @@ Determine the routine type and search query."""
         # Parse planning output
         try:
             plan = json.loads(planning_result["text"])
+            if not isinstance(plan, dict):
+                raise ValueError("LLM returned non-dict JSON (e.g., null)")
             routine_type = plan.get("routine_type", "bedtime")
             age_range = plan.get("age_range", "3-5")
             search_query = plan.get("search_query", prompt)
-        except json.JSONDecodeError:
-            # Fallback if JSON parsing fails
+        except (json.JSONDecodeError, ValueError, AttributeError):
+            # Fallback if JSON parsing fails or returns non-dict
             routine_type = "bedtime"
             age_range = "3-5"
             search_query = prompt
