@@ -137,8 +137,9 @@ ParentingAssistant/
     │   └── ChatView.swift            # Real streaming chat with AssistClient
     ├── MealPlanner/                  # Meal Planner screen with save functionality
     │   └── MealPlannerView.swift     # Real meal plans from backend with save button
-    ├── BedtimeRoutine/               # Bedtime Routine screen with save functionality
-    │   └── BedtimeRoutineView.swift  # Real routine generation with save button
+    ├── BedtimeRoutine/               # Bedtime Routine screen with timeline visualization
+    │   ├── BedtimeRoutineView.swift  # Real routine generation with save button
+    │   └── RoutineTimelineView.swift # Timeline components (RoutineTimelineView, DurationBadgeView)
     ├── SavedArtifacts/               # Saved artifacts list and detail view
     │   └── SavedArtifactsView.swift  # List, filter, and detail views for saved items
     ├── Profile/                      # Profile & Settings (consolidated)
@@ -552,6 +553,12 @@ In `Info.plist` (if needed):
   - [x] DSEmptyStateView with optional action button
   - [x] Applied to HomeView, ChatView, MealPlannerView, BedtimeRoutineView, ChoresView, SavedArtifactsView
   - [x] Figma plugin updated with state components and preset chips
+- [x] **Step 42: Bedtime Routine Timeline Visualization**
+  - [x] RoutineTimelineView with vertical line and step nodes
+  - [x] TimelineStepCard for individual routine steps
+  - [x] DurationBadgeView showing total/estimated duration
+  - [x] Updated BedtimeRoutineView to use timeline instead of flat list
+  - [x] Figma plugin updated with timeline components
 - [ ] Error handling and retry logic
 
 ## Contributing
