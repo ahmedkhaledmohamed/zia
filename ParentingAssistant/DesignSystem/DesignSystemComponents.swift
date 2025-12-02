@@ -534,8 +534,6 @@ struct DSMissionChip: View {
     let subtitle: String?
     let action: () -> Void
 
-    @State private var isPressed = false
-
     init(
         icon: String,
         iconColor: Color = DS.Colors.primary,
@@ -587,27 +585,24 @@ struct DSMissionChip: View {
             .padding(.vertical, DS.Spacing.sm)
             .background(DS.Colors.surface)
             .cornerRadius(DS.Radius.lg)
+            .shadow(color: Color.black.opacity(0.05), radius: 4, x: 0, y: 2)
+        }
+        .buttonStyle(MissionChipButtonStyle(iconColor: iconColor))
+    }
+}
+
+/// Custom button style for mission chips that doesn't interfere with ScrollView gestures
+struct MissionChipButtonStyle: ButtonStyle {
+    let iconColor: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
             .overlay(
                 RoundedRectangle(cornerRadius: DS.Radius.lg)
-                    .stroke(isPressed ? iconColor : iconColor.opacity(0.3), lineWidth: isPressed ? 2 : 1)
+                    .stroke(configuration.isPressed ? iconColor : iconColor.opacity(0.3), lineWidth: configuration.isPressed ? 2 : 1)
             )
-            .shadow(color: Color.black.opacity(0.05), radius: 4, x: 0, y: 2)
-            .scaleEffect(isPressed ? 0.98 : 1.0)
-        }
-        .buttonStyle(.plain)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        isPressed = true
-                    }
-                }
-                .onEnded { _ in
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        isPressed = false
-                    }
-                }
-        )
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
