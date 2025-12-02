@@ -256,9 +256,13 @@ final class AssistClient: ObservableObject {
         var collectedGrocery: GroceryList?
         var collectedMissingGrocery: GroceryList?
         var planText = ""
+        var hasCompleted = false  // Prevent double-completion
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
+                // Guard against calling completion multiple times
+                guard !hasCompleted else { return }
+
                 switch event {
                 case .token(let text):
                     onProgress(text)
@@ -286,14 +290,19 @@ final class AssistClient: ObservableObject {
                         // For now, we'll rely on planText only
                     }
                 case .refusal(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .quotaExceeded(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
+                    hasCompleted = true
                     // Stream complete, return results
                     completion(.success((planText: planText, meals: collectedMeals, grocery: collectedGrocery, missingGrocery: collectedMissingGrocery)))
                 default:
@@ -328,9 +337,13 @@ final class AssistClient: ObservableObject {
 
         let collectedSteps: [RoutineStep] = []  // TODO: Parse from backend when available
         var planText = ""
+        var hasCompleted = false  // Prevent double-completion
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
+                // Guard against calling completion multiple times
+                guard !hasCompleted else { return }
+
                 switch event {
                 case .token(let text):
                     onProgress(text)
@@ -343,14 +356,19 @@ final class AssistClient: ObservableObject {
                         // For now, we'll rely on planText only
                     }
                 case .refusal(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .quotaExceeded(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
+                    hasCompleted = true
                     // Stream complete, return results
                     completion(.success((planText: planText, steps: collectedSteps)))
                 default:
@@ -386,9 +404,13 @@ final class AssistClient: ObservableObject {
         var collectedDays: [ChoreScheduleDay] = []
         var planText = ""
         var summary: String?
+        var hasCompleted = false  // Prevent double-completion
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
+                // Guard against calling completion multiple times
+                guard !hasCompleted else { return }
+
                 switch event {
                 case .token(let text):
                     onProgress(text)
@@ -429,14 +451,19 @@ final class AssistClient: ObservableObject {
                         }
                     }
                 case .refusal(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 403, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .quotaExceeded(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 429, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .error(let message):
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 500, userInfo: [NSLocalizedDescriptionKey: message])))
                 case .unauthorized:
+                    hasCompleted = true
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
+                    hasCompleted = true
                     // Stream complete, return results
                     completion(.success((planText: planText, days: collectedDays, summary: summary)))
                 default:
