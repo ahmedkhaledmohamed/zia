@@ -54,231 +54,229 @@ struct ChoresView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                    // Header
-                    FeatureHeaderView(
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                // Header
+                FeatureHeaderView(
+                    icon: "checklist",
+                    iconColor: DS.Colors.accent,
+                    title: "Weekly Chores",
+                    subtitle: hasContent ? "This week's household tasks" : "Keep your home running smoothly"
+                )
+
+                // Error message
+                if let error = errorMessage {
+                    DSErrorBannerView(message: error) {
+                        errorMessage = nil
+                        generateSchedule()
+                    }
+                }
+
+                // Success message
+                if let success = saveSuccessMessage {
+                    DSSuccessBannerView(message: success)
+                }
+
+                // Empty state with presets
+                if !hasContent && !isGenerating {
+                    // Presets section
+                    PresetSection(title: "Customize Your Schedule") {
+                        VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                            PresetChipGroup(
+                                label: "Cleaning Intensity",
+                                options: intensityOptions,
+                                selection: $selectedIntensity
+                            )
+
+                            PresetChipGroup(
+                                label: "Days to Include",
+                                options: daysOptions,
+                                selection: $selectedDays
+                            )
+
+                            PresetChipGroup(
+                                label: "Focus Area",
+                                options: focusOptions,
+                                selection: $selectedFocus
+                            )
+                        }
+                    }
+
+                    // Empty state with generate button
+                    FeatureEmptyStateView(
                         icon: "checklist",
                         iconColor: DS.Colors.accent,
-                        title: "Weekly Chores",
-                        subtitle: hasContent ? "This week's household tasks" : "Keep your home running smoothly"
-                    )
+                        title: "Share the Load",
+                        description: "Let's divide tasks fairly across the family this week.",
+                        buttonTitle: "Lighten this week's chores",
+                        buttonIcon: "sparkles",
+                        isLoading: isGenerating
+                    ) {
+                        generateSchedule()
+                    }
+                }
 
-                    // Error message
-                    if let error = errorMessage {
-                        DSErrorBannerView(message: error) {
-                            errorMessage = nil
-                            generateSchedule()
+                // Loading indicator
+                if isGenerating {
+                    DSLoadingCardView(message: statusMessage.isEmpty ? "Organizing fair chores for everyone…" : statusMessage)
+                }
+
+                // Display content when available
+                if hasContent {
+                    // Summary Card
+                    if let summary = summary {
+                        DSCard(title: "This Week") {
+                            Text(summary)
+                                .font(DS.Typography.body.font)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+                    } else if !scheduleDays.isEmpty {
+                        // Auto-generate summary if not provided
+                        let totalTasks = scheduleDays.reduce(0) { $0 + $1.tasks.count }
+                        let uniqueAssignees = Set(scheduleDays.flatMap { $0.tasks.compactMap { $0.assignee } })
+
+                        DSCard(title: "This Week") {
+                            Text("\(totalTasks) tasks across \(scheduleDays.count) days" +
+                                 (uniqueAssignees.isEmpty ? "" : " · \(uniqueAssignees.count) people involved"))
+                                .font(DS.Typography.body.font)
+                                .foregroundColor(DS.Colors.textSecondary)
                         }
                     }
 
-                    // Success message
-                    if let success = saveSuccessMessage {
-                        DSSuccessBannerView(message: success)
-                    }
-
-                    // Empty state with presets
-                    if !hasContent && !isGenerating {
-                        // Presets section
-                        PresetSection(title: "Customize Your Schedule") {
-                            VStack(alignment: .leading, spacing: DS.Spacing.lg) {
-                                PresetChipGroup(
-                                    label: "Cleaning Intensity",
-                                    options: intensityOptions,
-                                    selection: $selectedIntensity
-                                )
-
-                                PresetChipGroup(
-                                    label: "Days to Include",
-                                    options: daysOptions,
-                                    selection: $selectedDays
-                                )
-
-                                PresetChipGroup(
-                                    label: "Focus Area",
-                                    options: focusOptions,
-                                    selection: $selectedFocus
-                                )
-                            }
-                        }
-
-                        // Empty state with generate button
-                        FeatureEmptyStateView(
-                            icon: "checklist",
-                            iconColor: DS.Colors.accent,
-                            title: "Share the Load",
-                            description: "Let's divide tasks fairly across the family this week.",
-                            buttonTitle: "Lighten this week's chores",
-                            buttonIcon: "sparkles",
-                            isLoading: isGenerating
-                        ) {
-                            generateSchedule()
-                        }
-                    }
-
-                    // Loading indicator
-                    if isGenerating {
-                        DSLoadingCardView(message: statusMessage.isEmpty ? "Organizing fair chores for everyone…" : statusMessage)
-                    }
-
-                    // Display content when available
-                    if hasContent {
-                        // Summary Card
-                        if let summary = summary {
-                            DSCard(title: "This Week") {
-                                Text(summary)
-                                    .font(DS.Typography.body.font)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                            }
-                        } else if !scheduleDays.isEmpty {
-                            // Auto-generate summary if not provided
-                            let totalTasks = scheduleDays.reduce(0) { $0 + $1.tasks.count }
-                            let uniqueAssignees = Set(scheduleDays.flatMap { $0.tasks.compactMap { $0.assignee } })
-
-                            DSCard(title: "This Week") {
-                                Text("\(totalTasks) tasks across \(scheduleDays.count) days" +
-                                     (uniqueAssignees.isEmpty ? "" : " · \(uniqueAssignees.count) people involved"))
-                                    .font(DS.Typography.body.font)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                            }
-                        }
-
-                        // Display plan text if available
-                        if !planText.isEmpty {
-                            DSCard(title: "Schedule Overview", subtitle: "Generated by AI") {
-                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                    Text(planText)
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                        .lineLimit(nil)
-                                }
-                            }
-                        }
-
-                        // Weekly Schedule - Day Cards
-                        if !scheduleDays.isEmpty {
-                            VStack(spacing: DS.Spacing.sm) {
-                                Text("Weekly Schedule")
-                                    .font(DS.Typography.titleSmall)
-                                    .foregroundColor(DS.Colors.textPrimary)
-
-                                ForEach(scheduleDays) { day in
-                                    ChoreDayCard(day: day)
-                                }
-                            }
-                        }
-                    }
-
-                    // Reminder Toggle (show if we have a schedule)
-                    if hasContent {
-                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                            // Time picker (always show)
-                            HStack {
-                                Text("Reminder Time")
+                    // Display plan text if available
+                    if !planText.isEmpty {
+                        DSCard(title: "Schedule Overview", subtitle: "Generated by AI") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                Text(planText)
                                     .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textSecondary)
-
-                                Spacer()
-
-                                DatePicker("", selection: $choreReminderTime, displayedComponents: .hourAndMinute)
-                                    .labelsHidden()
-                            }
-
-                            // Toggle to enable/disable reminder
-                            Toggle(isOn: $choreReminderEnabled) {
-                                HStack(spacing: DS.Spacing.sm) {
-                                    Image(systemName: "bell.fill")
-                                        .foregroundColor(choreReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
-
-                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                        Text("Daily Chore Check-In")
-                                            .font(DS.Typography.titleSmall)
-                                            .foregroundColor(DS.Colors.textPrimary)
-
-                                        Text("Get reminded daily about household tasks")
-                                            .font(DS.Typography.bodySmall)
-                                            .foregroundColor(DS.Colors.textSecondary)
-                                    }
-                                }
-                            }
-                            .tint(DS.Colors.primary)
-                            .onChange(of: choreReminderEnabled) { enabled in
-                                handleChoreReminderToggle(enabled)
+                                    .foregroundColor(DS.Colors.textPrimary)
+                                    .lineLimit(nil)
                             }
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
                     }
 
-                    // Action Buttons (only show when we have content)
-                    if hasContent {
-                        // Horizontal row of actions when schedule exists
+                    // Weekly Schedule - Day Cards
+                    if !scheduleDays.isEmpty {
                         VStack(spacing: DS.Spacing.sm) {
-                            HStack(spacing: DS.Spacing.sm) {
-                                DSButton(
-                                    "Save chore chart",
-                                    icon: "square.and.arrow.down.fill",
-                                    style: .primary
-                                ) {
-                                    saveCurrentSchedule()
-                                }
-                                .disabled(isGenerating || isSaving)
+                            Text("Weekly Schedule")
+                                .font(DS.Typography.titleSmall)
+                                .foregroundColor(DS.Colors.textPrimary)
 
-                                DSButton(
-                                    "Try again",
-                                    icon: "arrow.clockwise",
-                                    style: .secondary
-                                ) {
-                                    generateSchedule()
-                                }
-                                .disabled(isGenerating)
-                            }
-
-                            // Add to Calendar button - show for all states except denied/restricted
-                            if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
-                                DSButton(
-                                    "Add to Calendar",
-                                    icon: "calendar.badge.plus",
-                                    style: .secondary
-                                ) {
-                                    addToCalendar()
-                                }
-                                .disabled(isAddingToCalendar)
-                            } else {
-                                Text("Calendar access is off. Turn it on in Settings to add chore schedules to your calendar.")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                                    .padding(.horizontal, DS.Spacing.md)
-                                    .padding(.top, DS.Spacing.sm)
+                            ForEach(scheduleDays) { day in
+                                ChoreDayCard(day: day)
                             }
                         }
-                        .padding(.top, DS.Spacing.sm)
                     }
                 }
-                .padding(DS.Spacing.lg)
-            }
-            .background(DS.Colors.background)
-            .navigationTitle("Weekly Chore Chart")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        showSavedArtifacts = true
-                    }) {
-                        Image(systemName: "folder.fill")
-                            .foregroundColor(DS.Colors.primary)
+
+                // Reminder Toggle (show if we have a schedule)
+                if hasContent {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        // Time picker (always show)
+                        HStack {
+                            Text("Reminder Time")
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+
+                            Spacer()
+
+                            DatePicker("", selection: $choreReminderTime, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                        }
+
+                        // Toggle to enable/disable reminder
+                        Toggle(isOn: $choreReminderEnabled) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                Image(systemName: "bell.fill")
+                                    .foregroundColor(choreReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    Text("Daily Chore Check-In")
+                                        .font(DS.Typography.titleSmall)
+                                        .foregroundColor(DS.Colors.textPrimary)
+
+                                    Text("Get reminded daily about household tasks")
+                                        .font(DS.Typography.bodySmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
+                                }
+                            }
+                        }
+                        .tint(DS.Colors.primary)
+                        .onChange(of: choreReminderEnabled) { enabled in
+                            handleChoreReminderToggle(enabled)
+                        }
                     }
-                    .buttonStyle(.plain) // Remove default button animation
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
+                }
+
+                // Action Buttons (only show when we have content)
+                if hasContent {
+                    // Horizontal row of actions when schedule exists
+                    VStack(spacing: DS.Spacing.sm) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            DSButton(
+                                "Save chore chart",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentSchedule()
+                            }
+                            .disabled(isGenerating || isSaving)
+
+                            DSButton(
+                                "Try again",
+                                icon: "arrow.clockwise",
+                                style: .secondary
+                            ) {
+                                generateSchedule()
+                            }
+                            .disabled(isGenerating)
+                        }
+
+                        // Add to Calendar button - show for all states except denied/restricted
+                        if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
+                            DSButton(
+                                "Add to Calendar",
+                                icon: "calendar.badge.plus",
+                                style: .secondary
+                            ) {
+                                addToCalendar()
+                            }
+                            .disabled(isAddingToCalendar)
+                        } else {
+                            Text("Calendar access is off. Turn it on in Settings to add chore schedules to your calendar.")
+                                .font(DS.Typography.bodySmall)
+                                .foregroundColor(DS.Colors.textSecondary)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.top, DS.Spacing.sm)
+                        }
+                    }
+                    .padding(.top, DS.Spacing.sm)
                 }
             }
-            .sheet(isPresented: $showSavedArtifacts) {
-                SavedArtifactsView()
+            .padding(DS.Spacing.lg)
+        }
+        .background(DS.Colors.background)
+        .navigationTitle("Weekly Chore Chart")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: {
+                    showSavedArtifacts = true
+                }) {
+                    Image(systemName: "folder.fill")
+                        .foregroundColor(DS.Colors.primary)
+                }
+                .buttonStyle(.plain) // Remove default button animation
             }
-            .onAppear {
-                calendarManager.checkAuthorizationStatus()
-            }
+        }
+        .sheet(isPresented: $showSavedArtifacts) {
+            SavedArtifactsView()
+        }
+        .onAppear {
+            calendarManager.checkAuthorizationStatus()
         }
     }
 

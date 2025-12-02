@@ -54,266 +54,264 @@ struct MealPlannerView: View {
     @State private var mealReminderTime = Date()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                    // Header
-                    FeatureHeaderView(
-                        icon: "fork.knife",
-                        iconColor: DS.Colors.badgeFresh,
-                        title: "Meal Planner",
-                        subtitle: hasContent ? "This week's dinners" : "Plan delicious kid-friendly meals"
-                    )
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                // Header
+                FeatureHeaderView(
+                    icon: "fork.knife",
+                    iconColor: DS.Colors.badgeFresh,
+                    title: "Meal Planner",
+                    subtitle: hasContent ? "This week's dinners" : "Plan delicious kid-friendly meals"
+                )
 
-                    // Error message
-                    if let error = errorMessage {
-                        DSErrorBannerView(message: error) {
-                            errorMessage = nil
-                            regenerateMeals()
-                        }
+                // Error message
+                if let error = errorMessage {
+                    DSErrorBannerView(message: error) {
+                        errorMessage = nil
+                        regenerateMeals()
                     }
+                }
 
-                    // Success message
-                    if let success = saveSuccessMessage {
-                        DSSuccessBannerView(message: success)
-                    }
+                // Success message
+                if let success = saveSuccessMessage {
+                    DSSuccessBannerView(message: success)
+                }
 
-                    // Empty state with presets OR content
-                    if !hasContent && !isGenerating {
-                        // Presets section
-                        PresetSection(title: "Customize Your Plan") {
-                            VStack(alignment: .leading, spacing: DS.Spacing.lg) {
-                                PresetChipGroup(
-                                    label: "Number of Days",
-                                    options: daysOptions,
-                                    selection: $selectedDays
-                                )
+                // Empty state with presets OR content
+                if !hasContent && !isGenerating {
+                    // Presets section
+                    PresetSection(title: "Customize Your Plan") {
+                        VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                            PresetChipGroup(
+                                label: "Number of Days",
+                                options: daysOptions,
+                                selection: $selectedDays
+                            )
 
-                                PresetChipGroup(
-                                    label: "Effort Level",
-                                    options: effortOptions,
-                                    selection: $selectedEffort
-                                )
+                            PresetChipGroup(
+                                label: "Effort Level",
+                                options: effortOptions,
+                                selection: $selectedEffort
+                            )
 
-                                PresetChipGroup(
-                                    label: "Cuisine Mood",
-                                    options: cuisineOptions,
-                                    selection: $selectedCuisine
-                                )
+                            PresetChipGroup(
+                                label: "Cuisine Mood",
+                                options: cuisineOptions,
+                                selection: $selectedCuisine
+                            )
 
-                                // Pantry toggle
-                                Toggle(isOn: $usePantry) {
-                                    HStack(spacing: DS.Spacing.sm) {
-                                        Image(systemName: "basket.fill")
-                                            .foregroundColor(DS.Colors.accent)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("Use My Pantry")
-                                                .font(DS.Typography.labelMedium)
-                                                .foregroundColor(DS.Colors.textPrimary)
-                                            Text("Only show items I need to buy")
-                                                .font(DS.Typography.caption.font)
-                                                .foregroundColor(DS.Colors.textSecondary)
-                                        }
-                                    }
-                                }
-                                .tint(DS.Colors.primary)
-                            }
-                        }
-
-                        // Empty state with generate button
-                        FeatureEmptyStateView(
-                            icon: "fork.knife",
-                            iconColor: DS.Colors.badgeFresh,
-                            title: "What's for Dinner?",
-                            description: "Tell me about your week and I'll plan dinners that fit.",
-                            buttonTitle: "Plan this week's dinners",
-                            buttonIcon: "sparkles",
-                            isLoading: isGenerating
-                        ) {
-                            regenerateMeals()
-                        }
-                    }
-
-                    // Loading indicator
-                    if isGenerating {
-                        DSLoadingCardView(message: statusMessage.isEmpty ? "Planning your week's dinners…" : statusMessage)
-                    }
-
-                    // Display meal plan content
-                    if hasContent {
-                        if !planText.isEmpty {
-                            DSCard(title: "Your Meal Plan", subtitle: "Generated by AI") {
-                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                    Text(planText)
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                        .lineLimit(nil)
-                                }
-                            }
-                        }
-
-                        // Meal Cards (from backend) - if structured data available
-                        ForEach(meals) { meal in
-                            DSCard(title: meal.title, subtitle: meal.metadata ?? "") {
-                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                    Text(meal.description)
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textSecondary)
-                                        .lineLimit(nil)
-                                }
-                            }
-                        }
-
-                        // Pantry settings (when content exists)
-                        VStack(spacing: DS.Spacing.md) {
+                            // Pantry toggle
                             Toggle(isOn: $usePantry) {
-                                HStack(spacing: DS.Spacing.md) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: "basket.fill")
                                         .foregroundColor(DS.Colors.accent)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Use My Pantry")
-                                            .font(DS.Typography.titleSmall)
+                                            .font(DS.Typography.labelMedium)
                                             .foregroundColor(DS.Colors.textPrimary)
-
-                                        Text("Generate grocery list with only missing items")
-                                            .font(DS.Typography.bodySmall)
+                                        Text("Only show items I need to buy")
+                                            .font(DS.Typography.caption.font)
                                             .foregroundColor(DS.Colors.textSecondary)
                                     }
                                 }
                             }
                             .tint(DS.Colors.primary)
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
                     }
 
-                    // Reminder Toggle (show if we have a meal plan)
-                    if !meals.isEmpty || !planText.isEmpty {
-                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                            // Time picker (always show)
-                            HStack {
-                                Text("Reminder Time")
+                    // Empty state with generate button
+                    FeatureEmptyStateView(
+                        icon: "fork.knife",
+                        iconColor: DS.Colors.badgeFresh,
+                        title: "What's for Dinner?",
+                        description: "Tell me about your week and I'll plan dinners that fit.",
+                        buttonTitle: "Plan this week's dinners",
+                        buttonIcon: "sparkles",
+                        isLoading: isGenerating
+                    ) {
+                        regenerateMeals()
+                    }
+                }
+
+                // Loading indicator
+                if isGenerating {
+                    DSLoadingCardView(message: statusMessage.isEmpty ? "Planning your week's dinners…" : statusMessage)
+                }
+
+                // Display meal plan content
+                if hasContent {
+                    if !planText.isEmpty {
+                        DSCard(title: "Your Meal Plan", subtitle: "Generated by AI") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                Text(planText)
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textPrimary)
+                                    .lineLimit(nil)
+                            }
+                        }
+                    }
+
+                    // Meal Cards (from backend) - if structured data available
+                    ForEach(meals) { meal in
+                        DSCard(title: meal.title, subtitle: meal.metadata ?? "") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                Text(meal.description)
                                     .font(DS.Typography.bodyMedium)
                                     .foregroundColor(DS.Colors.textSecondary)
-
-                                Spacer()
-
-                                DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
-                                    .labelsHidden()
-                            }
-
-                            // Toggle to enable/disable reminder
-                            Toggle(isOn: $mealReminderEnabled) {
-                                HStack(spacing: DS.Spacing.sm) {
-                                    Image(systemName: "bell.fill")
-                                        .foregroundColor(mealReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
-
-                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                        Text("Dinner Prep Reminder")
-                                            .font(DS.Typography.titleSmall)
-                                            .foregroundColor(DS.Colors.textPrimary)
-
-                                        Text("Get reminded on weekdays to start dinner")
-                                            .font(DS.Typography.bodySmall)
-                                            .foregroundColor(DS.Colors.textSecondary)
-                                    }
-                                }
-                            }
-                            .tint(DS.Colors.primary)
-                            .onChange(of: mealReminderEnabled) { enabled in
-                                handleMealReminderToggle(enabled)
+                                    .lineLimit(nil)
                             }
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
                     }
 
-                    // Action Buttons (only show when we have content)
-                    if hasContent {
-                        // Horizontal row of actions when meal plan exists
-                        VStack(spacing: DS.Spacing.sm) {
+                    // Pantry settings (when content exists)
+                    VStack(spacing: DS.Spacing.md) {
+                        Toggle(isOn: $usePantry) {
+                            HStack(spacing: DS.Spacing.md) {
+                                Image(systemName: "basket.fill")
+                                    .foregroundColor(DS.Colors.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Use My Pantry")
+                                        .font(DS.Typography.titleSmall)
+                                        .foregroundColor(DS.Colors.textPrimary)
+
+                                    Text("Generate grocery list with only missing items")
+                                        .font(DS.Typography.bodySmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
+                                }
+                            }
+                        }
+                        .tint(DS.Colors.primary)
+                    }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
+                }
+
+                // Reminder Toggle (show if we have a meal plan)
+                if !meals.isEmpty || !planText.isEmpty {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        // Time picker (always show)
+                        HStack {
+                            Text("Reminder Time")
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+
+                            Spacer()
+
+                            DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                        }
+
+                        // Toggle to enable/disable reminder
+                        Toggle(isOn: $mealReminderEnabled) {
                             HStack(spacing: DS.Spacing.sm) {
-                                DSButton(
-                                    "Save meal plan",
-                                    icon: "square.and.arrow.down.fill",
-                                    style: .primary
-                                ) {
-                                    saveCurrentMealPlan()
-                                }
-                                .disabled(isGenerating || isSaving)
+                                Image(systemName: "bell.fill")
+                                    .foregroundColor(mealReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
 
-                                DSButton(
-                                    "Try again",
-                                    icon: "arrow.clockwise",
-                                    style: .secondary
-                                ) {
-                                    regenerateMeals()
-                                }
-                                .disabled(isGenerating)
-                            }
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    Text("Dinner Prep Reminder")
+                                        .font(DS.Typography.titleSmall)
+                                        .foregroundColor(DS.Colors.textPrimary)
 
-                            // Show grocery list button only if we have grocery data
-                            if let _ = groceryList {
-                                DSButton(
-                                    "View Grocery List",
-                                    icon: "cart.fill",
-                                    style: .secondary
-                                ) {
-                                    showGroceryList = true
+                                    Text("Get reminded on weekdays to start dinner")
+                                        .font(DS.Typography.bodySmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
                                 }
-                            }
-
-                            // Add to Calendar button - show for all states except denied/restricted
-                            if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
-                                DSButton(
-                                    "Add to Calendar",
-                                    icon: "calendar.badge.plus",
-                                    style: .secondary
-                                ) {
-                                    addToCalendar()
-                                }
-                                .disabled(isAddingToCalendar)
-                            } else {
-                                Text("Calendar access is off. Turn it on in Settings to add plans to your calendar.")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                                    .padding(.horizontal, DS.Spacing.md)
-                                    .padding(.top, DS.Spacing.sm)
                             }
                         }
-                        .padding(.top, DS.Spacing.sm)
+                        .tint(DS.Colors.primary)
+                        .onChange(of: mealReminderEnabled) { enabled in
+                            handleMealReminderToggle(enabled)
+                        }
                     }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
                 }
-                .padding(DS.Spacing.lg)
-            }
-            .background(DS.Colors.background)
-            .navigationTitle("Meal Planner")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        showSavedArtifacts = true
-                    }) {
-                        Image(systemName: "folder.fill")
-                            .foregroundColor(DS.Colors.primary)
+
+                // Action Buttons (only show when we have content)
+                if hasContent {
+                    // Horizontal row of actions when meal plan exists
+                    VStack(spacing: DS.Spacing.sm) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            DSButton(
+                                "Save meal plan",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentMealPlan()
+                            }
+                            .disabled(isGenerating || isSaving)
+
+                            DSButton(
+                                "Try again",
+                                icon: "arrow.clockwise",
+                                style: .secondary
+                            ) {
+                                regenerateMeals()
+                            }
+                            .disabled(isGenerating)
+                        }
+
+                        // Show grocery list button only if we have grocery data
+                        if let _ = groceryList {
+                            DSButton(
+                                "View Grocery List",
+                                icon: "cart.fill",
+                                style: .secondary
+                            ) {
+                                showGroceryList = true
+                            }
+                        }
+
+                        // Add to Calendar button - show for all states except denied/restricted
+                        if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
+                            DSButton(
+                                "Add to Calendar",
+                                icon: "calendar.badge.plus",
+                                style: .secondary
+                            ) {
+                                addToCalendar()
+                            }
+                            .disabled(isAddingToCalendar)
+                        } else {
+                            Text("Calendar access is off. Turn it on in Settings to add plans to your calendar.")
+                                .font(DS.Typography.bodySmall)
+                                .foregroundColor(DS.Colors.textSecondary)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.top, DS.Spacing.sm)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.top, DS.Spacing.sm)
                 }
             }
-            .sheet(isPresented: $showGroceryList) {
-                GroceryListSheet(
-                    groceryList: usePantry && missingGroceryList != nil ? missingGroceryList : groceryList,
-                    isPantryFiltered: usePantry && missingGroceryList != nil
-                )
+            .padding(DS.Spacing.lg)
+        }
+        .background(DS.Colors.background)
+        .navigationTitle("Meal Planner")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: {
+                    showSavedArtifacts = true
+                }) {
+                    Image(systemName: "folder.fill")
+                        .foregroundColor(DS.Colors.primary)
+                }
+                .buttonStyle(.plain)
             }
-            .sheet(isPresented: $showSavedArtifacts) {
-                SavedArtifactsView()
-            }
-            .onAppear {
-                calendarManager.checkAuthorizationStatus()
-            }
+        }
+        .sheet(isPresented: $showGroceryList) {
+            GroceryListSheet(
+                groceryList: usePantry && missingGroceryList != nil ? missingGroceryList : groceryList,
+                isPantryFiltered: usePantry && missingGroceryList != nil
+            )
+        }
+        .sheet(isPresented: $showSavedArtifacts) {
+            SavedArtifactsView()
+        }
+        .onAppear {
+            calendarManager.checkAuthorizationStatus()
         }
     }
 

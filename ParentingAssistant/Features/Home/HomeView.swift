@@ -69,6 +69,12 @@ struct HomeView: View {
                 .padding(DS.Spacing.lg)
             }
             .background(DS.Colors.background)
+            .onAppear {
+                loadDashboard()
+            }
+            .refreshable {
+                await refreshDashboard()
+            }
             .navigationDestination(isPresented: $navigateToMeals) {
                 MealPlannerView()
             }
@@ -84,19 +90,11 @@ struct HomeView: View {
             .navigationDestination(isPresented: $navigateToPantry) {
                 PantryView()
             }
-            // Onboarding handoff navigation
             .navigationDestination(isPresented: $navigateToRoutines) {
                 BedtimeRoutineView()
             }
-            // Mission-triggered chat navigation
             .navigationDestination(isPresented: $navigateToChat) {
                 ChatView(initialMission: selectedMission)
-            }
-            .onAppear {
-                loadDashboard()
-            }
-            .refreshable {
-                await refreshDashboard()
             }
         }
     }

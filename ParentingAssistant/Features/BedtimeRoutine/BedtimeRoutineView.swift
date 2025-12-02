@@ -54,231 +54,229 @@ struct BedtimeRoutineView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                    // Header
-                    FeatureHeaderView(
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.Spacing.xl) {
+                // Header
+                FeatureHeaderView(
+                    icon: "moon.fill",
+                    iconColor: DS.Colors.badgeSleep,
+                    title: "Bedtime Routine",
+                    subtitle: hasContent ? "\(routineSteps.count) steps for peaceful nights" : "Create a calming wind-down routine"
+                )
+
+                // Error message
+                if let error = errorMessage {
+                    DSErrorBannerView(message: error) {
+                        errorMessage = nil
+                        generateRoutine()
+                    }
+                }
+
+                // Success message
+                if let success = saveSuccessMessage {
+                    DSSuccessBannerView(message: success)
+                }
+
+                // Empty state with presets
+                if !hasContent && !isGenerating {
+                    // Presets section
+                    PresetSection(title: "Customize Your Routine") {
+                        VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                            PresetChipGroup(
+                                label: "Child's Age",
+                                options: ageOptions,
+                                selection: $selectedAge
+                            )
+
+                            PresetChipGroup(
+                                label: "Type of Night",
+                                options: nightTypeOptions,
+                                selection: $selectedNightType
+                            )
+
+                            PresetChipGroup(
+                                label: "Energy Level",
+                                options: energyOptions,
+                                selection: $selectedEnergy
+                            )
+                        }
+                    }
+
+                    // Empty state with generate button
+                    FeatureEmptyStateView(
                         icon: "moon.fill",
                         iconColor: DS.Colors.badgeSleep,
-                        title: "Bedtime Routine",
-                        subtitle: hasContent ? "\(routineSteps.count) steps for peaceful nights" : "Create a calming wind-down routine"
-                    )
+                        title: "Time for Bed",
+                        description: "I'll design a calm, age-appropriate wind-down for tonight.",
+                        buttonTitle: "Design tonight's routine",
+                        buttonIcon: "sparkles",
+                        isLoading: isGenerating
+                    ) {
+                        generateRoutine()
+                    }
+                }
 
-                    // Error message
-                    if let error = errorMessage {
-                        DSErrorBannerView(message: error) {
-                            errorMessage = nil
-                            generateRoutine()
+                // Loading indicator with friendly message
+                if isGenerating {
+                    DSLoadingCardView(message: statusMessage.isEmpty ? "Designing tonight's wind-down…" : statusMessage)
+                }
+
+                // Display content when available
+                if hasContent {
+                    // Duration badge - show total duration or estimate
+                    HStack {
+                        if let duration = totalDuration, duration > 0 {
+                            DurationBadgeView(
+                                duration: duration,
+                                isApproximate: false,
+                                accentColor: DS.Colors.badgeSleep
+                            )
+                        } else if !routineSteps.isEmpty {
+                            // Estimate ~10 minutes per step
+                            DurationBadgeView(
+                                duration: routineSteps.count * 10,
+                                isApproximate: true,
+                                accentColor: DS.Colors.badgeSleep
+                            )
                         }
+                        Spacer()
                     }
 
-                    // Success message
-                    if let success = saveSuccessMessage {
-                        DSSuccessBannerView(message: success)
-                    }
-
-                    // Empty state with presets
-                    if !hasContent && !isGenerating {
-                        // Presets section
-                        PresetSection(title: "Customize Your Routine") {
-                            VStack(alignment: .leading, spacing: DS.Spacing.lg) {
-                                PresetChipGroup(
-                                    label: "Child's Age",
-                                    options: ageOptions,
-                                    selection: $selectedAge
-                                )
-
-                                PresetChipGroup(
-                                    label: "Type of Night",
-                                    options: nightTypeOptions,
-                                    selection: $selectedNightType
-                                )
-
-                                PresetChipGroup(
-                                    label: "Energy Level",
-                                    options: energyOptions,
-                                    selection: $selectedEnergy
-                                )
-                            }
-                        }
-
-                        // Empty state with generate button
-                        FeatureEmptyStateView(
-                            icon: "moon.fill",
-                            iconColor: DS.Colors.badgeSleep,
-                            title: "Time for Bed",
-                            description: "I'll design a calm, age-appropriate wind-down for tonight.",
-                            buttonTitle: "Design tonight's routine",
-                            buttonIcon: "sparkles",
-                            isLoading: isGenerating
-                        ) {
-                            generateRoutine()
-                        }
-                    }
-
-                    // Loading indicator with friendly message
-                    if isGenerating {
-                        DSLoadingCardView(message: statusMessage.isEmpty ? "Designing tonight's wind-down…" : statusMessage)
-                    }
-
-                    // Display content when available
-                    if hasContent {
-                        // Duration badge - show total duration or estimate
-                        HStack {
-                            if let duration = totalDuration, duration > 0 {
-                                DurationBadgeView(
-                                    duration: duration,
-                                    isApproximate: false,
-                                    accentColor: DS.Colors.badgeSleep
-                                )
-                            } else if !routineSteps.isEmpty {
-                                // Estimate ~10 minutes per step
-                                DurationBadgeView(
-                                    duration: routineSteps.count * 10,
-                                    isApproximate: true,
-                                    accentColor: DS.Colors.badgeSleep
-                                )
-                            }
-                            Spacer()
-                        }
-
-                        // Display routine plan text if no structured steps
-                        if !planText.isEmpty && routineSteps.isEmpty {
-                            DSCard(title: "Your Bedtime Routine", subtitle: "Generated by AI") {
-                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                                    Text(planText)
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                        .lineLimit(nil)
-                                }
-                            }
-                        }
-
-                        // Timeline view for structured routine steps
-                        if !routineSteps.isEmpty {
-                            VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                                Text("Tonight's Schedule")
-                                    .font(DS.Typography.titleSmall)
-                                    .foregroundColor(DS.Colors.textPrimary)
-
-                                RoutineTimelineView(
-                                    steps: routineSteps,
-                                    accentColor: DS.Colors.badgeSleep
-                                )
-                            }
-                        }
-                    }
-
-                    // Reminder Toggle (show if we have a routine)
-                    if hasContent {
-                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                            // Time picker (always show)
-                            HStack {
-                                Text("Reminder Time")
+                    // Display routine plan text if no structured steps
+                    if !planText.isEmpty && routineSteps.isEmpty {
+                        DSCard(title: "Your Bedtime Routine", subtitle: "Generated by AI") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                Text(planText)
                                     .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textSecondary)
-
-                                Spacer()
-
-                                DatePicker("", selection: $bedtimeReminderTime, displayedComponents: .hourAndMinute)
-                                    .labelsHidden()
-                            }
-
-                            // Toggle to enable/disable reminder
-                            Toggle(isOn: $bedtimeReminderEnabled) {
-                                HStack(spacing: DS.Spacing.sm) {
-                                    Image(systemName: "bell.fill")
-                                        .foregroundColor(bedtimeReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
-
-                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                        Text("Daily Bedtime Reminder")
-                                            .font(DS.Typography.titleSmall)
-                                            .foregroundColor(DS.Colors.textPrimary)
-
-                                        Text("Get reminded each evening to start the routine")
-                                            .font(DS.Typography.bodySmall)
-                                            .foregroundColor(DS.Colors.textSecondary)
-                                    }
-                                }
-                            }
-                            .tint(DS.Colors.primary)
-                            .onChange(of: bedtimeReminderEnabled) { enabled in
-                                handleBedtimeReminderToggle(enabled)
+                                    .foregroundColor(DS.Colors.textPrimary)
+                                    .lineLimit(nil)
                             }
                         }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
                     }
 
-                    // Action Buttons (only show when we have content)
-                    if hasContent {
-                        // Horizontal row of actions when routine exists
-                        VStack(spacing: DS.Spacing.sm) {
+                    // Timeline view for structured routine steps
+                    if !routineSteps.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                            Text("Tonight's Schedule")
+                                .font(DS.Typography.titleSmall)
+                                .foregroundColor(DS.Colors.textPrimary)
+
+                            RoutineTimelineView(
+                                steps: routineSteps,
+                                accentColor: DS.Colors.badgeSleep
+                            )
+                        }
+                    }
+                }
+
+                // Reminder Toggle (show if we have a routine)
+                if hasContent {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        // Time picker (always show)
+                        HStack {
+                            Text("Reminder Time")
+                                .font(DS.Typography.bodyMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+
+                            Spacer()
+
+                            DatePicker("", selection: $bedtimeReminderTime, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                        }
+
+                        // Toggle to enable/disable reminder
+                        Toggle(isOn: $bedtimeReminderEnabled) {
                             HStack(spacing: DS.Spacing.sm) {
-                                DSButton(
-                                    "Save routine",
-                                    icon: "square.and.arrow.down.fill",
-                                    style: .primary
-                                ) {
-                                    saveCurrentRoutine()
-                                }
-                                .disabled(isGenerating || isSaving)
+                                Image(systemName: "bell.fill")
+                                    .foregroundColor(bedtimeReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
 
-                                DSButton(
-                                    "Try again",
-                                    icon: "arrow.clockwise",
-                                    style: .secondary
-                                ) {
-                                    generateRoutine()
-                                }
-                                .disabled(isGenerating)
-                            }
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    Text("Daily Bedtime Reminder")
+                                        .font(DS.Typography.titleSmall)
+                                        .foregroundColor(DS.Colors.textPrimary)
 
-                            // Add to Calendar button - show for all states except denied/restricted
-                            if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
-                                DSButton(
-                                    "Add to Calendar",
-                                    icon: "calendar.badge.plus",
-                                    style: .secondary
-                                ) {
-                                    addToCalendar()
+                                    Text("Get reminded each evening to start the routine")
+                                        .font(DS.Typography.bodySmall)
+                                        .foregroundColor(DS.Colors.textSecondary)
                                 }
-                                .disabled(isAddingToCalendar)
-                            } else {
-                                Text("Calendar access is off. Turn it on in Settings to add routines to your calendar.")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                                    .padding(.horizontal, DS.Spacing.md)
-                                    .padding(.top, DS.Spacing.sm)
                             }
                         }
-                        .padding(.top, DS.Spacing.sm)
+                        .tint(DS.Colors.primary)
+                        .onChange(of: bedtimeReminderEnabled) { enabled in
+                            handleBedtimeReminderToggle(enabled)
+                        }
                     }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.md)
                 }
-                .padding(DS.Spacing.lg)
-            }
-            .background(DS.Colors.background)
-            .navigationTitle("Bedtime Routine")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        showSavedArtifacts = true
-                    }) {
-                        Image(systemName: "folder.fill")
-                            .foregroundColor(DS.Colors.primary)
+
+                // Action Buttons (only show when we have content)
+                if hasContent {
+                    // Horizontal row of actions when routine exists
+                    VStack(spacing: DS.Spacing.sm) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            DSButton(
+                                "Save routine",
+                                icon: "square.and.arrow.down.fill",
+                                style: .primary
+                            ) {
+                                saveCurrentRoutine()
+                            }
+                            .disabled(isGenerating || isSaving)
+
+                            DSButton(
+                                "Try again",
+                                icon: "arrow.clockwise",
+                                style: .secondary
+                            ) {
+                                generateRoutine()
+                            }
+                            .disabled(isGenerating)
+                        }
+
+                        // Add to Calendar button - show for all states except denied/restricted
+                        if calendarManager.authorizationStatus != .denied && calendarManager.authorizationStatus != .restricted {
+                            DSButton(
+                                "Add to Calendar",
+                                icon: "calendar.badge.plus",
+                                style: .secondary
+                            ) {
+                                addToCalendar()
+                            }
+                            .disabled(isAddingToCalendar)
+                        } else {
+                            Text("Calendar access is off. Turn it on in Settings to add routines to your calendar.")
+                                .font(DS.Typography.bodySmall)
+                                .foregroundColor(DS.Colors.textSecondary)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.top, DS.Spacing.sm)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.top, DS.Spacing.sm)
                 }
             }
-            .sheet(isPresented: $showSavedArtifacts) {
-                SavedArtifactsView()
+            .padding(DS.Spacing.lg)
+        }
+        .background(DS.Colors.background)
+        .navigationTitle("Bedtime Routine")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button(action: {
+                    showSavedArtifacts = true
+                }) {
+                    Image(systemName: "folder.fill")
+                        .foregroundColor(DS.Colors.primary)
+                }
+                .buttonStyle(.plain)
             }
-            .onAppear {
-                calendarManager.checkAuthorizationStatus()
-            }
+        }
+        .sheet(isPresented: $showSavedArtifacts) {
+            SavedArtifactsView()
+        }
+        .onAppear {
+            calendarManager.checkAuthorizationStatus()
         }
     }
 
