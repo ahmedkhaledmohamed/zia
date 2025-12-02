@@ -95,13 +95,15 @@ Determine the chore type, frequency, and timing."""
         # Parse planning output
         try:
             plan = json.loads(planning_result["text"])
+            if not isinstance(plan, dict):
+                raise ValueError("LLM returned non-dict JSON (e.g., null)")
             chore_type = plan.get("chore_type", "tidying")
             frequency = plan.get("frequency", "weekdays")
             time_of_day = plan.get("time_of_day", "evening")
             duration = plan.get("duration_minutes", 20)
             week_structure = plan.get("week", [])
-        except json.JSONDecodeError:
-            # Fallback if JSON parsing fails
+        except (json.JSONDecodeError, ValueError, AttributeError):
+            # Fallback if JSON parsing fails or returns non-dict
             chore_type = "tidying"
             frequency = "weekdays"
             time_of_day = "evening"

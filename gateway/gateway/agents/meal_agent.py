@@ -190,10 +190,12 @@ Generate a search query that:
         # Parse planning output
         try:
             plan = json.loads(planning_result["text"])
+            if not isinstance(plan, dict):
+                raise ValueError("LLM returned non-dict JSON (e.g., null)")
             search_query = plan.get("query", prompt)
             filters = plan.get("filters", {})
-        except json.JSONDecodeError:
-            # Fallback if JSON parsing fails
+        except (json.JSONDecodeError, ValueError, AttributeError):
+            # Fallback if JSON parsing fails or returns non-dict
             search_query = prompt
             filters = {"dietary_restrictions": dietary_restrictions}
 
