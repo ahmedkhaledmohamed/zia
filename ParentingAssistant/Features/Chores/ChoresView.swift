@@ -12,6 +12,7 @@ struct ChoresView: View {
     @State private var isSaving = false
     @State private var isAddingToCalendar = false
     @State private var statusMessage = ""
+    @State private var streamingText = ""  // Accumulated streaming tokens
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
 
@@ -108,9 +109,31 @@ struct ChoresView: View {
                     }
                 }
 
-                // Loading indicator
+                // Loading/streaming indicator
                 if isGenerating {
-                    DSLoadingCardView(message: statusMessage.isEmpty ? "Organizing fair chores for everyone…" : statusMessage)
+                    if !streamingText.isEmpty {
+                        // Show streaming AI response as it arrives
+                        DSCard(title: "Schedule Overview", subtitle: "Generating...") {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                                Text(streamingText)
+                                    .font(DS.Typography.bodyMedium)
+                                    .foregroundColor(DS.Colors.textPrimary)
+                                    .lineLimit(nil)
+
+                                // Typing indicator
+                                HStack(spacing: DS.Spacing.xs) {
+                                    ProgressView()
+                                        .scaleEffect(0.8)
+                                    Text("Writing...")
+                                        .font(DS.Typography.caption.font)
+                                        .foregroundColor(DS.Colors.textSecondary)
+                                }
+                                .padding(.top, DS.Spacing.sm)
+                            }
+                        }
+                    } else {
+                        DSLoadingCardView(message: statusMessage.isEmpty ? "Organizing fair chores for everyone…" : statusMessage)
+                    }
                 }
 
                 // Display content when available
@@ -277,6 +300,7 @@ struct ChoresView: View {
 
         isGenerating = true
         statusMessage = ""
+        streamingText = ""  // Reset streaming text
         errorMessage = nil
 
         // Build goal from preset selections
@@ -315,11 +339,13 @@ struct ChoresView: View {
         assistClient.generateChoreSchedule(
             goal: goal,
             onProgress: { progress in
-                statusMessage = progress
+                // Accumulate streaming tokens for real-time display
+                streamingText += progress
             },
             completion: { result in
                 isGenerating = false
                 statusMessage = ""
+                streamingText = ""  // Clear streaming text
 
                 switch result {
                 case .success(let data):
