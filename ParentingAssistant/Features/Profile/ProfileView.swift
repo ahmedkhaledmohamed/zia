@@ -76,65 +76,36 @@ struct ProfileView: View {
 
                     // Settings Section (merged from AboutView)
                     DSCard(title: "Settings", subtitle: "Customize your experience") {
-                        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: 0) {
                             // AI Assist Toggle
-                            HStack {
-                                Image(systemName: "sparkles")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                    Text("AI Assist")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Text("Enable AI-powered meal planning and routines")
-                                        .font(DS.Typography.labelSmall)
-                                        .foregroundColor(DS.Colors.textSecondary)
-                                }
-                                Spacer()
+                            DSSettingsRow(
+                                icon: "sparkles",
+                                title: "AI Assist",
+                                subtitle: "Enable AI-powered meal planning and routines"
+                            ) {
                                 Toggle("", isOn: Binding(
                                     get: { aiOn },
                                     set: { aiOn = $0; FeatureFlags.aiAssistEnabled = $0 }
                                 ))
                                 .labelsHidden()
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             Divider()
                                 .background(DS.Colors.divider)
 
                             // Notifications placeholder
-                            HStack {
-                                Image(systemName: "bell.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("Notifications")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                                    .font(.system(size: 14))
+                            DSSettingsRow(icon: "bell.fill", title: "Notifications") {
+                                DSSettingsRowChevron()
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             Divider()
                                 .background(DS.Colors.divider)
 
                             // Household Profile
                             NavigationLink(destination: HouseholdProfileView()) {
-                                HStack {
-                                    Image(systemName: "house.fill")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 20))
-                                    Text("Household Profile")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .foregroundColor(DS.Colors.textTertiary)
-                                        .font(.system(size: 14))
+                                DSSettingsRow(icon: "house.fill", title: "Household Profile") {
+                                    DSSettingsRowChevron()
                                 }
-                                .padding(.vertical, DS.Spacing.xs)
                             }
 
                             Divider()
@@ -142,19 +113,9 @@ struct ProfileView: View {
 
                             // Pantry
                             NavigationLink(destination: PantryView()) {
-                                HStack {
-                                    Image(systemName: "basket.fill")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 20))
-                                    Text("Pantry & Kitchen")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .foregroundColor(DS.Colors.textTertiary)
-                                        .font(.system(size: 14))
+                                DSSettingsRow(icon: "basket.fill", title: "Pantry & Kitchen") {
+                                    DSSettingsRowChevron()
                                 }
-                                .padding(.vertical, DS.Spacing.xs)
                             }
 
                             Divider()
@@ -162,26 +123,16 @@ struct ProfileView: View {
 
                             // Usage & Account (Step 39)
                             NavigationLink(destination: UsageView()) {
-                                HStack {
-                                    Image(systemName: "chart.bar.fill")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 20))
-                                    Text("Usage & Account")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .foregroundColor(DS.Colors.textTertiary)
-                                        .font(.system(size: 14))
+                                DSSettingsRow(icon: "chart.bar.fill", title: "Usage & Account") {
+                                    DSSettingsRowChevron()
                                 }
-                                .padding(.vertical, DS.Spacing.xs)
                             }
                         }
                     }
 
                     // About Section (merged from AboutView)
                     DSCard(title: "About", subtitle: "App information & privacy") {
-                        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: 0) {
                             // Mission Statement
                             VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("Why not just use a generic assistant?")
@@ -192,61 +143,35 @@ struct ProfileView: View {
                                     .foregroundColor(DS.Colors.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            .padding(.vertical, DS.Spacing.xs)
+                            .padding(.vertical, DS.Spacing.sm)
 
                             Divider()
                                 .background(DS.Colors.divider)
 
                             // Privacy
-                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                                HStack {
-                                    Image(systemName: "lock.shield.fill")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 20))
-                                    Text("Privacy")
-                                        .font(DS.Typography.labelMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
-                                }
-                                Text("Local-first where possible. You control if AI is used. Export anytime.")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
+                            DSSettingsRow(
+                                icon: "lock.shield.fill",
+                                title: "Privacy",
+                                subtitle: "Local-first where possible. You control if AI is used."
+                            ) {
+                                EmptyView()
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             Divider()
                                 .background(DS.Colors.divider)
 
                             // Version
-                            HStack {
-                                Image(systemName: "info.circle.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("Version 0.6.0")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
+                            DSSettingsRow(icon: "info.circle.fill", title: "Version 0.6.0") {
+                                EmptyView()
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             Divider()
                                 .background(DS.Colors.divider)
 
                             // Privacy Policy
-                            HStack {
-                                Image(systemName: "doc.text.fill")
-                                    .foregroundColor(DS.Colors.primary)
-                                    .font(.system(size: 20))
-                                Text("Privacy Policy")
-                                    .font(DS.Typography.bodyMedium)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                                    .font(.system(size: 14))
+                            DSSettingsRow(icon: "doc.text.fill", title: "Privacy Policy") {
+                                DSSettingsRowChevron()
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             #if DEBUG
                             Divider()
@@ -256,20 +181,12 @@ struct ProfileView: View {
                             Button(action: {
                                 AppSession.shared.printAuthToken()
                             }) {
-                                HStack {
-                                    Image(systemName: "key.fill")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 20))
-                                    Text("Print Auth Token to Console")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
+                                DSSettingsRow(icon: "key.fill", title: "Print Auth Token to Console") {
                                     Image(systemName: "arrow.right.circle")
-                                        .foregroundColor(DS.Colors.textTertiary)
                                         .font(.system(size: 14))
+                                        .foregroundColor(DS.Colors.textTertiary)
                                 }
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             Divider()
                                 .background(DS.Colors.divider)
@@ -280,20 +197,12 @@ struct ProfileView: View {
                                     await TokenRefreshService.shared.refreshToken()
                                 }
                             }) {
-                                HStack {
-                                    Image(systemName: "arrow.clockwise")
-                                        .foregroundColor(DS.Colors.primary)
-                                        .font(.system(size: 20))
-                                    Text("Refresh Token Now")
-                                        .font(DS.Typography.bodyMedium)
-                                        .foregroundColor(DS.Colors.textPrimary)
-                                    Spacer()
+                                DSSettingsRow(icon: "arrow.clockwise", title: "Refresh Token Now") {
                                     Image(systemName: "arrow.right.circle")
-                                        .foregroundColor(DS.Colors.textTertiary)
                                         .font(.system(size: 14))
+                                        .foregroundColor(DS.Colors.textTertiary)
                                 }
                             }
-                            .padding(.vertical, DS.Spacing.xs)
 
                             Divider()
                                 .background(DS.Colors.divider)

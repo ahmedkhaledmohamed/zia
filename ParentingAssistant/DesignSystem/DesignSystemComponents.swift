@@ -75,15 +75,21 @@ struct DSButton: View {
 // MARK: - DSCard
 
 struct DSCard<Content: View>: View {
+    let icon: String?
+    let iconColor: Color?
     let title: String?
     let subtitle: String?
     let content: Content
 
     init(
+        icon: String? = nil,
+        iconColor: Color? = nil,
         title: String? = nil,
         subtitle: String? = nil,
         @ViewBuilder content: () -> Content
     ) {
+        self.icon = icon
+        self.iconColor = iconColor
         self.title = title
         self.subtitle = subtitle
         self.content = content()
@@ -91,16 +97,35 @@ struct DSCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            if let title = title {
-                Text(title)
-                    .font(DS.Typography.titleMedium)
-                    .foregroundColor(DS.Colors.textPrimary)
-            }
+            // Header with optional icon
+            if icon != nil || title != nil || subtitle != nil {
+                HStack(spacing: DS.Spacing.sm) {
+                    if let icon = icon {
+                        ZStack {
+                            Circle()
+                                .fill((iconColor ?? DS.Colors.primary).opacity(0.15))
+                                .frame(width: 36, height: 36)
 
-            if let subtitle = subtitle {
-                Text(subtitle)
-                    .font(DS.Typography.bodyMedium)
-                    .foregroundColor(DS.Colors.textSecondary)
+                            Image(systemName: icon)
+                                .font(.system(size: 16))
+                                .foregroundColor(iconColor ?? DS.Colors.primary)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        if let title = title {
+                            Text(title)
+                                .font(DS.Typography.titleMedium)
+                                .foregroundColor(DS.Colors.textPrimary)
+                        }
+
+                        if let subtitle = subtitle {
+                            Text(subtitle)
+                                .font(DS.Typography.bodySmall)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+                    }
+                }
             }
 
             content
@@ -108,8 +133,155 @@ struct DSCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(DS.Spacing.md)
         .background(DS.Colors.surface)
-        .cornerRadius(DS.Radius.lg)
+        .cornerRadius(DS.Radius.md)
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+    }
+}
+
+// MARK: - DSSummaryRow
+
+/// A standardized tappable row with icon, title, subtitle, optional badge, and chevron
+struct DSSummaryRow: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let subtitle: String?
+    let badge: String?
+    let showChevron: Bool
+    let action: () -> Void
+
+    init(
+        icon: String,
+        iconColor: Color = DS.Colors.primary,
+        title: String,
+        subtitle: String? = nil,
+        badge: String? = nil,
+        showChevron: Bool = true,
+        action: @escaping () -> Void
+    ) {
+        self.icon = icon
+        self.iconColor = iconColor
+        self.title = title
+        self.subtitle = subtitle
+        self.badge = badge
+        self.showChevron = showChevron
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.md) {
+                // Icon badge
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 44, height: 44)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 20))
+                        .foregroundColor(iconColor)
+                }
+
+                // Content
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    Text(title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+                        .lineLimit(1)
+
+                    if let subtitle = subtitle {
+                        Text(subtitle)
+                            .font(DS.Typography.caption.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer()
+
+                // Optional badge
+                if let badge = badge {
+                    Text(badge)
+                        .font(DS.Typography.labelSmall)
+                        .foregroundColor(DS.Colors.primary)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.xxs)
+                        .background(DS.Colors.primary.opacity(0.1))
+                        .cornerRadius(DS.Radius.sm)
+                }
+
+                // Chevron
+                if showChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
+                }
+            }
+            .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - DSSettingsRow
+
+/// A compact settings row for use inside cards (no background, with dividers)
+struct DSSettingsRow<Accessory: View>: View {
+    let icon: String
+    let title: String
+    let subtitle: String?
+    let accessory: Accessory
+
+    init(
+        icon: String,
+        title: String,
+        subtitle: String? = nil,
+        @ViewBuilder accessory: () -> Accessory
+    ) {
+        self.icon = icon
+        self.title = title
+        self.subtitle = subtitle
+        self.accessory = accessory()
+    }
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.md) {
+            Image(systemName: icon)
+                .foregroundColor(DS.Colors.primary)
+                .font(.system(size: 20))
+                .frame(width: 24)
+
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                Text(title)
+                    .font(DS.Typography.bodyMedium)
+                    .foregroundColor(DS.Colors.textPrimary)
+
+                if let subtitle = subtitle {
+                    Text(subtitle)
+                        .font(DS.Typography.labelSmall)
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+            }
+
+            Spacer()
+
+            accessory
+        }
+        .padding(.vertical, DS.Spacing.xs)
+    }
+}
+
+// MARK: - DSSettingsRowChevron
+
+/// Simple chevron accessory for navigation rows
+struct DSSettingsRowChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 14))
+            .foregroundColor(DS.Colors.textTertiary)
     }
 }
 
@@ -648,10 +820,67 @@ struct DSLoadingView: View {
 }
 
 #Preview("DSCard") {
-    DSCard(title: "Card Title", subtitle: "This is a subtitle") {
-        Text("Card content goes here. This can be any SwiftUI view.")
-            .font(DS.Typography.bodyMedium)
-            .foregroundColor(DS.Colors.textSecondary)
+    VStack(spacing: DS.Spacing.md) {
+        DSCard(title: "Card Title", subtitle: "This is a subtitle") {
+            Text("Card content goes here. This can be any SwiftUI view.")
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textSecondary)
+        }
+
+        DSCard(icon: "fork.knife", iconColor: DS.Colors.badgeFresh, title: "Meal Plan", subtitle: "5 dinners this week") {
+            Text("Chicken tacos, pasta, stir fry...")
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textSecondary)
+        }
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSSummaryRow") {
+    VStack(spacing: DS.Spacing.md) {
+        DSSummaryRow(
+            icon: "fork.knife",
+            iconColor: DS.Colors.badgeFresh,
+            title: "Dinner: Chicken Tacos",
+            subtitle: "Prep time ~30 min"
+        ) {}
+
+        DSSummaryRow(
+            icon: "moon.fill",
+            iconColor: DS.Colors.badgeSleep,
+            title: "Bedtime at 7:30 PM",
+            subtitle: "4 steps · 45 min routine",
+            badge: "Active"
+        ) {}
+
+        DSSummaryRow(
+            icon: "checklist",
+            iconColor: DS.Colors.primary,
+            title: "3 chores today",
+            subtitle: "Kitchen, vacuum, trash"
+        ) {}
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSSettingsRow") {
+    DSCard(title: "Settings") {
+        VStack(spacing: 0) {
+            DSSettingsRow(icon: "bell.fill", title: "Notifications") {
+                DSSettingsRowChevron()
+            }
+            Divider()
+            DSSettingsRow(icon: "house.fill", title: "Household Profile", subtitle: "Manage family members") {
+                DSSettingsRowChevron()
+            }
+            Divider()
+            DSSettingsRow(icon: "sparkles", title: "AI Assist", subtitle: "Enable AI features") {
+                Toggle("", isOn: .constant(true))
+                    .labelsHidden()
+            }
+        }
     }
     .padding()
     .background(DS.Colors.background)

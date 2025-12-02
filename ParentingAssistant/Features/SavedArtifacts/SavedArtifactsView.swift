@@ -23,41 +23,41 @@ struct SavedArtifactsView: View {
                 } else {
                     // List of artifacts with swipe-to-delete
                     VStack(spacing: 0) {
-                        // Filter buttons
-                        HStack(spacing: DS.Spacing.sm) {
-                            FilterButton(
-                                title: "All",
-                                isSelected: selectedFilter == nil
-                            ) {
-                                selectedFilter = nil
-                                loadArtifacts()
-                            }
+                        // Filter chips
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                PresetChip(
+                                    label: "All",
+                                    isSelected: selectedFilter == nil
+                                ) {
+                                    selectedFilter = nil
+                                    loadArtifacts()
+                                }
 
-                            FilterButton(
-                                title: "Meal Plans",
-                                isSelected: selectedFilter == .mealPlan
-                            ) {
-                                selectedFilter = .mealPlan
-                                loadArtifacts()
-                            }
+                                PresetChip(
+                                    label: "Meal Plans",
+                                    isSelected: selectedFilter == .mealPlan
+                                ) {
+                                    selectedFilter = .mealPlan
+                                    loadArtifacts()
+                                }
 
-                            FilterButton(
-                                title: "Routines",
-                                isSelected: selectedFilter == .bedtimeRoutine
-                            ) {
-                                selectedFilter = .bedtimeRoutine
-                                loadArtifacts()
-                            }
+                                PresetChip(
+                                    label: "Routines",
+                                    isSelected: selectedFilter == .bedtimeRoutine
+                                ) {
+                                    selectedFilter = .bedtimeRoutine
+                                    loadArtifacts()
+                                }
 
-                            FilterButton(
-                                title: "Chores",
-                                isSelected: selectedFilter == .choreSchedule
-                            ) {
-                                selectedFilter = .choreSchedule
-                                loadArtifacts()
+                                PresetChip(
+                                    label: "Chores",
+                                    isSelected: selectedFilter == .choreSchedule
+                                ) {
+                                    selectedFilter = .choreSchedule
+                                    loadArtifacts()
+                                }
                             }
-
-                            Spacer()
                         }
                         .padding(.horizontal, DS.Spacing.lg)
                         .padding(.top, DS.Spacing.sm)
@@ -165,26 +165,6 @@ struct SavedArtifactsView: View {
                     }
                 }
             }
-        }
-    }
-}
-
-// MARK: - Filter Button
-
-struct FilterButton: View {
-    let title: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(DS.Typography.labelMedium)
-                .foregroundColor(isSelected ? .white : DS.Colors.primary)
-                .padding(.horizontal, DS.Spacing.md)
-                .padding(.vertical, DS.Spacing.sm)
-                .background(isSelected ? DS.Colors.primary : DS.Colors.surface)
-                .cornerRadius(DS.Radius.md)
         }
     }
 }

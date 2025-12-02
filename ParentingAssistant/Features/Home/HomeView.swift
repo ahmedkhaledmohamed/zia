@@ -186,27 +186,33 @@ struct HomeView: View {
                 }
             }
 
-            // Summary rows
-            TodaySummaryRow(
+            // Summary rows using standardized DSSummaryRow
+            DSSummaryRow(
                 icon: "fork.knife",
                 iconColor: DS.Colors.badgeFresh,
-                item: summary.meals
+                title: summary.meals.title,
+                subtitle: summary.meals.subtitle,
+                badge: summary.meals.status == .active ? "Active" : nil
             ) {
                 navigateToMeals = true
             }
 
-            TodaySummaryRow(
+            DSSummaryRow(
                 icon: "moon.fill",
                 iconColor: DS.Colors.badgeSleep,
-                item: summary.routine
+                title: summary.routine.title,
+                subtitle: summary.routine.subtitle,
+                badge: summary.routine.status == .active ? "Active" : nil
             ) {
                 navigateToBedtime = true
             }
 
-            TodaySummaryRow(
+            DSSummaryRow(
                 icon: "checklist",
                 iconColor: DS.Colors.accent,
-                item: summary.chores
+                title: summary.chores.title,
+                subtitle: summary.chores.subtitle,
+                badge: summary.chores.status == .active ? "Active" : nil
             ) {
                 navigateToChores = true
             }
@@ -292,57 +298,6 @@ struct HomeView: View {
                 viewState = .error("Unable to load your plans. Please try again.")
             }
         }
-    }
-}
-
-// MARK: - Today Summary Row
-
-struct TodaySummaryRow: View {
-    let icon: String
-    let iconColor: Color
-    let item: TodaySummaryItem
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: DS.Spacing.md) {
-                // Icon
-                ZStack {
-                    Circle()
-                        .fill(iconColor.opacity(0.15))
-                        .frame(width: 44, height: 44)
-
-                    Image(systemName: icon)
-                        .font(.system(size: 20))
-                        .foregroundColor(iconColor)
-                }
-
-                // Content
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    Text(item.title)
-                        .font(DS.Typography.labelLarge)
-                        .foregroundColor(DS.Colors.textPrimary)
-                        .lineLimit(1)
-
-                    Text(item.subtitle)
-                        .font(DS.Typography.caption.font)
-                        .foregroundColor(item.status == .active ? DS.Colors.textSecondary : DS.Colors.textTertiary)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                // Chevron
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(DS.Colors.textTertiary)
-            }
-            .padding(DS.Spacing.md)
-            .background(DS.Colors.surface)
-            .cornerRadius(DS.Radius.md)
-            .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
-        }
-        .buttonStyle(.plain)
     }
 }
 
