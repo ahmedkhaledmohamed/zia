@@ -51,19 +51,19 @@ final class DashboardClient: ObservableObject {
         let meals = buildSummaryItem(
             from: latestMealPlan,
             defaultTitle: "Meal Planning",
-            emptySubtitle: "No meal plans yet"
+            emptySubtitle: "No meal plan yet"
         )
 
         let routine = buildSummaryItem(
             from: latestRoutine,
             defaultTitle: "Bedtime Routine",
-            emptySubtitle: "No routines yet"
+            emptySubtitle: "No routine yet"
         )
 
         let chores = buildSummaryItem(
             from: latestChores,
             defaultTitle: "Household Tasks",
-            emptySubtitle: "No chore schedules yet"
+            emptySubtitle: "No chore schedule yet"
         )
 
         // Generate overview text if there's content

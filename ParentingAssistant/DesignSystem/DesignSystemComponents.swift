@@ -606,6 +606,59 @@ struct MissionChipButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - DSCreateCard
+
+/// Large tappable card for primary actions (e.g., "Plan meals", "Bedtime help")
+/// Designed to be prominent entry points in the Create section
+struct DSCreateCard: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let subtitle: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.md) {
+                // Icon badge
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 52, height: 52)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 24))
+                        .foregroundColor(iconColor)
+                }
+
+                // Content
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    Text(title)
+                        .font(DS.Typography.titleSmall)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    Text(subtitle)
+                        .font(DS.Typography.bodySmall)
+                        .foregroundColor(DS.Colors.textSecondary)
+                        .lineLimit(2)
+                }
+
+                Spacer()
+
+                // Chevron
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(DS.Colors.textTertiary)
+            }
+            .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - DSEmptyStateView
 
 /// Generic empty state view for screens with no content
@@ -1008,6 +1061,33 @@ struct DSLoadingView: View {
             iconColor: DS.Colors.accent,
             title: "Lighten housework",
             subtitle: "Weekly chore schedule"
+        ) {}
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSCreateCard") {
+    VStack(spacing: DS.Spacing.md) {
+        DSCreateCard(
+            icon: "fork.knife",
+            iconColor: DS.Colors.badgeFresh,
+            title: "Plan meals",
+            subtitle: "Plan delicious dinners for your family"
+        ) {}
+
+        DSCreateCard(
+            icon: "moon.fill",
+            iconColor: DS.Colors.badgeSleep,
+            title: "Bedtime help",
+            subtitle: "Create a calming routine for peaceful nights"
+        ) {}
+
+        DSCreateCard(
+            icon: "checklist",
+            iconColor: DS.Colors.accent,
+            title: "Household help",
+            subtitle: "Organize chores for the whole family"
         ) {}
     }
     .padding()

@@ -203,12 +203,20 @@ struct HomeView: View {
         .shimmering()
     }
 
+    // MARK: - Today Section Title
+
+    /// Returns "Tonight" after 5 PM, "Today" otherwise
+    private var todaySectionTitle: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return hour >= 17 ? "Tonight" : "Today"
+    }
+
     // MARK: - Today Section
 
     private func todaySection(summary: TodaySummary) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             // Section header
-            Text("Today")
+            Text(todaySectionTitle)
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
 
@@ -221,52 +229,145 @@ struct HomeView: View {
                 }
             }
 
-            // Summary rows using standardized DSSummaryRow
-            DSSummaryRow(
-                icon: "fork.knife",
-                iconColor: DS.Colors.badgeFresh,
-                title: summary.meals.title,
-                subtitle: summary.meals.subtitle,
-                badge: summary.meals.status == .active ? "Active" : nil
-            ) {
-                navigateToMeals = true
-            }
+            // Summary rows in a card container
+            VStack(spacing: 0) {
+                // Meals row
+                todaySummaryRow(
+                    icon: "fork.knife",
+                    iconColor: DS.Colors.badgeFresh,
+                    title: summary.meals.title,
+                    subtitle: summary.meals.subtitle,
+                    isActive: summary.meals.status == .active
+                ) {
+                    navigateToMeals = true
+                }
 
-            DSSummaryRow(
-                icon: "moon.fill",
-                iconColor: DS.Colors.badgeSleep,
-                title: summary.routine.title,
-                subtitle: summary.routine.subtitle,
-                badge: summary.routine.status == .active ? "Active" : nil
-            ) {
-                navigateToBedtime = true
-            }
+                Divider()
+                    .padding(.leading, 60)
 
-            DSSummaryRow(
-                icon: "checklist",
-                iconColor: DS.Colors.accent,
-                title: summary.chores.title,
-                subtitle: summary.chores.subtitle,
-                badge: summary.chores.status == .active ? "Active" : nil
-            ) {
-                navigateToChores = true
+                // Routine row
+                todaySummaryRow(
+                    icon: "moon.fill",
+                    iconColor: DS.Colors.badgeSleep,
+                    title: summary.routine.title,
+                    subtitle: summary.routine.subtitle,
+                    isActive: summary.routine.status == .active
+                ) {
+                    navigateToBedtime = true
+                }
+
+                Divider()
+                    .padding(.leading, 60)
+
+                // Chores row
+                todaySummaryRow(
+                    icon: "checklist",
+                    iconColor: DS.Colors.accent,
+                    title: summary.chores.title,
+                    subtitle: summary.chores.subtitle,
+                    isActive: summary.chores.status == .active
+                ) {
+                    navigateToChores = true
+                }
             }
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
         }
+    }
+
+    /// Individual summary row inside the Today card
+    private func todaySummaryRow(
+        icon: String,
+        iconColor: Color,
+        title: String,
+        subtitle: String,
+        isActive: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.md) {
+                // Icon badge
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 44, height: 44)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 20))
+                        .foregroundColor(iconColor)
+                }
+
+                // Content
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    HStack {
+                        Text(title)
+                            .font(DS.Typography.labelLarge)
+                            .foregroundColor(DS.Colors.textPrimary)
+                            .lineLimit(1)
+
+                        if isActive {
+                            Text("Ready")
+                                .font(DS.Typography.labelSmall)
+                                .foregroundColor(DS.Colors.success)
+                                .padding(.horizontal, DS.Spacing.xs)
+                                .padding(.vertical, 2)
+                                .background(DS.Colors.success.opacity(0.1))
+                                .cornerRadius(DS.Radius.sm)
+                        }
+                    }
+
+                    Text(subtitle)
+                        .font(DS.Typography.caption.font)
+                        .foregroundColor(isActive ? DS.Colors.textSecondary : DS.Colors.textTertiary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                // Chevron
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(DS.Colors.textTertiary)
+            }
+            .padding(DS.Spacing.md)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Create Section
 
     private var createSection: some View {
-        VStack(spacing: DS.Spacing.md) {
-            DSButton("Plan meals", icon: "fork.knife", style: .secondary) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            // Section header
+            Text("Get Started")
+                .font(DS.Typography.subtitle.font)
+                .foregroundColor(DS.Colors.textPrimary)
+
+            DSCreateCard(
+                icon: "fork.knife",
+                iconColor: DS.Colors.badgeFresh,
+                title: "Plan meals",
+                subtitle: "Plan delicious dinners your family will love"
+            ) {
                 navigateToMeals = true
             }
 
-            DSButton("Bedtime help", icon: "moon.fill", style: .secondary) {
+            DSCreateCard(
+                icon: "moon.fill",
+                iconColor: DS.Colors.badgeSleep,
+                title: "Bedtime help",
+                subtitle: "Create a calming routine for peaceful nights"
+            ) {
                 navigateToBedtime = true
             }
 
-            DSButton("Household help", icon: "checklist", style: .secondary) {
+            DSCreateCard(
+                icon: "checklist",
+                iconColor: DS.Colors.accent,
+                title: "Household help",
+                subtitle: "Organize chores for the whole family"
+            ) {
                 navigateToChores = true
             }
         }
