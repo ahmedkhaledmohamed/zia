@@ -67,3 +67,21 @@ class AIArtifact(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     user = relationship("User")
+
+
+class UserFeedback(Base):
+    """Enhanced user feedback on AI-generated content with reason tags."""
+    __tablename__ = "user_feedback"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    feedback_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'thumbs_up', 'thumbs_down'
+    target_type: Mapped[str] = mapped_column(String(50), nullable=False)    # 'artifact', 'chat_response', 'assist_response'
+    target_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True)
+    intent: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reason_tags: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    context: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

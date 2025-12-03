@@ -143,6 +143,21 @@ class MealPlannerAgent(BaseAgent):
                 elif sentiment == "dislike" and meal_name:
                     disliked_meals.append(meal_name)
 
+        # Extract feedback signals from context for personalization
+        feedback = context.get("feedback", {})
+        common_issues = feedback.get("common_issues", [])
+        feedback_instructions = ""
+        if "ignored_preferences" in common_issues:
+            feedback_instructions += "\n⚠️ CRITICAL: Pay extra attention to stated preferences - they've been missed before."
+        if "already_suggested" in common_issues or "repetitive" in common_issues:
+            feedback_instructions += "\n⚠️ CRITICAL: Suggest DIFFERENT meals than usual - avoid repetition."
+        if "too_long" in common_issues:
+            feedback_instructions += "\n⚠️ Keep response concise - user prefers shorter plans."
+        if "too_complicated" in common_issues:
+            feedback_instructions += "\n⚠️ Focus on SIMPLE recipes - user prefers easy cooking."
+        if "ignored_allergies" in common_issues:
+            feedback_instructions += "\n⚠️ SAFETY: Double-check ALL suggestions against allergies - this is critical!"
+
         # Phase 1: Planning - generate search query
         planning_system = """You are a meal planning assistant.
 Generate a concise search query to find recipes based on the user's request and household preferences.
@@ -306,7 +321,7 @@ Meal preferences:
 IMPORTANT:
 1. NEVER include allergies or avoid_ingredients in suggestions
 2. Prefer liked meals and avoid disliked meals
-3. Consider kids' ages for portion sizes and complexity{variety_note}
+3. Consider kids' ages for portion sizes and complexity{variety_note}{feedback_instructions}
 
 Create a helpful meal plan response."""
 
@@ -450,6 +465,21 @@ Create a helpful meal plan response."""
                 elif sentiment == "dislike" and meal_name:
                     disliked_meals.append(meal_name)
 
+        # Extract feedback signals for personalization
+        feedback = context.get("feedback", {})
+        common_issues = feedback.get("common_issues", [])
+        feedback_instructions = ""
+        if "ignored_preferences" in common_issues:
+            feedback_instructions += "\n⚠️ CRITICAL: Pay extra attention to stated preferences - they've been missed before."
+        if "already_suggested" in common_issues or "repetitive" in common_issues:
+            feedback_instructions += "\n⚠️ CRITICAL: Suggest DIFFERENT meals than usual - avoid repetition."
+        if "too_long" in common_issues:
+            feedback_instructions += "\n⚠️ Keep response concise - user prefers shorter plans."
+        if "too_complicated" in common_issues:
+            feedback_instructions += "\n⚠️ Focus on SIMPLE recipes - user prefers easy cooking."
+        if "ignored_allergies" in common_issues:
+            feedback_instructions += "\n⚠️ SAFETY: Double-check ALL suggestions against allergies - this is critical!"
+
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a meal planning assistant.
 Generate a concise search query to find recipes based on the user's request and household preferences.
@@ -564,7 +594,7 @@ Meal preferences:
 IMPORTANT:
 1. NEVER include allergies or avoid_ingredients in suggestions
 2. Prefer liked meals and avoid disliked meals
-3. Consider kids' ages for portion sizes and complexity{variety_note}
+3. Consider kids' ages for portion sizes and complexity{variety_note}{feedback_instructions}
 
 Create a helpful meal plan response."""
 
