@@ -21,6 +21,9 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Kid-Friendly** - Respects dietary restrictions and family preferences
 
 ### 🎨 Design System (Steps 23A, 41)
+
+**[View Design System in Figma](https://www.figma.com/design/Fs048teXAsKZxzsaTBEPPP/Parenting-Assistant-%E2%80%93-Design-System?node-id=144-58&t=ifSrUn4XO1m5n6Gs-1)**
+
 - **DS Tokens** - Centralized colors, spacing, typography, and radius
 - **Shared Components** - DSButton, DSCard, ChatBubble with consistent styling
 - **State Components** - DSErrorBannerView, DSSuccessBannerView, DSLoadingCardView, DSEmptyStateView
