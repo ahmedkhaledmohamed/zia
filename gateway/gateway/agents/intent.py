@@ -8,7 +8,7 @@ import os
 from typing import Literal, Dict, Any, Optional
 from gateway.agents.llm_runtime import call_llm_chat
 
-Intent = Literal["meal_planning", "routines", "chores", "generic"]
+Intent = Literal["meal_planning", "routines", "chores", "briefing", "generic"]
 
 
 def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> Intent:
@@ -33,7 +33,17 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
             return "routines"
         elif mode == "chores":
             return "chores"
+        elif mode == "briefing":
+            return "briefing"
         # Otherwise fall through to keyword matching
+
+    # Briefing keywords (check first as it's specific)
+    briefing_keywords = [
+        "briefing", "daily", "today's plan", "what's happening",
+        "my day", "summary", "overview", "what's on"
+    ]
+    if any(kw in prompt_lower for kw in briefing_keywords):
+        return "briefing"
 
     # Meal planning keywords
     meal_keywords = [

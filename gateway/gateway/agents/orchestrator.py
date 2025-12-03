@@ -13,6 +13,7 @@ from gateway.agents.meal_agent import MealPlannerAgent
 from gateway.agents.routine_agent import RoutineAgent
 from gateway.agents.chores_agent import ChoresAgent
 from gateway.agents.generic_agent import GenericParentingAgent
+from gateway.agents.briefing_agent import DailyBriefingAgent
 from gateway.db.models import User
 from sqlalchemy import text
 
@@ -40,6 +41,7 @@ class ParentingOrchestrator:
             "meal_planning": MealPlannerAgent(),
             "routines": RoutineAgent(),
             "chores": ChoresAgent(),
+            "briefing": DailyBriefingAgent(),
             "generic": GenericParentingAgent(),
         }
 
