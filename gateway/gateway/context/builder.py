@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 from typing import Any, Dict
 from gateway.db import models
 from gateway.store.profile import get_or_create_profile, query_memories
+from gateway.store.feedback import get_user_feedback_stats
 
 def build_context(db: Session, user_id: int, domains: list[str] | None = None) -> Dict[str, Any]:
     """
@@ -137,5 +138,29 @@ def build_context(db: Session, user_id: int, domains: list[str] | None = None) -
         for k, v in h.prefs.items():
             if k not in context["profile"]:
                 context["profile"][k] = v
+
+    # Load feedback signals for personalization
+    try:
+        feedback_stats = get_user_feedback_stats(user_id)
+        context["feedback"] = {
+            "common_issues": feedback_stats.get("common_issues", []),
+            "common_strengths": feedback_stats.get("common_strengths", []),
+        }
+
+        # Add domain-specific feedback if filtering by domain
+        if domains:
+            domain_feedback = {}
+            for domain in domains:
+                intent = {
+                    "meals": "meal_planning",
+                    "routines": "routines",
+                    "chores": "chores"
+                }.get(domain)
+                if intent and intent in feedback_stats.get("by_intent", {}):
+                    domain_feedback[domain] = feedback_stats["by_intent"][intent]
+            context["feedback"]["by_domain"] = domain_feedback
+    except Exception:
+        # Don't fail if feedback loading fails
+        context["feedback"] = {"common_issues": [], "common_strengths": []}
 
     return context
