@@ -3,10 +3,14 @@
   "id": "parenting-assistant-ui-generator",
   "api": "1.0.0",
   "main": "code.js",
-  "editorType": [
-    "figma"
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "menu": [
+    {
+      "name": "Generate UI + Design System",
+      "command": "generate-ui"
+    }
   ],
-  "ui": "",
   "relaunchButtons": [
     {
       "command": "generate-ui",
