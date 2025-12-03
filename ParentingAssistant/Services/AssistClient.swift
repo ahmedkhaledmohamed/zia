@@ -322,7 +322,7 @@ final class AssistClient: ObservableObject {
     func generateBedtimeRoutine(
         goal: String,
         onProgress: @escaping (String) -> Void,
-        completion: @escaping (Result<(planText: String, steps: [RoutineStep]), Error>) -> Void
+        completion: @escaping (Result<(planText: String, steps: [RoutineStep], runModeSteps: [RoutineRunStep]), Error>) -> Void
     ) {
         guard let userId = userId else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
@@ -335,7 +335,8 @@ final class AssistClient: ObservableObject {
             mode: AssistMode.routines
         )
 
-        let collectedSteps: [RoutineStep] = []  // TODO: Parse from backend when available
+        var collectedSteps: [RoutineStep] = []
+        var runModeSteps: [RoutineRunStep] = []
         var planText = ""
         var hasCompleted = false  // Prevent double-completion
 
@@ -351,9 +352,23 @@ final class AssistClient: ObservableObject {
                     // Extract plan_text from dictionary
                     if let text = data["plan_text"] as? String {
                         planText = text
+                    }
 
-                        // TODO: Parse structured routine steps from meta if backend provides them
-                        // For now, we'll rely on planText only
+                    // Parse run mode steps (Step 42)
+                    if let stepsData = data["steps"] as? [[String: Any]] {
+                        runModeSteps = stepsData.compactMap { stepDict -> RoutineRunStep? in
+                            guard let order = stepDict["order"] as? Int,
+                                  let title = stepDict["title"] as? String else {
+                                return nil
+                            }
+                            return RoutineRunStep(
+                                order: order,
+                                title: title,
+                                description: stepDict["description"] as? String ?? "",
+                                icon: stepDict["icon"] as? String ?? "circle.fill",
+                                durationMinutes: stepDict["duration_minutes"] as? Int ?? 5
+                            )
+                        }
                     }
                 case .refusal(let message):
                     hasCompleted = true
@@ -370,7 +385,7 @@ final class AssistClient: ObservableObject {
                 case .done(_):
                     hasCompleted = true
                     // Stream complete, return results
-                    completion(.success((planText: planText, steps: collectedSteps)))
+                    completion(.success((planText: planText, steps: collectedSteps, runModeSteps: runModeSteps)))
                 default:
                     break
                 }

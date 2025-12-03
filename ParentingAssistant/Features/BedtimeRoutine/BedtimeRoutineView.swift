@@ -27,6 +27,11 @@ struct BedtimeRoutineView: View {
     @State private var planText: String = ""
     @State private var totalDuration: Int?
 
+    // Run Mode (Step 42)
+    @State private var runModeSteps: [RoutineRunStep] = []
+    @State private var showRunMode = false
+    @State private var savedArtifactId: Int?
+
     // User inputs - presets
     @State private var selectedNightType: String = "school"
     @State private var selectedEnergy: String = "typical"
@@ -274,13 +279,25 @@ struct BedtimeRoutineView: View {
 
                 // Action Buttons (only show when we have content)
                 if hasContent {
+                    // Start Routine button (Run Mode) - only show if we have steps
+                    if !runModeSteps.isEmpty {
+                        DSButton(
+                            "Start Routine",
+                            icon: "play.fill",
+                            style: .primary
+                        ) {
+                            showRunMode = true
+                        }
+                        .disabled(isGenerating)
+                    }
+
                     // Horizontal row of actions when routine exists
                     VStack(spacing: DS.Spacing.sm) {
                         HStack(spacing: DS.Spacing.sm) {
                             DSButton(
                                 "Save routine",
                                 icon: "square.and.arrow.down.fill",
-                                style: .primary
+                                style: runModeSteps.isEmpty ? .primary : .secondary
                             ) {
                                 saveCurrentRoutine()
                             }
@@ -352,6 +369,23 @@ struct BedtimeRoutineView: View {
             )
             .presentationDetents([.medium, .large])
         }
+        .fullScreenCover(isPresented: $showRunMode) {
+            RoutineRunView(
+                steps: runModeSteps,
+                routineType: "bedtime",
+                artifactId: savedArtifactId,
+                onComplete: {
+                    // Routine completed successfully
+                    saveSuccessMessage = "Great job! Routine complete."
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        saveSuccessMessage = nil
+                    }
+                },
+                onAbandon: {
+                    // Routine was abandoned
+                }
+            )
+        }
         .task {
             try? await feedbackClient.fetchReasonTags()
         }
@@ -408,13 +442,15 @@ struct BedtimeRoutineView: View {
                     // Update UI with routine data
                     planText = data.planText
                     routineSteps = data.steps
-                    totalDuration = nil  // Backend doesn't currently provide this
+                    runModeSteps = data.runModeSteps  // Step 42: Run Mode steps
+                    totalDuration = nil
                     errorMessage = nil
 
                 case .failure(let error):
                     // Show error message
                     errorMessage = "Could not generate routine: \(error.localizedDescription)"
                     routineSteps = []
+                    runModeSteps = []
                     totalDuration = nil
                 }
             }
