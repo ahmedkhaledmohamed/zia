@@ -347,9 +347,31 @@ struct ChatBubble: View {
     }
 }
 
+// MARK: - DSFeatureHeader
+
+/// Simple header component for guided ritual screens (Meal Planner, Bedtime, Chores)
+/// Shows title and subtitle without icon for a clean, focused look
+struct DSFeatureHeader: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+            Text(title)
+                .font(DS.Typography.displayMedium)
+                .foregroundColor(DS.Colors.textPrimary)
+            Text(subtitle)
+                .font(DS.Typography.bodyLarge)
+                .foregroundColor(DS.Colors.textSecondary)
+        }
+        .padding(.top, DS.Spacing.md)
+    }
+}
+
 // MARK: - FeatureHeaderView
 
 /// Shared header component for vertical flow screens (Meal Planner, Bedtime, Chores)
+/// Includes icon for visual emphasis
 struct FeatureHeaderView: View {
     let icon: String
     let iconColor: Color
@@ -877,6 +899,27 @@ struct DSLoadingView: View {
     VStack(spacing: DS.Spacing.md) {
         DSLoadingCardView(message: "Generating your meal plan...")
         DSLoadingCardView()
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSFeatureHeader") {
+    VStack(spacing: DS.Spacing.xl) {
+        DSFeatureHeader(
+            title: "Meal Planner",
+            subtitle: "Tell me about your week and I'll plan dinners that fit."
+        )
+
+        DSFeatureHeader(
+            title: "Bedtime Routine",
+            subtitle: "I'll design a calm, age-appropriate wind-down for tonight."
+        )
+
+        DSFeatureHeader(
+            title: "Weekly Chore Chart",
+            subtitle: "Let's share the load fairly across your family."
+        )
     }
     .padding()
     .background(DS.Colors.background)
