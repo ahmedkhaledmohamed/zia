@@ -84,6 +84,11 @@ struct ChatView: View {
     @State private var showQuickActions = true
     @State private var hasProcessedInitialMission = false
     @StateObject private var assistClient = AssistClient()
+    @StateObject private var artifactsClient = ArtifactsClient()
+
+    // Save state for artifact cards
+    @State private var isSaving = false
+    @State private var saveSuccessMessage: String?
 
     // Navigation state for artifact cards
     @State private var navigateToMeals = false
@@ -104,6 +109,13 @@ struct ChatView: View {
                 }
                 .padding(.horizontal, DS.Spacing.lg)
                 .padding(.top, DS.Spacing.sm)
+            }
+
+            // Success banner
+            if let success = saveSuccessMessage {
+                DSSuccessBannerView(message: success)
+                    .padding(.horizontal, DS.Spacing.lg)
+                    .padding(.top, DS.Spacing.sm)
             }
 
             // Chat Messages
@@ -534,9 +546,58 @@ struct ChatView: View {
     }
 
     private func handleArtifactSave(_ artifact: ArtifactSummary) {
-        // TODO: Implement save to artifacts API
-        // For now, just navigate to the feature view
-        handleArtifactOpen(artifact)
+        guard !isSaving else { return }
+
+        isSaving = true
+        errorMessage = nil
+        saveSuccessMessage = nil
+
+        // Generate title with date
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+
+        let title: String
+        switch artifact.type {
+        case .mealPlan:
+            title = "Meal Plan - \(formatter.string(from: Date()))"
+        case .bedtimeRoutine:
+            title = "Bedtime Routine - \(formatter.string(from: Date()))"
+        case .choreSchedule:
+            title = "Chore Schedule - \(formatter.string(from: Date()))"
+        }
+
+        // Convert [String: Any] to [String: AnyCodable]
+        let payload = convertToAnyCodable(artifact.payload)
+
+        Task {
+            do {
+                _ = try await artifactsClient.saveArtifact(
+                    type: artifact.type,
+                    title: title,
+                    payload: payload
+                )
+                isSaving = false
+                saveSuccessMessage = "\(artifact.title) saved!"
+
+                // Clear success message after 3 seconds
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    saveSuccessMessage = nil
+                }
+            } catch {
+                isSaving = false
+                errorMessage = "Failed to save: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    // MARK: - Helper: Convert [String: Any] to [String: AnyCodable]
+
+    private func convertToAnyCodable(_ dict: [String: Any]) -> [String: AnyCodable] {
+        var result: [String: AnyCodable] = [:]
+        for (key, value) in dict {
+            result[key] = AnyCodable(value)
+        }
+        return result
     }
 }
 
@@ -587,6 +648,23 @@ struct ArtifactSummaryCard: View {
                     .padding(.vertical, DS.Spacing.xs)
                     .background(DS.Colors.primary.opacity(0.1))
                     .cornerRadius(DS.Radius.sm)
+                }
+
+                Button(action: onSave) {
+                    HStack(spacing: DS.Spacing.xs) {
+                        Image(systemName: "square.and.arrow.down")
+                        Text("Save")
+                    }
+                    .font(DS.Typography.labelMedium)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.vertical, DS.Spacing.xs)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.sm)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: DS.Radius.sm)
+                            .stroke(DS.Colors.border, lineWidth: 1)
+                    )
                 }
             }
         }
