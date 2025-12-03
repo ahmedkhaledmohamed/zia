@@ -468,15 +468,20 @@ struct QuickAccessButton: View {
 
 struct ShimmerModifier: ViewModifier {
     @State private var phase: CGFloat = 0
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
+        let shimmerColor = colorScheme == .dark
+            ? Color.white.opacity(0.15)
+            : Color.white.opacity(0.4)
+
         content
             .overlay(
                 GeometryReader { geometry in
                     LinearGradient(
                         gradient: Gradient(colors: [
                             Color.clear,
-                            Color.white.opacity(0.4),
+                            shimmerColor,
                             Color.clear
                         ]),
                         startPoint: .leading,

@@ -108,19 +108,8 @@ struct HouseholdProfileView: View {
             if let success = successMessage {
                 VStack {
                     Spacer()
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                        Text(success)
-                            .font(DS.Typography.bodyMedium)
-                            .foregroundColor(.green)
-                        Spacer()
-                    }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.md)
-                    .shadow(radius: 4)
-                    .padding(DS.Spacing.md)
+                    DSSuccessBannerView(message: success)
+                        .padding(DS.Spacing.md)
                 }
             }
 
@@ -128,18 +117,9 @@ struct HouseholdProfileView: View {
             if let error = errorMessage {
                 VStack {
                     Spacer()
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundColor(.red)
-                        Text(error)
-                            .font(DS.Typography.bodyMedium)
-                            .foregroundColor(.red)
-                        Spacer()
+                    DSErrorBannerView(message: error) {
+                        errorMessage = nil
                     }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.md)
-                    .shadow(radius: 4)
                     .padding(DS.Spacing.md)
                 }
             }

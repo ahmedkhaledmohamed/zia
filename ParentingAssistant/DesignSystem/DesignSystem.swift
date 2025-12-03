@@ -2,8 +2,7 @@
 //  DesignSystem.swift
 //  ParentingAssistant
 //
-//  AUTO-GENERATED FILE. DO NOT EDIT BY HAND.
-//  Generated from ios/DesignSystem/tokens.json
+//  Design System with Dark Mode Support
 //
 //  Usage examples:
 //  - background:    Color(DS.Colors.bgSurface)
@@ -14,32 +13,56 @@
 
 import SwiftUI
 
+// MARK: - Dynamic Color Helper
+
+private func dynamicColor(light: String, dark: String) -> Color {
+    Color(UIColor { traitCollection in
+        traitCollection.userInterfaceStyle == .dark
+            ? UIColor(hex: dark)
+            : UIColor(hex: light)
+    })
+}
+
 // Namespace for design tokens generated from Figma.
 public enum DS {
 
     public enum Colors {
-        public static let bgPrimary = Color(hex: "#FFFFFF")
-        public static let bgSurface = Color(hex: "#F7F7FA")
+        // Core backgrounds - adapt to dark mode
+        public static let bgPrimary = dynamicColor(light: "#FFFFFF", dark: "#1C1C1E")
+        public static let bgSurface = dynamicColor(light: "#F7F7FA", dark: "#2C2C2E")
+
+        // Accent colors - consistent across modes
         public static let accent = Color(hex: "#2563EB")
-        public static let accentSoft = Color(hex: "#E0EDFF")
+        public static let accentSoft = dynamicColor(light: "#E0EDFF", dark: "#1E3A5F")
+
+        // Status colors - consistent across modes
         public static let danger = Color(hex: "#DC2626")
-        public static let textPrimary = Color(hex: "#111827")
-        public static let textSecondary = Color(hex: "#6B7280")
         public static let badgeFresh = Color(hex: "#22C55E")
         public static let badgeSleep = Color(hex: "#8B5CF6")
+
+        // Text colors - adapt to dark mode
+        public static let textPrimary = dynamicColor(light: "#111827", dark: "#F9FAFB")
+        public static let textSecondary = dynamicColor(light: "#6B7280", dark: "#9CA3AF")
+        public static let textTertiary = dynamicColor(light: "#9CA3AF", dark: "#6B7280")
 
         // Compatibility aliases for existing code
         public static let primary = accent
         public static let surface = bgPrimary
         public static let background = bgSurface
-        public static let textTertiary = Color(hex: "#9CA3AF") // Gray-400
         public static let userBubble = accent
-        public static let assistantBubble = accentSoft
-        public static let border = Color(hex: "#E5E7EB") // Gray-200
-        public static let divider = Color(hex: "#F3F4F6") // Gray-100
+        public static let assistantBubble = dynamicColor(light: "#E0EDFF", dark: "#2C2C2E")
+
+        // Borders and dividers - adapt to dark mode
+        public static let border = dynamicColor(light: "#E5E7EB", dark: "#3A3A3C")
+        public static let divider = dynamicColor(light: "#F3F4F6", dark: "#3A3A3C")
+        public static let surfaceElevated = dynamicColor(light: "#F9FAFB", dark: "#3A3A3C")
+
+        // Status colors (aliases)
         public static let success = badgeFresh
         public static let error = danger
-        public static let surfaceElevated = Color(hex: "#F9FAFB") // Gray-50
+
+        // Card/surface for elevated content
+        public static let cardBackground = dynamicColor(light: "#FFFFFF", dark: "#2C2C2E")
     }
 
     public enum Spacing {
@@ -117,5 +140,30 @@ extension Color {
         }
 
         self.init(.sRGB, red: r, green: g, blue: b, opacity: a)
+    }
+}
+
+// MARK: - UIColor Hex Extension (for dynamic colors)
+
+extension UIColor {
+    convenience init(hex: String) {
+        var hexColor = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if hexColor.hasPrefix("#") {
+            hexColor.removeFirst()
+        }
+
+        if hexColor.count == 6 {
+            hexColor += "FF"
+        }
+
+        var intVal: UInt64 = 0
+        Scanner(string: hexColor).scanHexInt64(&intVal)
+
+        let r = CGFloat((intVal & 0xff000000) >> 24) / 255.0
+        let g = CGFloat((intVal & 0x00ff0000) >> 16) / 255.0
+        let b = CGFloat((intVal & 0x0000ff00) >> 8) / 255.0
+        let a = CGFloat(intVal & 0x000000ff) / 255.0
+
+        self.init(red: r, green: g, blue: b, alpha: a)
     }
 }
