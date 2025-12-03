@@ -9,12 +9,25 @@ struct ParentingAssistantApp: App {
     @StateObject private var onboardingState = OnboardingStateManager.shared
 
     init() {
-        // Configure global navigation bar appearance
+        // Configure global navigation bar appearance with dark mode support
         let appearance = UINavigationBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(Color(hex: "#FFFFFF"))
-        appearance.titleTextAttributes = [.foregroundColor: UIColor(Color(hex: "#111827"))]
-        appearance.largeTitleTextAttributes = [.foregroundColor: UIColor(Color(hex: "#111827"))]
+        appearance.configureWithDefaultBackground()
+
+        // Dynamic colors for dark mode support
+        let bgColor = UIColor { traitCollection in
+            traitCollection.userInterfaceStyle == .dark
+                ? UIColor(red: 28/255, green: 28/255, blue: 30/255, alpha: 1) // #1C1C1E
+                : UIColor(red: 1, green: 1, blue: 1, alpha: 1) // #FFFFFF
+        }
+        let textColor = UIColor { traitCollection in
+            traitCollection.userInterfaceStyle == .dark
+                ? UIColor(red: 249/255, green: 250/255, blue: 251/255, alpha: 1) // #F9FAFB
+                : UIColor(red: 17/255, green: 24/255, blue: 39/255, alpha: 1) // #111827
+        }
+
+        appearance.backgroundColor = bgColor
+        appearance.titleTextAttributes = [.foregroundColor: textColor]
+        appearance.largeTitleTextAttributes = [.foregroundColor: textColor]
 
         UINavigationBar.appearance().standardAppearance = appearance
         UINavigationBar.appearance().scrollEdgeAppearance = appearance
