@@ -32,6 +32,15 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Real-time Streaming** - Live SSE streaming with status updates
 - **Backend Integration** - ChatView, MealPlannerView, and BedtimeRoutineView connected to /v1/assist/stream
 
+### 💬 Chat v2 - Streaming + Agent Cards (Step 44)
+- **Real-time Token Streaming** - Live token accumulation for responsive AI chat
+- **Mission Chips** - Quick-action buttons for common tasks (Plan Meals, Bedtime Help, Household Help)
+- **ArtifactSummaryCard** - Visual cards for structured AI results (meal plans, routines, chore charts)
+- **Intent-Based Artifact Detection** - Parses agent meta to detect and display actionable artifacts
+- **Save from Chat** - One-tap save button on artifact cards to persist results via ArtifactsClient
+- **Streaming in Feature Views** - MealPlannerView, ChoresView, BedtimeRoutineView show live token streaming
+- **Unified SSE Event Handling** - AssistEvent enum with context, token, final, error, quota events
+
 ### 💾 Save & History (Step 25 + Step 29 Enhancement)
 - **ArtifactsClient** - REST API client for artifact persistence
   - `saveArtifact()` - Save meal plans and routines with structured payload
@@ -567,6 +576,16 @@ In `Info.plist` (if needed):
   - [x] Warm loading messages ("Planning your week's dinners…", "Organizing fair chores for everyone…")
   - [x] HomeView action buttons updated ("Plan meals", "Bedtime help", "Household help")
   - [x] SavedArtifactsView empty state improved
+- [x] **Step 44: Chat v2 - Streaming + Agent Cards**
+  - [x] Unified AssistEvent enum for SSE streaming
+  - [x] Token streaming with real-time accumulation in ChatView
+  - [x] Mission chips for quick-action prompts (Plan Meals, Bedtime Help, Household Help)
+  - [x] ArtifactSummaryCard component for structured AI results
+  - [x] Artifact parsing from meta (intent-based detection)
+  - [x] Save button on artifact cards to persist results
+  - [x] ArtifactsClient integration for saving from chat
+  - [x] Success/error banners for save operations
+  - [x] Token streaming in MealPlannerView, ChoresView, BedtimeRoutineView
 - [ ] Error handling and retry logic
 
 ## Contributing
