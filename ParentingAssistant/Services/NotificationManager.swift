@@ -6,6 +6,8 @@ enum NotificationCategory: String {
     case bedtimeReminder = "bedtime_reminder"
     case mealReminder = "meal_reminder"
     case choreReminder = "chore_reminder"
+    case morningBriefing = "morning_briefing"
+    case eveningReminder = "evening_reminder"
 }
 
 /// Manages local notifications for routines, meals, and chores
@@ -200,6 +202,84 @@ class NotificationManager: ObservableObject {
     /// Cancel chore reminders
     func cancelChoreReminder() {
         center.removePendingNotificationRequests(withIdentifiers: ["chore_daily"])
+    }
+
+    // MARK: - Morning Briefing
+
+    /// Schedule a daily morning briefing notification
+    /// - Parameters:
+    ///   - hour: Hour in 24-hour format (0-23), default 7am
+    ///   - minute: Minute (0-59), default 0
+    ///   - title: Notification title
+    ///   - body: Notification body
+    func scheduleMorningBriefing(
+        hour: Int = 7,
+        minute: Int = 0,
+        title: String = "Good Morning!",
+        body: String = "Here's your family's plan for today."
+    ) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.categoryIdentifier = NotificationCategory.morningBriefing.rawValue
+
+        var dateComponents = DateComponents()
+        dateComponents.hour = hour
+        dateComponents.minute = minute
+
+        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
+        let request = UNNotificationRequest(identifier: "morning_briefing", content: content, trigger: trigger)
+
+        center.add(request) { error in
+            if let error = error {
+                print("Failed to schedule morning briefing: \(error)")
+            }
+        }
+    }
+
+    /// Cancel morning briefing notifications
+    func cancelMorningBriefing() {
+        center.removePendingNotificationRequests(withIdentifiers: ["morning_briefing"])
+    }
+
+    // MARK: - Evening Reminder
+
+    /// Schedule a daily evening reminder notification
+    /// - Parameters:
+    ///   - hour: Hour in 24-hour format (0-23), default 6pm
+    ///   - minute: Minute (0-59), default 0
+    ///   - title: Notification title
+    ///   - body: Notification body
+    func scheduleEveningReminder(
+        hour: Int = 18,
+        minute: Int = 0,
+        title: String = "Evening Check-In",
+        body: String = "Review tonight's bedtime routine and tomorrow's prep."
+    ) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.categoryIdentifier = NotificationCategory.eveningReminder.rawValue
+
+        var dateComponents = DateComponents()
+        dateComponents.hour = hour
+        dateComponents.minute = minute
+
+        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
+        let request = UNNotificationRequest(identifier: "evening_reminder", content: content, trigger: trigger)
+
+        center.add(request) { error in
+            if let error = error {
+                print("Failed to schedule evening reminder: \(error)")
+            }
+        }
+    }
+
+    /// Cancel evening reminder notifications
+    func cancelEveningReminder() {
+        center.removePendingNotificationRequests(withIdentifiers: ["evening_reminder"])
     }
 
     // MARK: - Utilities

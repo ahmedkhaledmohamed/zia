@@ -93,9 +93,11 @@ struct ProfileView: View {
                             Divider()
                                 .background(DS.Colors.divider)
 
-                            // Notifications placeholder
-                            DSSettingsRow(icon: "bell.fill", title: "Notifications") {
-                                DSSettingsRowChevron()
+                            // Notifications
+                            NavigationLink(destination: NotificationSettingsView()) {
+                                DSSettingsRow(icon: "bell.fill", title: "Notifications") {
+                                    DSSettingsRowChevron()
+                                }
                             }
 
                             Divider()

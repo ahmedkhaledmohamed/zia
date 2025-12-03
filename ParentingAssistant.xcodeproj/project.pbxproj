@@ -10,7 +10,9 @@
 		0F8EA8E76AD1146987AD63ED /* RoutineTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */; };
 		1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */; };
 		2DC4EE8EB3272A07E5668A48 /* DashboardClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */; };
+		308032647F077DA44EDFA41F /* BriefingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05E2E377498BA875F29EFE4 /* BriefingClient.swift */; };
 		835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */; };
+		989397B01134E0A079820E34 /* NotificationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */; };
 		9F5625FADF19845F7C7A9A56 /* OnboardingFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */; };
 		AA0001000000000000000001 /* ParentingAssistantApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000001 /* ParentingAssistantApp.swift */; };
 		AA0001000000000000000002 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000002 /* AppConfig.swift */; };
@@ -24,6 +26,7 @@
 		AA0001000000000000000014 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000014 /* AppSession.swift */; };
 		AA0001000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* Assets.xcassets */; };
 		B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB054DD113E189E1CA6CC097 /* CalendarManager.swift */; };
+		C88ED450C7B8B585AE452DD1 /* BriefingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */; };
 		FA2D03042ED1508E00248272 /* ProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03032ED1508E00248272 /* ProfileModels.swift */; };
 		FA2D03062ED150A300248272 /* ProfileClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03052ED150A300248272 /* ProfileClient.swift */; };
 		FA2D03082ED150B700248272 /* HouseholdProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03072ED150B700248272 /* HouseholdProfileView.swift */; };
@@ -58,6 +61,8 @@
 /* Begin PBXFileReference section */
 		026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
+		1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingDetailView.swift; sourceTree = "<group>"; };
+		5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
 		A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardClient.swift; sourceTree = "<group>"; };
 		AA0002000000000000000001 /* ParentingAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingAssistantApp.swift; sourceTree = "<group>"; };
 		AA0002000000000000000002 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
@@ -73,6 +78,7 @@
 		AA0002000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0002000000000000000017 /* ParentingAssistant.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ParentingAssistant.entitlements; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* ParentingAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ParentingAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B05E2E377498BA875F29EFE4 /* BriefingClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingClient.swift; sourceTree = "<group>"; };
 		C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingViewModel.swift; sourceTree = "<group>"; };
 		DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutineTimelineView.swift; sourceTree = "<group>"; };
 		FA2D03032ED1508E00248272 /* ProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileModels.swift; sourceTree = "<group>"; };
@@ -187,6 +193,7 @@
 				AA0002000000000000000006 /* SSEClient.swift */,
 				FB054DD113E189E1CA6CC097 /* CalendarManager.swift */,
 				A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */,
+				B05E2E377498BA875F29EFE4 /* BriefingClient.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -255,6 +262,7 @@
 			isa = PBXGroup;
 			children = (
 				FA2D03142EDA7DE800248272 /* UsageView.swift */,
+				5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -297,6 +305,7 @@
 			isa = PBXGroup;
 			children = (
 				FA8331AA2ECAB70D00560F8C /* HomeView.swift */,
+				1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -440,6 +449,9 @@
 				1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */,
 				2DC4EE8EB3272A07E5668A48 /* DashboardClient.swift in Sources */,
 				0F8EA8E76AD1146987AD63ED /* RoutineTimelineView.swift in Sources */,
+				989397B01134E0A079820E34 /* NotificationSettingsView.swift in Sources */,
+				C88ED450C7B8B585AE452DD1 /* BriefingDetailView.swift in Sources */,
+				308032647F077DA44EDFA41F /* BriefingClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

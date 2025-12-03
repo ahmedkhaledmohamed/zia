@@ -18,9 +18,11 @@ struct HomeView: View {
 
     // Dashboard client
     @StateObject private var dashboardClient = DashboardClient()
+    @StateObject private var briefingClient = BriefingClient()
 
     // View state
     @State private var viewState: HomeViewState = .loading
+    @State private var showBriefingDetail = false
 
     // Local navigation state
     @State private var navigateToBedtime = false
@@ -44,6 +46,9 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                     // Hero Header
                     heroHeader
+
+                    // Daily Briefing Card (if loaded)
+                    briefingCard
 
                     // Mission chips - quick access to AI workflows
                     missionChipsSection
@@ -112,6 +117,113 @@ struct HomeView: View {
                 .foregroundColor(DS.Colors.textSecondary)
         }
         .padding(.top, DS.Spacing.lg)
+    }
+
+    // MARK: - Briefing Card
+
+    @ViewBuilder
+    private var briefingCard: some View {
+        if let briefing = briefingClient.latestBriefing {
+            Button {
+                showBriefingDetail = true
+            } label: {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    HStack {
+                        // Icon
+                        ZStack {
+                            Circle()
+                                .fill(DS.Colors.primary.opacity(0.15))
+                                .frame(width: 40, height: 40)
+
+                            Image(systemName: briefing.briefingType == "morning" ? "sun.max.fill" : "moon.stars.fill")
+                                .font(.system(size: 18))
+                                .foregroundColor(DS.Colors.primary)
+                        }
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(briefing.notification.title)
+                                .font(DS.Typography.labelLarge)
+                                .foregroundColor(DS.Colors.textPrimary)
+
+                            Text(briefing.briefingType == "morning" ? "Your morning briefing" : "Tonight's plan")
+                                .font(DS.Typography.caption.font)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(DS.Colors.textTertiary)
+                    }
+
+                    // Briefing summary text
+                    Text(briefing.notification.body)
+                        .font(DS.Typography.body.font)
+                        .foregroundColor(DS.Colors.textSecondary)
+                        .lineLimit(2)
+
+                    // Tags showing what's included
+                    HStack(spacing: DS.Spacing.xs) {
+                        if briefing.hasMealPlan {
+                            briefingTag(icon: "fork.knife", text: "Meals")
+                        }
+                        if briefing.hasRoutine {
+                            briefingTag(icon: "moon.fill", text: "Routine")
+                        }
+                        if briefing.hasChores {
+                            briefingTag(icon: "checklist", text: "Chores")
+                        }
+                    }
+                }
+                .padding(DS.Spacing.md)
+                .background(DS.Colors.surface)
+                .cornerRadius(DS.Radius.md)
+                .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showBriefingDetail) {
+                BriefingDetailView(briefing: briefing)
+            }
+        } else if briefingClient.isLoading {
+            // Loading skeleton for briefing
+            HStack(spacing: DS.Spacing.md) {
+                Circle()
+                    .fill(DS.Colors.border)
+                    .frame(width: 40, height: 40)
+
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                    RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        .fill(DS.Colors.border)
+                        .frame(width: 160, height: 16)
+
+                    RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        .fill(DS.Colors.divider)
+                        .frame(width: 120, height: 12)
+                }
+
+                Spacer()
+            }
+            .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .redacted(reason: .placeholder)
+            .shimmering()
+        }
+    }
+
+    private func briefingTag(icon: String, text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 10))
+            Text(text)
+                .font(DS.Typography.labelSmall)
+        }
+        .foregroundColor(DS.Colors.textSecondary)
+        .padding(.horizontal, DS.Spacing.xs)
+        .padding(.vertical, 4)
+        .background(DS.Colors.background)
+        .cornerRadius(DS.Radius.sm)
     }
 
     private var greetingText: String {
@@ -401,6 +513,10 @@ struct HomeView: View {
     private func loadDashboard() {
         Task {
             viewState = .loading
+
+            // Load briefing in parallel with dashboard
+            async let briefingTask: () = loadBriefing()
+
             do {
                 let summary = try await dashboardClient.fetchTodaySummary()
                 if summary.hasAnyContent {
@@ -416,6 +532,18 @@ struct HomeView: View {
                     viewState = .error("Unable to load your plans. Please try again.")
                 }
             }
+
+            // Wait for briefing to complete (don't block dashboard)
+            await briefingTask
+        }
+    }
+
+    private func loadBriefing() async {
+        do {
+            _ = try await briefingClient.fetchDailyBriefing()
+        } catch {
+            // Silently fail - briefing is optional enhancement
+            print("Failed to load briefing: \(error)")
         }
     }
 
