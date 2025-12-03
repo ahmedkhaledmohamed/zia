@@ -127,6 +127,9 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
 ### 🎨 Design System Integration (Steps 20-23)
+
+**[View Design System in Figma](https://www.figma.com/design/Fs048teXAsKZxzsaTBEPPP/Parenting-Assistant-%E2%80%93-Design-System?node-id=144-58&t=ifSrUn4XO1m5n6Gs-1)**
+
 - **Figma → Design Tokens Export**: Automated extraction of design tokens from Figma via REST API
 - **Swift Code Generation**: Auto-generate `DesignSystem.swift` from tokens.json with SwiftUI-compatible code
 - **Figma Plugin**: Development plugin for programmatic UI screen generation
