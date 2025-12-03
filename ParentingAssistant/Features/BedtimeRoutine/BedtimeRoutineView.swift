@@ -6,6 +6,7 @@ struct BedtimeRoutineView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
     @StateObject private var calendarManager = CalendarManager.shared
+    @StateObject private var feedbackClient = FeedbackClient()
     @EnvironmentObject var notificationManager: NotificationManager
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
@@ -15,6 +16,11 @@ struct BedtimeRoutineView: View {
     @State private var streamingText = ""  // Accumulated streaming tokens
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
+
+    // Feedback state
+    @State private var feedbackState: DSFeedbackState = .none
+    @State private var showFeedbackSheet = false
+    @State private var currentRunId: Int?
 
     // Dynamic routine data from backend
     @State private var routineSteps: [RoutineStep] = []
@@ -171,6 +177,23 @@ struct BedtimeRoutineView: View {
                                     .font(DS.Typography.bodyMedium)
                                     .foregroundColor(DS.Colors.textPrimary)
                                     .lineLimit(nil)
+
+                                // Feedback buttons
+                                Divider()
+                                    .padding(.vertical, DS.Spacing.xs)
+
+                                HStack {
+                                    Text("Was this helpful?")
+                                        .font(DS.Typography.caption.font)
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                    Spacer()
+                                    DSFeedbackButtons(
+                                        onThumbsUp: { handleFeedback(.thumbsUp) },
+                                        onThumbsDown: { handleFeedback(.thumbsDown) },
+                                        currentFeedback: feedbackState,
+                                        isSubmitting: feedbackClient.isSubmitting
+                                    )
+                                }
                             }
                         }
                     }
@@ -186,6 +209,23 @@ struct BedtimeRoutineView: View {
                                 steps: routineSteps,
                                 accentColor: DS.Colors.badgeSleep
                             )
+
+                            // Feedback buttons
+                            Divider()
+                                .padding(.vertical, DS.Spacing.xs)
+
+                            HStack {
+                                Text("Was this helpful?")
+                                    .font(DS.Typography.caption.font)
+                                    .foregroundColor(DS.Colors.textTertiary)
+                                Spacer()
+                                DSFeedbackButtons(
+                                    onThumbsUp: { handleFeedback(.thumbsUp) },
+                                    onThumbsDown: { handleFeedback(.thumbsDown) },
+                                    currentFeedback: feedbackState,
+                                    isSubmitting: feedbackClient.isSubmitting
+                                )
+                            }
                         }
                     }
                 }
@@ -296,6 +336,25 @@ struct BedtimeRoutineView: View {
         .sheet(isPresented: $showSavedArtifacts) {
             SavedArtifactsView()
         }
+        .sheet(isPresented: $showFeedbackSheet) {
+            DSFeedbackReasonSheet(
+                feedbackType: feedbackState,
+                reasonTags: feedbackState == .thumbsUp
+                    ? (feedbackClient.reasonTags?.positive ?? [])
+                    : (feedbackClient.reasonTags?.negative ?? []),
+                onSubmit: { reason, tags in
+                    submitFeedback(reason: reason, tags: tags)
+                    showFeedbackSheet = false
+                },
+                onDismiss: {
+                    showFeedbackSheet = false
+                }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .task {
+            try? await feedbackClient.fetchReasonTags()
+        }
         .onAppear {
             calendarManager.checkAuthorizationStatus()
         }
@@ -308,6 +367,8 @@ struct BedtimeRoutineView: View {
         statusMessage = ""
         streamingText = ""  // Reset streaming text
         errorMessage = nil
+        feedbackState = .none  // Reset feedback state
+        currentRunId = nil
 
         // Build goal from preset selections
         var goal = "Create a bedtime routine for a \(selectedAge) year old child"
@@ -505,6 +566,38 @@ struct BedtimeRoutineView: View {
                     errorMessage = "Failed to add to calendar: \(error.localizedDescription)"
                     isAddingToCalendar = false
                 }
+            }
+        }
+    }
+
+    // MARK: - Feedback Handling
+
+    private func handleFeedback(_ type: DSFeedbackState) {
+        if feedbackState == type { return }
+
+        feedbackState = type
+
+        if type == .thumbsDown {
+            showFeedbackSheet = true
+        } else {
+            submitFeedback(reason: nil, tags: [])
+        }
+    }
+
+    private func submitFeedback(reason: String?, tags: [String]) {
+        Task {
+            do {
+                _ = try await feedbackClient.submitFeedback(
+                    type: feedbackState == .thumbsUp ? .thumbsUp : .thumbsDown,
+                    targetType: .assistResponse,
+                    runId: currentRunId,
+                    intent: "routines",
+                    reason: reason,
+                    reasonTags: tags.isEmpty ? nil : tags,
+                    responseSnippet: String(planText.prefix(200))
+                )
+            } catch {
+                print("Failed to submit feedback: \(error)")
             }
         }
     }

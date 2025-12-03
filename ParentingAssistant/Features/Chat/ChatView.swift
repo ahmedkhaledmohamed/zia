@@ -44,6 +44,8 @@ struct ChatMessage: Identifiable {
     var isStreaming: Bool
     var artifactSummary: ArtifactSummary?
     var meta: [String: Any]?
+    var feedbackState: DSFeedbackState = .none
+    var runId: Int?
 
     init(
         id: UUID = UUID(),
@@ -52,7 +54,9 @@ struct ChatMessage: Identifiable {
         timestamp: Date = Date(),
         isStreaming: Bool = false,
         artifactSummary: ArtifactSummary? = nil,
-        meta: [String: Any]? = nil
+        meta: [String: Any]? = nil,
+        feedbackState: DSFeedbackState = .none,
+        runId: Int? = nil
     ) {
         self.id = id
         self.text = text
@@ -61,6 +65,8 @@ struct ChatMessage: Identifiable {
         self.isStreaming = isStreaming
         self.artifactSummary = artifactSummary
         self.meta = meta
+        self.feedbackState = feedbackState
+        self.runId = runId
     }
 }
 
@@ -85,10 +91,16 @@ struct ChatView: View {
     @State private var hasProcessedInitialMission = false
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
+    @StateObject private var feedbackClient = FeedbackClient()
 
     // Save state for artifact cards
     @State private var isSaving = false
     @State private var saveSuccessMessage: String?
+
+    // Feedback state
+    @State private var showFeedbackSheet = false
+    @State private var feedbackMessageId: UUID?
+    @State private var pendingFeedbackType: DSFeedbackState = .none
 
     // Navigation state for artifact cards
     @State private var navigateToMeals = false
@@ -149,6 +161,21 @@ struct ChatView: View {
                                     )
                                     .padding(.horizontal, DS.Spacing.sm)
                                 }
+
+                                // Show feedback buttons for completed assistant messages
+                                if message.role == .assistant && !message.isStreaming && message.text.count > 50 {
+                                    DSFeedbackButtons(
+                                        onThumbsUp: {
+                                            handleFeedback(messageId: message.id, type: .thumbsUp)
+                                        },
+                                        onThumbsDown: {
+                                            handleFeedback(messageId: message.id, type: .thumbsDown)
+                                        },
+                                        currentFeedback: message.feedbackState,
+                                        isSubmitting: feedbackClient.isSubmitting && feedbackMessageId == message.id
+                                    )
+                                    .padding(.top, DS.Spacing.xs)
+                                }
                             }
                         }
 
@@ -184,6 +211,29 @@ struct ChatView: View {
         }
         .navigationDestination(isPresented: $navigateToChores) {
             ChoresView()
+        }
+        .sheet(isPresented: $showFeedbackSheet) {
+            if let messageId = feedbackMessageId,
+               let message = messages.first(where: { $0.id == messageId }) {
+                DSFeedbackReasonSheet(
+                    feedbackType: pendingFeedbackType,
+                    reasonTags: pendingFeedbackType == .thumbsUp
+                        ? (feedbackClient.reasonTags?.positive ?? [])
+                        : (feedbackClient.reasonTags?.negative ?? []),
+                    onSubmit: { reason, tags in
+                        submitFeedbackWithReason(messageId: messageId, reason: reason, tags: tags)
+                        showFeedbackSheet = false
+                    },
+                    onDismiss: {
+                        showFeedbackSheet = false
+                    }
+                )
+                .presentationDetents([.medium, .large])
+            }
+        }
+        .task {
+            // Fetch reason tags on view appear
+            try? await feedbackClient.fetchReasonTags()
         }
         .onAppear {
             // Process initial mission from Home if present
@@ -333,11 +383,15 @@ struct ChatView: View {
                 }
             },
             onFinal: { responseText, meta in
+                // Extract run_id from meta if present
+                let runId = meta?["run_id"] as? Int
+
                 if let streamId = streamingMessageId,
                    let index = messages.firstIndex(where: { $0.id == streamId }) {
                     messages[index].text = responseText
                     messages[index].isStreaming = false
                     messages[index].meta = meta
+                    messages[index].runId = runId
 
                     // Parse artifact from meta if present
                     if let artifact = parseArtifact(from: meta) {
@@ -348,7 +402,8 @@ struct ChatView: View {
                         text: responseText,
                         role: .assistant,
                         timestamp: Date(),
-                        meta: meta
+                        meta: meta,
+                        runId: runId
                     )
                     if let artifact = parseArtifact(from: meta) {
                         assistantMessage.artifactSummary = artifact
@@ -417,11 +472,15 @@ struct ChatView: View {
                 }
             },
             onFinal: { responseText, meta in
+                // Extract run_id from meta if present
+                let runId = meta?["run_id"] as? Int
+
                 if let streamId = streamingMessageId,
                    let index = messages.firstIndex(where: { $0.id == streamId }) {
                     messages[index].text = responseText
                     messages[index].isStreaming = false
                     messages[index].meta = meta
+                    messages[index].runId = runId
 
                     // Parse artifact from meta if present
                     if let artifact = parseArtifact(from: meta) {
@@ -432,7 +491,8 @@ struct ChatView: View {
                         text: responseText,
                         role: .assistant,
                         timestamp: Date(),
-                        meta: meta
+                        meta: meta,
+                        runId: runId
                     )
                     if let artifact = parseArtifact(from: meta) {
                         assistantMessage.artifactSummary = artifact
@@ -598,6 +658,60 @@ struct ChatView: View {
             result[key] = AnyCodable(value)
         }
         return result
+    }
+
+    // MARK: - Feedback Handling
+
+    private func handleFeedback(messageId: UUID, type: DSFeedbackState) {
+        guard let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
+
+        // If already submitted same feedback, ignore
+        if messages[index].feedbackState == type {
+            return
+        }
+
+        // Update UI immediately
+        messages[index].feedbackState = type
+        feedbackMessageId = messageId
+        pendingFeedbackType = type
+
+        // For thumbs down, show reason sheet
+        // For thumbs up, submit immediately but optionally show sheet
+        if type == .thumbsDown {
+            showFeedbackSheet = true
+        } else {
+            // Submit thumbs up immediately
+            submitFeedback(messageId: messageId, reason: nil, tags: nil)
+        }
+    }
+
+    private func submitFeedback(messageId: UUID, reason: String?, tags: [String]?) {
+        guard let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
+        let message = messages[index]
+
+        // Extract intent from meta
+        let intent = message.meta?["intent"] as? String
+
+        Task {
+            do {
+                _ = try await feedbackClient.submitFeedback(
+                    type: message.feedbackState == .thumbsUp ? .thumbsUp : .thumbsDown,
+                    targetType: .assistResponse,
+                    runId: message.runId,
+                    intent: intent,
+                    reason: reason,
+                    reasonTags: tags,
+                    responseSnippet: String(message.text.prefix(200))
+                )
+            } catch {
+                // Silently fail - feedback is best-effort
+                print("Failed to submit feedback: \(error)")
+            }
+        }
+    }
+
+    private func submitFeedbackWithReason(messageId: UUID, reason: String?, tags: [String]) {
+        submitFeedback(messageId: messageId, reason: reason, tags: tags.isEmpty ? nil : tags)
     }
 }
 

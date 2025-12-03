@@ -6,6 +6,7 @@ struct MealPlannerView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
     @StateObject private var calendarManager = CalendarManager.shared
+    @StateObject private var feedbackClient = FeedbackClient()
     @EnvironmentObject var notificationManager: NotificationManager
     @State private var showGroceryList = false
     @State private var showSavedArtifacts = false
@@ -16,6 +17,11 @@ struct MealPlannerView: View {
     @State private var streamingText = ""  // Accumulated streaming tokens
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
+
+    // Feedback state
+    @State private var feedbackState: DSFeedbackState = .none
+    @State private var showFeedbackSheet = false
+    @State private var currentRunId: Int?
 
     // Dynamic meal data from backend
     @State private var meals: [MealPlanDay] = []
@@ -168,6 +174,23 @@ struct MealPlannerView: View {
                                     .font(DS.Typography.bodyMedium)
                                     .foregroundColor(DS.Colors.textPrimary)
                                     .lineLimit(nil)
+
+                                // Feedback buttons
+                                Divider()
+                                    .padding(.vertical, DS.Spacing.xs)
+
+                                HStack {
+                                    Text("Was this helpful?")
+                                        .font(DS.Typography.caption.font)
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                    Spacer()
+                                    DSFeedbackButtons(
+                                        onThumbsUp: { handleFeedback(.thumbsUp) },
+                                        onThumbsDown: { handleFeedback(.thumbsDown) },
+                                        currentFeedback: feedbackState,
+                                        isSubmitting: feedbackClient.isSubmitting
+                                    )
+                                }
                             }
                         }
                     }
@@ -331,6 +354,25 @@ struct MealPlannerView: View {
         .sheet(isPresented: $showSavedArtifacts) {
             SavedArtifactsView()
         }
+        .sheet(isPresented: $showFeedbackSheet) {
+            DSFeedbackReasonSheet(
+                feedbackType: feedbackState,
+                reasonTags: feedbackState == .thumbsUp
+                    ? (feedbackClient.reasonTags?.positive ?? [])
+                    : (feedbackClient.reasonTags?.negative ?? []),
+                onSubmit: { reason, tags in
+                    submitFeedback(reason: reason, tags: tags)
+                    showFeedbackSheet = false
+                },
+                onDismiss: {
+                    showFeedbackSheet = false
+                }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .task {
+            try? await feedbackClient.fetchReasonTags()
+        }
         .onAppear {
             calendarManager.checkAuthorizationStatus()
         }
@@ -348,6 +390,8 @@ struct MealPlannerView: View {
         statusMessage = ""
         streamingText = ""  // Reset streaming text
         errorMessage = nil
+        feedbackState = .none  // Reset feedback state for new generation
+        currentRunId = nil
 
         // Build goal from preset selections
         var goal = "Plan \(selectedDays) kid-friendly dinners"
@@ -560,6 +604,44 @@ struct MealPlannerView: View {
                     errorMessage = "Failed to add to calendar: \(error.localizedDescription)"
                     isAddingToCalendar = false
                 }
+            }
+        }
+    }
+
+    // MARK: - Feedback Handling
+
+    private func handleFeedback(_ type: DSFeedbackState) {
+        // If already submitted same feedback, ignore
+        if feedbackState == type {
+            return
+        }
+
+        feedbackState = type
+
+        // For thumbs down, show reason sheet
+        // For thumbs up, submit immediately
+        if type == .thumbsDown {
+            showFeedbackSheet = true
+        } else {
+            submitFeedback(reason: nil, tags: [])
+        }
+    }
+
+    private func submitFeedback(reason: String?, tags: [String]) {
+        Task {
+            do {
+                _ = try await feedbackClient.submitFeedback(
+                    type: feedbackState == .thumbsUp ? .thumbsUp : .thumbsDown,
+                    targetType: .assistResponse,
+                    runId: currentRunId,
+                    intent: "meal_planning",
+                    reason: reason,
+                    reasonTags: tags.isEmpty ? nil : tags,
+                    responseSnippet: String(planText.prefix(200))
+                )
+            } catch {
+                // Silently fail - feedback is best-effort
+                print("Failed to submit feedback: \(error)")
             }
         }
     }

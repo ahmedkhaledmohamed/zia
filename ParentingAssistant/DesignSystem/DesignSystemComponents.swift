@@ -861,7 +861,285 @@ struct DSLoadingView: View {
     }
 }
 
+// MARK: - DSFeedbackButtons
+
+/// Feedback state for thumbs up/down interactions
+enum DSFeedbackState: Equatable {
+    case none
+    case thumbsUp
+    case thumbsDown
+}
+
+/// Inline thumbs up/down feedback buttons
+/// Shows after AI responses to collect user feedback
+struct DSFeedbackButtons: View {
+    let onThumbsUp: () -> Void
+    let onThumbsDown: () -> Void
+    var currentFeedback: DSFeedbackState = .none
+    var isSubmitting: Bool = false
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.md) {
+            // Thumbs up button
+            Button(action: onThumbsUp) {
+                HStack(spacing: DS.Spacing.xs) {
+                    Image(systemName: currentFeedback == .thumbsUp ? "hand.thumbsup.fill" : "hand.thumbsup")
+                        .font(.system(size: 16))
+                    if currentFeedback == .thumbsUp {
+                        Text("Helpful")
+                            .font(DS.Typography.labelSmall)
+                    }
+                }
+                .foregroundColor(thumbsUpColor)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
+                .background(currentFeedback == .thumbsUp ? DS.Colors.success.opacity(0.15) : Color.clear)
+                .cornerRadius(DS.Radius.sm)
+            }
+            .disabled(isSubmitting)
+
+            // Thumbs down button
+            Button(action: onThumbsDown) {
+                HStack(spacing: DS.Spacing.xs) {
+                    Image(systemName: currentFeedback == .thumbsDown ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                        .font(.system(size: 16))
+                    if currentFeedback == .thumbsDown {
+                        Text("Not helpful")
+                            .font(DS.Typography.labelSmall)
+                    }
+                }
+                .foregroundColor(thumbsDownColor)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
+                .background(currentFeedback == .thumbsDown ? DS.Colors.error.opacity(0.15) : Color.clear)
+                .cornerRadius(DS.Radius.sm)
+            }
+            .disabled(isSubmitting)
+
+            if isSubmitting {
+                ProgressView()
+                    .progressViewStyle(CircularProgressViewStyle(tint: DS.Colors.textTertiary))
+                    .scaleEffect(0.8)
+            }
+        }
+    }
+
+    private var thumbsUpColor: Color {
+        switch currentFeedback {
+        case .thumbsUp: return DS.Colors.success
+        case .thumbsDown: return DS.Colors.textTertiary
+        case .none: return DS.Colors.textSecondary
+        }
+    }
+
+    private var thumbsDownColor: Color {
+        switch currentFeedback {
+        case .thumbsDown: return DS.Colors.error
+        case .thumbsUp: return DS.Colors.textTertiary
+        case .none: return DS.Colors.textSecondary
+        }
+    }
+}
+
+// MARK: - DSFeedbackReasonSheet
+
+/// Sheet for collecting optional reason for feedback
+struct DSFeedbackReasonSheet: View {
+    let feedbackType: DSFeedbackState
+    let reasonTags: [String]
+    let onSubmit: (String?, [String]) -> Void
+    let onDismiss: () -> Void
+
+    @State private var selectedTags: Set<String> = []
+    @State private var customReason: String = ""
+    @FocusState private var isReasonFocused: Bool
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+                    // Header
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                        Text(headerTitle)
+                            .font(DS.Typography.titleMedium)
+                            .foregroundColor(DS.Colors.textPrimary)
+
+                        Text("Your feedback helps us improve suggestions for your family.")
+                            .font(DS.Typography.bodyMedium)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+
+                    // Reason tags
+                    if !reasonTags.isEmpty {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Text("What could be better?")
+                                .font(DS.Typography.labelMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+
+                            FlowLayout(spacing: DS.Spacing.sm) {
+                                ForEach(reasonTags, id: \.self) { tag in
+                                    ReasonTagButton(
+                                        tag: formatTag(tag),
+                                        isSelected: selectedTags.contains(tag)
+                                    ) {
+                                        if selectedTags.contains(tag) {
+                                            selectedTags.remove(tag)
+                                        } else {
+                                            selectedTags.insert(tag)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Custom reason text field
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                        Text("Tell us more (optional)")
+                            .font(DS.Typography.labelMedium)
+                            .foregroundColor(DS.Colors.textSecondary)
+
+                        TextEditor(text: $customReason)
+                            .font(DS.Typography.bodyMedium)
+                            .frame(minHeight: 80)
+                            .padding(DS.Spacing.sm)
+                            .background(DS.Colors.surface)
+                            .cornerRadius(DS.Radius.md)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: DS.Radius.md)
+                                    .stroke(DS.Colors.border, lineWidth: 1)
+                            )
+                            .focused($isReasonFocused)
+                    }
+
+                    // Submit button
+                    DSButton("Submit Feedback", icon: "paperplane.fill", style: .primary) {
+                        onSubmit(
+                            customReason.isEmpty ? nil : customReason,
+                            Array(selectedTags)
+                        )
+                    }
+                    .padding(.top, DS.Spacing.sm)
+
+                    // Skip button
+                    Button("Skip") {
+                        onDismiss()
+                    }
+                    .font(DS.Typography.labelMedium)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(DS.Spacing.lg)
+            }
+            .background(DS.Colors.background)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var headerTitle: String {
+        switch feedbackType {
+        case .thumbsUp: return "Thanks for the feedback!"
+        case .thumbsDown: return "Help us improve"
+        case .none: return "Share your feedback"
+        }
+    }
+
+    private func formatTag(_ tag: String) -> String {
+        // Convert snake_case to Title Case
+        tag.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+}
+
+/// Button for selecting reason tags
+private struct ReasonTagButton: View {
+    let tag: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(tag)
+                .font(DS.Typography.labelSmall)
+                .foregroundColor(isSelected ? .white : DS.Colors.textPrimary)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
+                .background(isSelected ? DS.Colors.primary : DS.Colors.surface)
+                .cornerRadius(DS.Radius.pill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.Radius.pill)
+                        .stroke(isSelected ? DS.Colors.primary : DS.Colors.border, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// Note: FlowLayout is defined in OnboardingFlowView.swift and shared across the app
+
 // MARK: - Previews
+
+#Preview("DSFeedbackButtons") {
+    VStack(spacing: DS.Spacing.xl) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("No feedback yet:")
+                .font(DS.Typography.labelSmall)
+                .foregroundColor(DS.Colors.textSecondary)
+            DSFeedbackButtons(onThumbsUp: {}, onThumbsDown: {})
+        }
+
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Thumbs up selected:")
+                .font(DS.Typography.labelSmall)
+                .foregroundColor(DS.Colors.textSecondary)
+            DSFeedbackButtons(
+                onThumbsUp: {},
+                onThumbsDown: {},
+                currentFeedback: .thumbsUp
+            )
+        }
+
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Thumbs down selected:")
+                .font(DS.Typography.labelSmall)
+                .foregroundColor(DS.Colors.textSecondary)
+            DSFeedbackButtons(
+                onThumbsUp: {},
+                onThumbsDown: {},
+                currentFeedback: .thumbsDown
+            )
+        }
+
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Submitting:")
+                .font(DS.Typography.labelSmall)
+                .foregroundColor(DS.Colors.textSecondary)
+            DSFeedbackButtons(
+                onThumbsUp: {},
+                onThumbsDown: {},
+                isSubmitting: true
+            )
+        }
+    }
+    .padding()
+    .background(DS.Colors.background)
+}
+
+#Preview("DSFeedbackReasonSheet") {
+    DSFeedbackReasonSheet(
+        feedbackType: .thumbsDown,
+        reasonTags: ["not_relevant", "too_long", "ignored_preferences", "too_complicated"],
+        onSubmit: { _, _ in },
+        onDismiss: {}
+    )
+}
 
 #Preview("DSEmptyStateView") {
     DSEmptyStateView(
