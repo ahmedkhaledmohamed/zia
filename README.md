@@ -82,8 +82,13 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Auto-expiration**: Configurable TTL for memories (default: 90 days)
 - **Production Verified**: ✅ Deployed and tested on DigitalOcean App Platform (Nov 2025)
 
-### 🤖 Multi-Agent Orchestrator (Step 18 + 26B Enhancements)
+### 🤖 Multi-Agent Orchestrator (Step 18 + 26B Enhancements + Step 44 Streaming)
 - **Intent-Based Routing**: Automatically routes user requests to specialized agents
+- **Token Streaming (Step 44)**: All agents now support real-time token streaming via `run_streaming()` method
+  - AsyncGenerator pattern yielding (token, final_result) tuples
+  - Planning and RAG phases run synchronously, synthesis phase streams
+  - Orchestrator routes streaming requests to appropriate agent
+  - /v1/assist/stream emits `token` events for real-time UI updates
 - **Four Specialized Agents**:
   - **MealPlannerAgent** (Step 29 Enhanced):
     - **Automatic grocery list generation** from recipe ingredient metadata
@@ -1004,6 +1009,7 @@ GitHub Actions workflow runs on PR:
 - [x] Step 40: Guided Onboarding & Beta Cohort Instrumentation (onboarding defaults, Prometheus metrics, completion tracking)
 - [x] Step 42: Bedtime Routine Timeline Visualization (iOS timeline components, Figma plugin update)
 - [x] Step 43: Microcopy and Tone Improvements (human-centered button labels, friendly empty states, agentic voice)
+- [x] Step 44: Chat v2 - Streaming + Agent Cards (token streaming in all agents, artifact cards, mission chips, save from chat)
 - [ ] Step 32+: Advanced features (chat history, multi-turn conversations, etc.)
 
 ## Contributing
