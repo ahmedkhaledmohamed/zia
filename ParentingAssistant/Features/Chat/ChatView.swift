@@ -76,6 +76,9 @@ struct ChatView: View {
     // Optional initial mission from Home navigation
     let initialMission: Mission?
 
+    // Optional Siri question to process
+    let siriQuestion: String?
+
     @State private var messageText = ""
     @State private var messages: [ChatMessage] = [
         ChatMessage(
@@ -89,6 +92,7 @@ struct ChatView: View {
     @State private var errorMessage: String?
     @State private var showQuickActions = true
     @State private var hasProcessedInitialMission = false
+    @State private var hasProcessedSiriQuestion = false
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
     @StateObject private var feedbackClient = FeedbackClient()
@@ -113,8 +117,9 @@ struct ChatView: View {
     @State private var navigateToChores = false
     @State private var selectedArtifactPayload: [String: Any]?
 
-    init(initialMission: Mission? = nil) {
+    init(initialMission: Mission? = nil, siriQuestion: String? = nil) {
         self.initialMission = initialMission
+        self.siriQuestion = siriQuestion
     }
 
     var body: some View {
@@ -256,6 +261,15 @@ struct ChatView: View {
                 // Small delay to ensure view is fully loaded
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     sendMission(mission)
+                }
+            }
+
+            // Process Siri question if present
+            if let question = siriQuestion, !hasProcessedSiriQuestion {
+                hasProcessedSiriQuestion = true
+                // Small delay to ensure view is fully loaded
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    sendSiriQuestion(question)
                 }
             }
         }
@@ -407,6 +421,25 @@ struct ChatView: View {
 
         // Start streaming with mode hint
         streamWithMode(goal: mission.prompt, mode: mission.modeHint)
+    }
+
+    // MARK: - Send Siri Question
+
+    private func sendSiriQuestion(_ question: String) {
+        guard !isLoading else { return }
+
+        showQuickActions = false
+
+        // Add user message with Siri question
+        let userMessage = ChatMessage(
+            text: question,
+            role: .user,
+            timestamp: Date()
+        )
+        messages.append(userMessage)
+
+        // Start streaming with generic mode (let intent classifier route)
+        streamWithMode(goal: question, mode: nil)
     }
 
     // MARK: - Stream with Mode

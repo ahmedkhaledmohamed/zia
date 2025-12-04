@@ -12,9 +12,10 @@ enum HomeViewState {
 // MARK: - Home View
 
 struct HomeView: View {
-    // Bindings for onboarding handoff navigation
+    // Bindings for onboarding handoff and Siri navigation
     @Binding var navigateToMeals: Bool
     @Binding var navigateToRoutines: Bool
+    @Binding var navigateToChores: Bool
 
     // Dashboard client
     @StateObject private var dashboardClient = DashboardClient()
@@ -28,7 +29,6 @@ struct HomeView: View {
 
     // Local navigation state
     @State private var navigateToBedtime = false
-    @State private var navigateToChores = false
     @State private var navigateToSaved = false
     @State private var navigateToPantry = false
     @State private var navigateToChat = false
@@ -38,9 +38,11 @@ struct HomeView: View {
 
     // Default initializer for standalone use
     init(navigateToMeals: Binding<Bool> = .constant(false),
-         navigateToRoutines: Binding<Bool> = .constant(false)) {
+         navigateToRoutines: Binding<Bool> = .constant(false),
+         navigateToChores: Binding<Bool> = .constant(false)) {
         self._navigateToMeals = navigateToMeals
         self._navigateToRoutines = navigateToRoutines
+        self._navigateToChores = navigateToChores
     }
 
     var body: some View {

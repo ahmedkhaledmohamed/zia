@@ -7,6 +7,7 @@ struct ParentingAssistantApp: App {
     @StateObject private var tokenRefresh = TokenRefreshService.shared
     @StateObject private var notificationManager = NotificationManager.shared
     @StateObject private var onboardingState = OnboardingStateManager.shared
+    @StateObject private var deepLinkManager = DeepLinkManager.shared
 
     init() {
         // Configure global navigation bar appearance with dark mode support
@@ -42,9 +43,14 @@ struct ParentingAssistantApp: App {
                     AuthenticatedRootView()
                         .environmentObject(notificationManager)
                         .environmentObject(onboardingState)
+                        .environmentObject(deepLinkManager)
                 } else {
                     SignInWithAppleButtonView()
                 }
+            }
+            .onOpenURL { url in
+                // Handle deep links from Siri or URL schemes
+                _ = deepLinkManager.handleURL(url)
             }
         }
     }
@@ -53,9 +59,12 @@ struct ParentingAssistantApp: App {
 /// Wrapper view that handles onboarding check for authenticated users
 struct AuthenticatedRootView: View {
     @EnvironmentObject var onboardingState: OnboardingStateManager
+    @EnvironmentObject var deepLinkManager: DeepLinkManager
     @State private var showOnboarding = false
     @State private var navigateToMeals = false
     @State private var navigateToRoutines = false
+    @State private var navigateToChores = false
+    @State private var siriQuestion: String?
 
     var body: some View {
         Group {
@@ -71,8 +80,11 @@ struct AuthenticatedRootView: View {
             } else {
                 RootView(
                     navigateToMeals: $navigateToMeals,
-                    navigateToRoutines: $navigateToRoutines
+                    navigateToRoutines: $navigateToRoutines,
+                    navigateToChores: $navigateToChores,
+                    siriQuestion: $siriQuestion
                 )
+                .environmentObject(deepLinkManager)
                 .fullScreenCover(isPresented: $showOnboarding) {
                     OnboardingFlowView(isPresented: $showOnboarding) { choice in
                         onboardingState.markOnboardingComplete()
@@ -87,6 +99,15 @@ struct AuthenticatedRootView: View {
                 showOnboarding = true
             }
         }
+        .onChange(of: deepLinkManager.pendingDestination) { _, destination in
+            handleDeepLink(destination)
+        }
+        .onAppear {
+            // Check for pending deep link on appear
+            if let destination = deepLinkManager.pendingDestination {
+                handleDeepLink(destination)
+            }
+        }
     }
 
     private func handleOnboardingChoice(_ choice: OnboardingChoice) {
@@ -96,5 +117,25 @@ struct AuthenticatedRootView: View {
         case .bedtimeRoutine:
             navigateToRoutines = true
         }
+    }
+
+    private func handleDeepLink(_ destination: DeepLinkDestination?) {
+        guard let destination = destination else { return }
+
+        switch destination {
+        case .mealPlanner:
+            navigateToMeals = true
+        case .bedtimeRoutine:
+            navigateToRoutines = true
+        case .chores:
+            navigateToChores = true
+        case .chat(let question):
+            siriQuestion = question
+        case .home, .groceryList, .profile:
+            // These are handled by tab selection in RootView
+            break
+        }
+
+        deepLinkManager.pendingDestination = nil
     }
 }
