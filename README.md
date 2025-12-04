@@ -94,6 +94,23 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Success/Error Feedback** - Real-time messages with auto-dismiss after 3 seconds
 - **Authorization Status** - Checks and displays appropriate UI based on calendar access permissions
 
+### 🏃 Run Mode - Interactive Routine Execution (Step 42)
+- **RoutineRunClient** - Backend API integration for routine run tracking
+- **RoutineRunView** - Step-by-step routine execution with progress
+- **Optimistic Updates** - Immediate UI feedback with error rollback
+- **Streak Tracking** - Consecutive days counter with completion stats
+- **Home Screen Card** - Flame icon with streak count and motivational messages
+- **Completion Celebration** - Animation when routine is completed
+
+### 🛒 Grocery Checklist (Step 43)
+- **GrocerySessionClient** - Session management with start/check/skip/complete/abandon
+- **GroceryChecklistView** - Interactive shopping list with aisle grouping
+- **Check/Uncheck Items** - Optimistic updates with backend sync
+- **Skip Functionality** - Mark items as unavailable/skipped
+- **Pantry Sync** - Checked items auto-added to pantry on completion
+- **Resume Shopping** - Home screen card to continue active session
+- **Auto-Abandon** - Existing sessions auto-abandoned on new start
+
 ### 🚀 Guided Onboarding (Step 40)
 - **4-Step Wizard** - Collects family info on first launch:
   - **Welcome** - Introduction to the app
@@ -565,20 +582,22 @@ In `Info.plist` (if needed):
   - [x] DSEmptyStateView with optional action button
   - [x] Applied to HomeView, ChatView, MealPlannerView, BedtimeRoutineView, ChoresView, SavedArtifactsView
   - [x] Figma plugin updated with state components and preset chips
-- [x] **Step 42: Bedtime Routine Timeline Visualization**
-  - [x] RoutineTimelineView with vertical line and step nodes
-  - [x] TimelineStepCard for individual routine steps
-  - [x] DurationBadgeView showing total/estimated duration
-  - [x] Updated BedtimeRoutineView to use timeline instead of flat list
-  - [x] Figma plugin updated with timeline components
-- [x] **Step 43: Microcopy and Tone Improvements**
-  - [x] Human-centered, agentic button labels ("Plan this week's dinners" vs "Generate Meal Plan")
-  - [x] Friendly empty states ("What's for Dinner?", "Time for Bed", "Share the Load")
-  - [x] Outcome-focused descriptions ("Tell me about your week and I'll plan dinners that fit.")
-  - [x] Consistent save labels ("Save meal plan", "Save routine", "Save chore chart")
-  - [x] Warm loading messages ("Planning your week's dinners…", "Organizing fair chores for everyone…")
-  - [x] HomeView action buttons updated ("Plan meals", "Bedtime help", "Household help")
-  - [x] SavedArtifactsView empty state improved
+- [x] **Step 42: Run Mode - Interactive Routine Execution**
+  - [x] RoutineRunClient for backend API integration
+  - [x] RoutineRunView with step-by-step execution
+  - [x] Progress tracking with optimistic updates
+  - [x] Streak tracking with completion stats
+  - [x] Home screen streak card with gamification
+  - [x] Completion celebration animation
+- [x] **Step 43: Grocery Checklist - Interactive Shopping**
+  - [x] GrocerySessionClient for session management
+  - [x] GroceryChecklistView with aisle grouping
+  - [x] Item check/uncheck with optimistic updates
+  - [x] Skip functionality for unavailable items
+  - [x] Auto-abandon existing sessions on new start
+  - [x] Pantry sync on session completion
+  - [x] Resume shopping from Home screen card
+  - [x] SwiftUI timing fix for fullScreenCover state capture
 - [x] **Step 44: Chat v2 - Streaming + Agent Cards**
   - [x] Unified AssistEvent enum for SSE streaming
   - [x] Token streaming with real-time accumulation in ChatView
