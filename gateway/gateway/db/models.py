@@ -104,3 +104,22 @@ class RoutineRun(Base):
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1-5 star rating
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class GrocerySession(Base):
+    """Tracks a grocery shopping trip with item checklist."""
+    __tablename__ = "grocery_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    artifact_id: Mapped[int | None] = mapped_column(ForeignKey("ai_artifacts.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'in_progress'"))
+    started_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    completed_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    items: Mapped[dict] = mapped_column(JSON, nullable=False)  # [{name, aisle, quantity, unit, checked, checked_at, skipped}]
+    items_total: Mapped[int] = mapped_column(Integer, nullable=False)
+    items_checked: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    auto_add_to_pantry: Mapped[bool] = mapped_column(server_default=text("true"))
+    store_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
