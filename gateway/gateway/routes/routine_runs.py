@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from gateway.auth.jwt_handler import get_current_user
+from gateway.auth.dependencies import get_current_user
 from gateway.store.routine_runs import (
     start_routine_run,
     update_step_progress,
