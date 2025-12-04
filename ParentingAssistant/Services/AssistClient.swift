@@ -5,6 +5,7 @@ struct AssistRequest: Codable {
     let user_id: Int
     let goal: String
     let mode: String?  // Optional: nil for generic agent, "meals"/"chores"/"routines" for specific agents
+    let conversation_id: Int?  // Optional: for multi-turn conversation support
 }
 
 /// High-level client for interacting with the /v1/assist/stream endpoint
@@ -32,6 +33,7 @@ final class AssistClient: ObservableObject {
     ///   - onError: Called if an error occurs
     func streamChat(
         goal: String,
+        conversationId: Int? = nil,
         onToken: @escaping (String) -> Void,
         onFinal: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
@@ -44,7 +46,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: AssistMode.generic  // nil for generic parenting agent
+            mode: AssistMode.generic,  // nil for generic parenting agent
+            conversation_id: conversationId
         )
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
@@ -83,6 +86,7 @@ final class AssistClient: ObservableObject {
     ///   - onError: Called if an error occurs
     func streamChatWithTokens(
         goal: String,
+        conversationId: Int? = nil,
         onToken: @escaping (String) -> Void,
         onFinal: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
@@ -95,7 +99,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: AssistMode.generic  // nil for generic parenting agent (enables true streaming)
+            mode: AssistMode.generic,  // nil for generic parenting agent (enables true streaming)
+            conversation_id: conversationId
         )
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
@@ -134,6 +139,7 @@ final class AssistClient: ObservableObject {
     ///   - onError: Called if an error occurs
     func streamChatWithMeta(
         goal: String,
+        conversationId: Int? = nil,
         onToken: @escaping (String) -> Void,
         onFinal: @escaping (String, [String: Any]?) -> Void,
         onError: @escaping (String) -> Void
@@ -146,7 +152,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: AssistMode.generic  // nil for generic parenting agent
+            mode: AssistMode.generic,  // nil for generic parenting agent
+            conversation_id: conversationId
         )
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
@@ -184,6 +191,7 @@ final class AssistClient: ObservableObject {
     func streamChatWithMode(
         goal: String,
         mode: String?,
+        conversationId: Int? = nil,
         onToken: @escaping (String) -> Void,
         onFinal: @escaping (String, [String: Any]?) -> Void,
         onError: @escaping (String) -> Void
@@ -196,7 +204,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: mode
+            mode: mode,
+            conversation_id: conversationId
         )
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
@@ -238,6 +247,7 @@ final class AssistClient: ObservableObject {
     ///   - completion: Called with the result (success with meal plan or failure with error)
     func generateMealPlan(
         goal: String,
+        conversationId: Int? = nil,
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?, missingGrocery: GroceryList?), Error>) -> Void
     ) {
@@ -249,7 +259,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: AssistMode.meals
+            mode: AssistMode.meals,
+            conversation_id: conversationId
         )
 
         let collectedMeals: [MealPlanDay] = []  // TODO: Parse from backend when available
@@ -341,6 +352,7 @@ final class AssistClient: ObservableObject {
     ///   - completion: Called with the result (success with routine or failure with error)
     func generateBedtimeRoutine(
         goal: String,
+        conversationId: Int? = nil,
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, steps: [RoutineStep], runModeSteps: [RoutineRunStep]), Error>) -> Void
     ) {
@@ -352,7 +364,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: AssistMode.routines
+            mode: AssistMode.routines,
+            conversation_id: conversationId
         )
 
         var collectedSteps: [RoutineStep] = []
@@ -422,6 +435,7 @@ final class AssistClient: ObservableObject {
     ///   - completion: Called with the result (success with schedule or failure with error)
     func generateChoreSchedule(
         goal: String,
+        conversationId: Int? = nil,
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, days: [ChoreScheduleDay], summary: String?), Error>) -> Void
     ) {
@@ -433,7 +447,8 @@ final class AssistClient: ObservableObject {
         let request = AssistRequest(
             user_id: userId,
             goal: goal,
-            mode: AssistMode.chores
+            mode: AssistMode.chores,
+            conversation_id: conversationId
         )
 
         var collectedDays: [ChoreScheduleDay] = []
@@ -501,6 +516,69 @@ final class AssistClient: ObservableObject {
                     hasCompleted = true
                     // Stream complete, return results
                     completion(.success((planText: planText, days: collectedDays, summary: summary)))
+                default:
+                    break
+                }
+            }
+        }
+    }
+    // MARK: - Conversation-Aware Streaming
+
+    /// Stream a chat conversation with full conversation support
+    /// Returns conversation_id for tracking multi-turn conversations
+    /// - Parameters:
+    ///   - goal: The user's question or request
+    ///   - mode: Optional mode hint to force specific agent routing
+    ///   - conversationId: Optional conversation ID to continue existing conversation
+    ///   - onToken: Called for each text token as it's generated
+    ///   - onFinal: Called when complete with response text, meta, and conversation_id
+    ///   - onError: Called if an error occurs
+    func streamChatWithConversation(
+        goal: String,
+        mode: String? = nil,
+        conversationId: Int? = nil,
+        onToken: @escaping (String) -> Void,
+        onFinal: @escaping (String, [String: Any]?, Int?) -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let userId = userId else {
+            onError("Not authenticated")
+            return
+        }
+
+        let request = AssistRequest(
+            user_id: userId,
+            goal: goal,
+            mode: mode,
+            conversation_id: conversationId
+        )
+
+        var returnedConversationId: Int? = conversationId
+
+        sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
+            Task { @MainActor in
+                switch event {
+                case .token(let text):
+                    onToken(text)
+                case .final(let data):
+                    // Extract plan_text, meta, and conversation_id from dictionary
+                    let planText = data["plan_text"] as? String ?? ""
+                    let meta = data["meta"] as? [String: Any]
+                    if let convId = data["conversation_id"] as? Int {
+                        returnedConversationId = convId
+                    }
+                    onFinal(planText, meta, returnedConversationId)
+                case .refusal(let message):
+                    onFinal("I'm not able to help with that. \(message)", nil, returnedConversationId)
+                case .quotaExceeded(let message):
+                    onError(message)
+                case .error(let message):
+                    onError(message)
+                case .unauthorized:
+                    onError("Authentication failed. Please sign in again.")
+                case .done(_):
+                    // Stream complete - conversation_id was already extracted from final event
+                    break
                 default:
                     break
                 }
