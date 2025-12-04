@@ -30,6 +30,12 @@ from gateway.observability.metrics import (
     first_plan_generated_total,
 )
 from gateway.store.profile import get_or_create_profile
+from gateway.store.conversations import (
+    get_or_create_active_conversation,
+    get_conversation,
+    add_message,
+    get_context_messages,
+)
 
 router = APIRouter(tags=["assist"])
 
@@ -65,6 +71,7 @@ class AssistIn(BaseModel):
     goal: str
     mode: str | None = None  # "meals" | "chores" | "routines"
     budget_cents: int | None = None
+    conversation_id: int | None = None  # Optional conversation ID for multi-turn
 
 @router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
 async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)):
@@ -84,6 +91,29 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
     if inp.mode:
         context["mode"] = inp.mode
     budget = inp.budget_cents or int(os.getenv("RUN_BUDGET_CENTS_DEFAULT","10"))
+
+    # Multi-turn conversation handling
+    conversation_id = None
+    conversation_history = []
+    try:
+        if inp.conversation_id:
+            # Use provided conversation if it belongs to user
+            conv = get_conversation(inp.conversation_id, inp.user_id)
+            if conv:
+                conversation_id = conv["id"]
+        if not conversation_id:
+            # Get or create active conversation
+            conv = get_or_create_active_conversation(inp.user_id)
+            conversation_id = conv["id"]
+
+        # Get conversation history for context
+        conversation_history = get_context_messages(conversation_id, inp.user_id)
+        context["conversation_history"] = conversation_history
+        context["conversation_id"] = conversation_id
+    except Exception:
+        # Don't fail request if conversation handling fails
+        import traceback
+        traceback.print_exc()
 
     # Safety precheck
     pc = precheck(inp.mode or "", context.get("profile",{}), inp.goal)
@@ -167,6 +197,18 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         yield json.dumps({"event":"context","data":context})
         await asyncio.sleep(0.05)
 
+        # Store user message in conversation (fire-and-forget)
+        if conversation_id:
+            try:
+                add_message(
+                    conversation_id=conversation_id,
+                    user_id=inp.user_id,
+                    role="user",
+                    content=inp.goal,
+                )
+            except Exception:
+                pass  # Don't fail if message persistence fails
+
         # Step 18: Use agent orchestrator instead of direct planner calls
         orchestrator = ParentingOrchestrator(db)
 
@@ -204,9 +246,23 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
                 "event":"final",
                 "data":{
                     "plan_text": final_text,
-                    "meta": meta
+                    "meta": meta,
+                    "conversation_id": conversation_id
                 }
             })
+
+            # Store assistant message in conversation (fire-and-forget)
+            if conversation_id and final_text:
+                try:
+                    add_message(
+                        conversation_id=conversation_id,
+                        user_id=inp.user_id,
+                        role="assistant",
+                        content=final_text,
+                        intent=mode,
+                    )
+                except Exception:
+                    pass  # Don't fail if message persistence fails
 
             # Update router_instance token counts for metrics tracking
             if result:
@@ -307,5 +363,5 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
             import traceback
             traceback.print_exc()
 
-        yield json.dumps({"event":"done","elapsed_ms": elapsed})
+        yield json.dumps({"event":"done","elapsed_ms": elapsed, "conversation_id": conversation_id})
     return StreamingResponse(event_gen(), media_type="text/event-stream")
