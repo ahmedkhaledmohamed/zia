@@ -10,7 +10,7 @@ from typing import Any, Optional, List
 
 from gateway.db.session import SessionLocal
 from gateway.db.models import Feedback, RunMetric
-from gateway.auth.dependencies import get_current_user_id
+from gateway.auth.dependencies import get_current_user
 from gateway.store.feedback import (
     submit_feedback as store_submit_feedback,
     get_user_feedback_stats,
@@ -107,7 +107,7 @@ def submit_feedback_legacy(inp: FeedbackIn, db: Session = Depends(get_db)):
 async def submit_user_feedback(
     req: FeedbackSubmitRequest,
     db: Session = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
 ):
     """
     Submit feedback on AI-generated content.
@@ -143,7 +143,7 @@ async def submit_user_feedback(
 @router.get("/stats", response_model=FeedbackStatsResponse)
 async def get_feedback_stats(
     db: Session = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
 ):
     """
     Get aggregated feedback statistics for the current user.
@@ -156,7 +156,7 @@ async def get_feedback_stats(
 async def get_artifact_feedback(
     artifact_id: int,
     db: Session = Depends(get_db),
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
 ):
     """
     Check if feedback has been submitted for a specific artifact.
