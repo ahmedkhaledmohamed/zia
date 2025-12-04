@@ -255,6 +255,39 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Beta Cohort Tagging**: Optional `beta_cohort` field in preferences for A/B testing
 - **Production Ready**: Metrics exportable to Grafana for funnel analysis
 
+### 🏃 Run Mode - Routine Run Tracking (Step 42)
+- **RoutineRun Model**: Database schema for tracking interactive routine executions
+  - Links to saved routine artifacts via `artifact_id`
+  - Status tracking: `in_progress`, `completed`, `abandoned`
+  - Step completion counts for progress calculation
+- **API Endpoints**:
+  - `POST /v1/routine-runs/start` - Start new routine run
+  - `POST /v1/routine-runs/{id}/step` - Complete a step
+  - `POST /v1/routine-runs/{id}/complete` - Finish routine
+  - `POST /v1/routine-runs/{id}/abandon` - Cancel routine
+  - `GET /v1/routine-runs/active` - Get current active run
+  - `GET /v1/routine-runs/stats` - Get streak and completion stats
+- **Streak Calculation**: Timezone-aware consecutive day tracking
+- **Stats Aggregation**: Completion rate, total runs, longest streak
+- **Production Ready**: ✅ Deployed and tested on DigitalOcean App Platform
+
+### 🛒 Grocery Checklist - Shopping Sessions (Step 43)
+- **GrocerySession Model**: Database schema for interactive shopping sessions
+  - Items stored as JSONB array with name, aisle, quantity, unit, checked, skipped
+  - Links to meal plan artifacts via `artifact_id`
+  - Auto-add to pantry flag for completion sync
+- **API Endpoints**:
+  - `POST /v1/grocery-sessions/start` - Start shopping session
+  - `POST /v1/grocery-sessions/{id}/check` - Check/uncheck item
+  - `POST /v1/grocery-sessions/{id}/skip` - Skip unavailable item
+  - `POST /v1/grocery-sessions/{id}/complete` - Finish and sync to pantry
+  - `POST /v1/grocery-sessions/{id}/abandon` - Cancel session
+  - `GET /v1/grocery-sessions/active` - Get active session
+  - `GET /v1/grocery-sessions/stats/summary` - Shopping statistics
+- **Pantry Integration**: Checked items auto-added to user's pantry on completion
+- **Session Handling**: Only one active session per user, returns existing session info on conflict
+- **Production Ready**: ✅ Deployed and tested on DigitalOcean App Platform
+
 ### 🛡️ Secrets Management & Deployment Safety
 - **Automated Backup System**: `.do/backup-secrets.sh` script for encrypted secret backups
 - **AES-256 Encryption**: GPG-encrypted backups with passphrase protection
@@ -1010,8 +1043,8 @@ GitHub Actions workflow runs on PR:
 - [x] Step 31: Assistant Personal Memory & Profile-Aware Planning (profile normalization, domain-scoped memories, personalized agents, allergy safety, memory writeback)
 - [x] Automatic Token Refresh (JWT refresh endpoint, iOS background service, seamless re-authentication)
 - [x] Step 40: Guided Onboarding & Beta Cohort Instrumentation (onboarding defaults, Prometheus metrics, completion tracking)
-- [x] Step 42: Bedtime Routine Timeline Visualization (iOS timeline components, Figma plugin update)
-- [x] Step 43: Microcopy and Tone Improvements (human-centered button labels, friendly empty states, agentic voice)
+- [x] Step 42: Run Mode - Routine Run Tracking (routine execution API, streak calculation, progress tracking, completion stats)
+- [x] Step 43: Grocery Checklist - Shopping Sessions (session management API, item check/skip, pantry sync on completion)
 - [x] Step 44: Chat v2 - Streaming + Agent Cards (token streaming in all agents, artifact cards, mission chips, save from chat)
 - [ ] Step 32+: Advanced features (chat history, multi-turn conversations, etc.)
 
