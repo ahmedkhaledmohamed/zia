@@ -5,9 +5,12 @@ Uses a two-phase approach:
 1. Planning: Determine routine type and age appropriateness
 2. RAG: Retrieve relevant routine knowledge
 3. Synthesis: Generate step-by-step routine guidance with variety checking
+
+Enhanced with structured step extraction for Run Mode (Step 42).
 """
 import os
 import json
+import re
 import numpy as np
 from datetime import date
 from typing import Dict, Any, List, AsyncGenerator, Tuple, Optional
@@ -18,6 +21,273 @@ from gateway.agents.routing import run_planner_routed, run_synthesis_routed, cho
 from gateway.agents.llm_runtime import stream_llm_chat
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
+
+
+# Step icon mappings for Run Mode
+STEP_ICON_MAPPINGS = {
+    # Bath/hygiene activities
+    "bath": "drop.fill",
+    "shower": "drop.fill",
+    "brush": "mouth.fill",
+    "teeth": "mouth.fill",
+    "wash": "hands.sparkles.fill",
+    "potty": "toilet.fill",
+    "toilet": "toilet.fill",
+    "diaper": "figure.child",
+
+    # Clothing/changing
+    "pajamas": "tshirt.fill",
+    "pj": "tshirt.fill",
+    "change": "tshirt.fill",
+    "dress": "tshirt.fill",
+    "clothes": "tshirt.fill",
+
+    # Reading/stories
+    "book": "book.fill",
+    "story": "book.fill",
+    "read": "book.fill",
+
+    # Sleep-related
+    "bed": "bed.double.fill",
+    "sleep": "moon.fill",
+    "tuck": "bed.double.fill",
+    "cuddle": "figure.2.and.child.holdinghands",
+    "hug": "figure.2.and.child.holdinghands",
+    "kiss": "heart.fill",
+
+    # Music/sounds
+    "song": "music.note",
+    "lullaby": "music.note",
+    "music": "music.note",
+    "sing": "music.note",
+
+    # Relaxation
+    "breath": "wind",
+    "relax": "sparkles",
+    "calm": "sparkles",
+    "meditation": "brain.head.profile",
+    "stretch": "figure.flexibility",
+
+    # Drinks/snacks
+    "milk": "cup.and.saucer.fill",
+    "drink": "cup.and.saucer.fill",
+    "snack": "fork.knife",
+    "water": "drop.fill",
+
+    # Talking/prayers
+    "talk": "bubble.left.and.bubble.right.fill",
+    "chat": "bubble.left.and.bubble.right.fill",
+    "pray": "hands.sparkles.fill",
+    "prayer": "hands.sparkles.fill",
+
+    # Cleanup
+    "tidy": "sparkles",
+    "clean": "sparkles",
+    "toy": "teddybear.fill",
+
+    # Lights
+    "light": "lightbulb.fill",
+    "lamp": "lamp.desk.fill",
+    "dim": "moon.stars.fill",
+
+    # Timer/countdown
+    "timer": "timer",
+    "countdown": "timer",
+    "minute": "clock.fill",
+}
+
+
+def _get_step_icon(step_title: str) -> str:
+    """
+    Map a step title to an appropriate SF Symbol icon.
+
+    Args:
+        step_title: The title/name of the step
+
+    Returns:
+        SF Symbol name for the step
+    """
+    title_lower = step_title.lower()
+
+    for keyword, icon in STEP_ICON_MAPPINGS.items():
+        if keyword in title_lower:
+            return icon
+
+    # Default icon for unmatched steps
+    return "circle.fill"
+
+
+def _estimate_step_duration(step_title: str, step_description: str = "") -> int:
+    """
+    Estimate duration in minutes for a step based on its content.
+
+    Args:
+        step_title: The title of the step
+        step_description: Optional description text
+
+    Returns:
+        Estimated duration in minutes
+    """
+    combined = f"{step_title} {step_description}".lower()
+
+    # Extract explicit duration mentions
+    time_patterns = [
+        (r"(\d+)\s*(?:min|minute)", 1),  # "5 min" or "5 minutes"
+        (r"(\d+)-(\d+)\s*(?:min|minute)", 2),  # "5-10 minutes" - use midpoint
+    ]
+
+    for pattern, group_type in time_patterns:
+        match = re.search(pattern, combined)
+        if match:
+            if group_type == 1:
+                return int(match.group(1))
+            else:
+                return (int(match.group(1)) + int(match.group(2))) // 2
+
+    # Default durations by activity type
+    if any(word in combined for word in ["bath", "shower"]):
+        return 10
+    if any(word in combined for word in ["book", "story", "read"]):
+        return 10
+    if any(word in combined for word in ["brush", "teeth"]):
+        return 3
+    if any(word in combined for word in ["pajama", "change", "dress"]):
+        return 5
+    if any(word in combined for word in ["song", "lullaby"]):
+        return 5
+    if any(word in combined for word in ["cuddle", "tuck", "hug"]):
+        return 5
+    if any(word in combined for word in ["pray", "prayer", "talk"]):
+        return 5
+    if any(word in combined for word in ["relax", "breath", "calm"]):
+        return 5
+
+    # Default
+    return 5
+
+
+def _extract_steps_from_text(text: str) -> List[Dict[str, Any]]:
+    """
+    Extract structured steps from routine plan text.
+
+    Parses numbered or bulleted steps from the text and returns
+    structured step data for Run Mode.
+
+    Args:
+        text: The full routine plan text
+
+    Returns:
+        List of step dictionaries with:
+        - order: int (0-indexed)
+        - title: str
+        - description: str
+        - icon: str (SF Symbol name)
+        - duration_minutes: int
+    """
+    steps = []
+
+    # Patterns to match step formats
+    patterns = [
+        # "1. Step title: description" or "1. Step title - description"
+        r'^\s*(\d+)[.)\]]\s*[*•-]?\s*\**([^:.\n-]+?)\**\s*[:–-]\s*(.+?)$',
+        # "1. Step title" (no description)
+        r'^\s*(\d+)[.)\]]\s*[*•-]?\s*\**(.+?)\**\s*$',
+        # "• Step title: description" or "- Step title: description"
+        r'^\s*[•*-]\s*\**([^:.\n-]+?)\**\s*[:–-]\s*(.+?)$',
+        # "Step 1: Title" format
+        r'^\s*[Ss]tep\s*(\d+)\s*[:–-]\s*\**(.+?)\**\s*$',
+    ]
+
+    lines = text.split('\n')
+    step_order = 0
+
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+
+        matched = False
+
+        # Try numbered patterns with descriptions
+        match = re.match(patterns[0], line, re.IGNORECASE)
+        if match:
+            title = match.group(2).strip()
+            description = match.group(3).strip()
+            steps.append({
+                "order": step_order,
+                "title": title,
+                "description": description,
+                "icon": _get_step_icon(title),
+                "duration_minutes": _estimate_step_duration(title, description),
+            })
+            step_order += 1
+            matched = True
+            continue
+
+        # Try numbered patterns without descriptions
+        match = re.match(patterns[1], line, re.IGNORECASE)
+        if match:
+            title = match.group(2).strip()
+            # Skip if it looks like a header or intro text
+            if len(title) > 100 or title.lower().startswith(("here", "this", "the", "a ")):
+                continue
+            steps.append({
+                "order": step_order,
+                "title": title,
+                "description": "",
+                "icon": _get_step_icon(title),
+                "duration_minutes": _estimate_step_duration(title, ""),
+            })
+            step_order += 1
+            matched = True
+            continue
+
+        # Try bullet patterns
+        match = re.match(patterns[2], line, re.IGNORECASE)
+        if match:
+            title = match.group(1).strip()
+            description = match.group(2).strip()
+            # Skip if in tips/notes section
+            if any(word in title.lower() for word in ["tip", "note", "remember", "important"]):
+                continue
+            steps.append({
+                "order": step_order,
+                "title": title,
+                "description": description,
+                "icon": _get_step_icon(title),
+                "duration_minutes": _estimate_step_duration(title, description),
+            })
+            step_order += 1
+            continue
+
+        # Try "Step N:" format
+        match = re.match(patterns[3], line, re.IGNORECASE)
+        if match:
+            title = match.group(2).strip()
+            steps.append({
+                "order": step_order,
+                "title": title,
+                "description": "",
+                "icon": _get_step_icon(title),
+                "duration_minutes": _estimate_step_duration(title, ""),
+            })
+            step_order += 1
+            continue
+
+    return steps
+
+
+def _estimate_total_duration(steps: List[Dict[str, Any]]) -> int:
+    """
+    Calculate total estimated duration for all steps.
+
+    Args:
+        steps: List of step dictionaries with duration_minutes
+
+    Returns:
+        Total duration in minutes
+    """
+    return sum(step.get("duration_minutes", 5) for step in steps)
 
 
 class RoutineAgent(BaseAgent):
@@ -299,8 +569,15 @@ Create a helpful routine guide."""
         planning_meta = planning_result.get("meta", {})
         synthesis_meta = synthesis_result.get("meta", {})
 
+        # Extract structured steps for Run Mode (Step 42)
+        routine_text = synthesis_result["text"]
+        steps = _extract_steps_from_text(routine_text)
+        total_duration = _estimate_total_duration(steps)
+
         return {
-            "text": synthesis_result["text"],
+            "text": routine_text,
+            "steps": steps,
+            "total_duration_minutes": total_duration,
             "usage": total_usage,
             "cost_usd": total_cost,
             "meta": {
@@ -315,6 +592,7 @@ Create a helpful routine guide."""
                 "similarity_score": round(similarity_score, 3),
                 "similarity_threshold": SIMILARITY_THRESHOLD,
                 "num_variety_attempts": attempt + 1,
+                "num_steps": len(steps),
             },
         }
 
@@ -498,8 +776,14 @@ Create a helpful routine guide."""
 
         planning_meta = planning_result.get("meta", {})
 
+        # Extract structured steps for Run Mode (Step 42)
+        steps = _extract_steps_from_text(full_text)
+        total_duration = _estimate_total_duration(steps)
+
         yield ("", {
             "text": full_text,
+            "steps": steps,
+            "total_duration_minutes": total_duration,
             "usage": total_usage,
             "cost_usd": total_cost,
             "meta": {
@@ -511,5 +795,6 @@ Create a helpful routine guide."""
                 "planning_cache_hit": planning_meta.get("cache_hit", False),
                 "synthesis_model": model,
                 "streaming": True,
+                "num_steps": len(steps),
             },
         })

@@ -85,3 +85,22 @@ class UserFeedback(Base):
     context: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updated_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class RoutineRun(Base):
+    """Tracks execution of a routine (bedtime, morning, etc.)."""
+    __tablename__ = "routine_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    artifact_id: Mapped[int | None] = mapped_column(ForeignKey("ai_artifacts.id", ondelete="SET NULL"), nullable=True)
+    routine_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'bedtime', 'morning', 'nap'
+    started_at: Mapped[str] = mapped_column(DateTime(timezone=True), nullable=False)
+    completed_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'in_progress'"))
+    steps_completed: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    total_steps: Mapped[int] = mapped_column(Integer, nullable=False)
+    step_times: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # [{step_order, started_at, completed_at, skipped}]
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1-5 star rating
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
