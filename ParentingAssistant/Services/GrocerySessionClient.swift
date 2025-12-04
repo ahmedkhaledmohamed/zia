@@ -1,0 +1,240 @@
+import Foundation
+
+/// Client for managing grocery shopping sessions (Step 43)
+/// Tracks item checking and syncs to pantry on completion
+@MainActor
+final class GrocerySessionClient: ObservableObject {
+    @Published var activeSession: GrocerySession?
+    @Published var isLoading = false
+    @Published var stats: ShoppingStats?
+
+    private var jwt: String? { AppSession.shared.jwt }
+
+    // MARK: - Start Session
+
+    /// Start a new grocery shopping session
+    func startSession(
+        items: [GrocerySessionItem],
+        artifactId: Int? = nil,
+        autoAddToPantry: Bool = true,
+        storeName: String? = nil
+    ) async throws -> GrocerySession {
+        guard let jwt = jwt else {
+            throw NSError(domain: "GrocerySessionClient", code: 401,
+                         userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])
+        }
+
+        isLoading = true
+        defer { isLoading = false }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/start")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        // Build request body
+        var body: [String: Any] = [
+            "items": items.map { [
+                "name": $0.name,
+                "aisle": $0.aisle,
+                "quantity": $0.quantity,
+                "unit": $0.unit
+            ]},
+            "auto_add_to_pantry": autoAddToPantry
+        ]
+        if let artifactId = artifactId {
+            body["artifact_id"] = artifactId
+        }
+        if let storeName = storeName {
+            body["store_name"] = storeName
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse,
+              httpResponse.statusCode == 200 else {
+            // Check for "active session exists" error
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let error = json["error"] as? String,
+               error == "active_session_exists" {
+                throw NSError(domain: "GrocerySessionClient", code: 409,
+                             userInfo: [NSLocalizedDescriptionKey: "You have an active shopping session"])
+            }
+            throw NSError(domain: "GrocerySessionClient", code: 0,
+                         userInfo: [NSLocalizedDescriptionKey: "Failed to start session"])
+        }
+
+        let session = try JSONDecoder().decode(GrocerySession.self, from: data)
+        activeSession = session
+        return session
+    }
+
+    // MARK: - Get Active Session
+
+    /// Fetch the user's currently active grocery session
+    func fetchActiveSession() async throws {
+        guard let jwt = jwt else { return }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/active")
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+        let (data, _) = try await URLSession.shared.data(for: request)
+
+        struct ActiveResponse: Codable {
+            let hasActiveSession: Bool
+            let session: GrocerySession?
+
+            enum CodingKeys: String, CodingKey {
+                case hasActiveSession = "has_active_session"
+                case session
+            }
+        }
+
+        let response = try JSONDecoder().decode(ActiveResponse.self, from: data)
+        activeSession = response.session
+    }
+
+    // MARK: - Check Item
+
+    /// Check or uncheck a grocery item
+    func checkItem(sessionId: Int, itemName: String, checked: Bool = true) async throws {
+        guard let jwt = jwt else { return }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/\(sessionId)/check")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let body: [String: Any] = ["item_name": itemName, "checked": checked]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse,
+              httpResponse.statusCode == 200 else {
+            throw NSError(domain: "GrocerySessionClient", code: 0,
+                         userInfo: [NSLocalizedDescriptionKey: "Failed to check item"])
+        }
+
+        // Update local state from response
+        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let itemsChecked = json["items_checked"] as? Int {
+            activeSession?.itemsChecked = itemsChecked
+        }
+
+        // Update item in local list
+        if let index = activeSession?.items.firstIndex(where: { $0.name.lowercased() == itemName.lowercased() }) {
+            activeSession?.items[index].checked = checked
+            activeSession?.items[index].skipped = false
+        }
+    }
+
+    // MARK: - Skip Item
+
+    /// Mark an item as skipped (not available / decided not to buy)
+    func skipItem(sessionId: Int, itemName: String) async throws {
+        guard let jwt = jwt else { return }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/\(sessionId)/skip")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let body: [String: Any] = ["item_name": itemName]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse,
+              httpResponse.statusCode == 200 else {
+            throw NSError(domain: "GrocerySessionClient", code: 0,
+                         userInfo: [NSLocalizedDescriptionKey: "Failed to skip item"])
+        }
+
+        // Update local state
+        if let index = activeSession?.items.firstIndex(where: { $0.name.lowercased() == itemName.lowercased() }) {
+            activeSession?.items[index].skipped = true
+            activeSession?.items[index].checked = false
+        }
+    }
+
+    // MARK: - Complete Session
+
+    /// Complete a grocery session and sync checked items to pantry
+    /// Returns list of items added to pantry
+    func completeSession(sessionId: Int, notes: String? = nil) async throws -> [String] {
+        guard let jwt = jwt else { return [] }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/\(sessionId)/complete")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        var body: [String: Any] = [:]
+        if let notes = notes { body["notes"] = notes }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse,
+              httpResponse.statusCode == 200 else {
+            throw NSError(domain: "GrocerySessionClient", code: 0,
+                         userInfo: [NSLocalizedDescriptionKey: "Failed to complete session"])
+        }
+
+        // Parse response for pantry items
+        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let itemsAdded = json["items_added_to_pantry"] as? [String] {
+            activeSession = nil
+            return itemsAdded
+        }
+
+        activeSession = nil
+        return []
+    }
+
+    // MARK: - Abandon Session
+
+    /// Abandon a grocery session without completing
+    func abandonSession(sessionId: Int) async throws {
+        guard let jwt = jwt else { return }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/\(sessionId)/abandon")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse,
+              httpResponse.statusCode == 200 else {
+            throw NSError(domain: "GrocerySessionClient", code: 0,
+                         userInfo: [NSLocalizedDescriptionKey: "Failed to abandon session"])
+        }
+
+        activeSession = nil
+    }
+
+    // MARK: - Stats
+
+    /// Fetch shopping statistics
+    func fetchStats(days: Int = 30) async throws {
+        guard let jwt = jwt else { return }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/stats/summary")
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "days", value: "\(days)")]
+
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+        let (data, _) = try await URLSession.shared.data(for: request)
+        stats = try JSONDecoder().decode(ShoppingStats.self, from: data)
+    }
+}

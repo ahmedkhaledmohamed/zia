@@ -20,6 +20,7 @@ struct HomeView: View {
     @StateObject private var dashboardClient = DashboardClient()
     @StateObject private var briefingClient = BriefingClient()
     @StateObject private var routineRunClient = RoutineRunClient()  // Step 42: Streak tracking
+    @StateObject private var grocerySessionClient = GrocerySessionClient()  // Step 43: Active session
 
     // View state
     @State private var viewState: HomeViewState = .loading
@@ -31,6 +32,7 @@ struct HomeView: View {
     @State private var navigateToSaved = false
     @State private var navigateToPantry = false
     @State private var navigateToChat = false
+    @State private var navigateToGrocerySession = false  // Step 43: Resume shopping
     @State private var selectedMission: Mission?
     @State private var selectedArtifactId: Int?
 
@@ -53,6 +55,9 @@ struct HomeView: View {
 
                     // Streak Card (Step 42: Run Mode)
                     streakCard
+
+                    // Active Grocery Session Card (Step 43)
+                    activeGrocerySessionCard
 
                     // Mission chips - quick access to AI workflows
                     missionChipsSection
@@ -104,6 +109,23 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $navigateToChat) {
                 ChatView(initialMission: selectedMission)
+            }
+            .fullScreenCover(isPresented: $navigateToGrocerySession) {
+                if let session = grocerySessionClient.activeSession {
+                    NavigationStack {
+                        GroceryChecklistView(
+                            items: session.items,
+                            artifactId: session.artifactId,
+                            onComplete: {
+                                navigateToGrocerySession = false
+                                // Refresh to clear the card
+                                Task {
+                                    try? await grocerySessionClient.fetchActiveSession()
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -298,6 +320,62 @@ struct HomeView: View {
             return "Two weeks strong!"
         default:
             return "You're a routine champion!"
+        }
+    }
+
+    // MARK: - Active Grocery Session Card (Step 43)
+
+    @ViewBuilder
+    private var activeGrocerySessionCard: some View {
+        if let session = grocerySessionClient.activeSession {
+            Button {
+                navigateToGrocerySession = true
+            } label: {
+                HStack(spacing: DS.Spacing.md) {
+                    // Cart icon with progress ring
+                    ZStack {
+                        Circle()
+                            .stroke(DS.Colors.border, lineWidth: 3)
+                            .frame(width: 48, height: 48)
+
+                        Circle()
+                            .trim(from: 0, to: session.progressPercent / 100)
+                            .stroke(DS.Colors.success, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .frame(width: 48, height: 48)
+                            .rotationEffect(.degrees(-90))
+
+                        Image(systemName: "cart.fill")
+                            .font(.system(size: 20))
+                            .foregroundColor(DS.Colors.primary)
+                    }
+
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        Text("Shopping in Progress")
+                            .font(DS.Typography.labelLarge)
+                            .foregroundColor(DS.Colors.textPrimary)
+
+                        Text("\(session.itemsChecked) of \(session.itemsTotal) items checked")
+                            .font(DS.Typography.caption.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+
+                    Spacer()
+
+                    // Resume button
+                    Text("Resume")
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(DS.Colors.primary)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.xs)
+                        .background(DS.Colors.primary.opacity(0.1))
+                        .cornerRadius(DS.Radius.pill)
+                }
+                .padding(DS.Spacing.md)
+                .background(DS.Colors.surface)
+                .cornerRadius(DS.Radius.md)
+                .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -589,9 +667,10 @@ struct HomeView: View {
         Task {
             viewState = .loading
 
-            // Load briefing and streak stats in parallel with dashboard
+            // Load briefing, streak stats, and active grocery session in parallel with dashboard
             async let briefingTask: () = loadBriefing()
             async let streakTask: () = loadStreakStats()
+            async let groceryTask: () = loadActiveGrocerySession()
 
             do {
                 let summary = try await dashboardClient.fetchTodaySummary()
@@ -609,9 +688,19 @@ struct HomeView: View {
                 }
             }
 
-            // Wait for briefing and streak to complete (don't block dashboard)
+            // Wait for briefing, streak, and grocery to complete (don't block dashboard)
             await briefingTask
             await streakTask
+            await groceryTask
+        }
+    }
+
+    private func loadActiveGrocerySession() async {
+        do {
+            try await grocerySessionClient.fetchActiveSession()
+        } catch {
+            // Silently fail - active session is optional
+            print("Failed to load active grocery session: \(error)")
         }
     }
 

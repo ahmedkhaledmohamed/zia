@@ -9,6 +9,8 @@ struct MealPlannerView: View {
     @StateObject private var feedbackClient = FeedbackClient()
     @EnvironmentObject var notificationManager: NotificationManager
     @State private var showGroceryList = false
+    @State private var showGroceryChecklist = false
+    @State private var groceryChecklistItems: [GrocerySessionItem] = []
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
     @State private var isSaving = false
@@ -297,14 +299,28 @@ struct MealPlannerView: View {
                             .disabled(isGenerating)
                         }
 
-                        // Show grocery list button only if we have grocery data
-                        if let _ = groceryList {
-                            DSButton(
-                                "View Grocery List",
-                                icon: "cart.fill",
-                                style: .secondary
-                            ) {
-                                showGroceryList = true
+                        // Show grocery list buttons only if we have grocery data
+                        if let grocery = groceryList {
+                            HStack(spacing: DS.Spacing.sm) {
+                                DSButton(
+                                    "View List",
+                                    icon: "list.bullet",
+                                    style: .secondary
+                                ) {
+                                    showGroceryList = true
+                                }
+
+                                DSButton(
+                                    "Start Shopping",
+                                    icon: "cart.fill",
+                                    style: .primary
+                                ) {
+                                    // Convert grocery list to session items
+                                    groceryChecklistItems = convertToSessionItems(
+                                        usePantry && missingGroceryList != nil ? missingGroceryList! : grocery
+                                    )
+                                    showGroceryChecklist = true
+                                }
                             }
                         }
 
@@ -369,6 +385,17 @@ struct MealPlannerView: View {
                 }
             )
             .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: $showGroceryChecklist) {
+            NavigationStack {
+                GroceryChecklistView(
+                    items: groceryChecklistItems,
+                    artifactId: nil,
+                    onComplete: {
+                        showGroceryChecklist = false
+                    }
+                )
+            }
         }
         .task {
             try? await feedbackClient.fetchReasonTags()
@@ -644,6 +671,24 @@ struct MealPlannerView: View {
                 print("Failed to submit feedback: \(error)")
             }
         }
+    }
+
+    // MARK: - Grocery Session Helpers
+
+    /// Convert GroceryList to session items for interactive checklist
+    private func convertToSessionItems(_ grocery: GroceryList) -> [GrocerySessionItem] {
+        var items: [GrocerySessionItem] = []
+        for (aisle, itemNames) in grocery.aisles {
+            for name in itemNames {
+                items.append(GrocerySessionItem(
+                    name: name,
+                    aisle: aisle.capitalized,
+                    quantity: 1,
+                    unit: ""
+                ))
+            }
+        }
+        return items
     }
 }
 
