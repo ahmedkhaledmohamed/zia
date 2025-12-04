@@ -80,12 +80,6 @@ struct MealPlannerView: View {
 
                 // Empty state with presets OR content
                 if !hasContent && !isGenerating {
-                    // Feature header
-                    DSFeatureHeader(
-                        title: "Meal Planner",
-                        subtitle: "Tell me about your week and I'll plan dinners that fit."
-                    )
-
                     // Presets section
                     PresetSection(title: "Customize Your Plan") {
                         VStack(alignment: .leading, spacing: DS.Spacing.lg) {
