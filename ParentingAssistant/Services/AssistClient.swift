@@ -273,16 +273,36 @@ final class AssistClient: ObservableObject {
 
                         // Try to parse structured meal data from meta
                         if let meta = data["meta"] as? [String: Any] {
-                            // Parse regular grocery list
+                            // Parse regular grocery list - handle both [String] and [Any] arrays
                             if let groceryData = meta["grocery"] as? [String: Any],
-                               let aisles = groceryData["aisles"] as? [String: [String]] {
-                                collectedGrocery = GroceryList(aisles: aisles)
+                               let aislesRaw = groceryData["aisles"] as? [String: Any] {
+                                var aisles: [String: [String]] = [:]
+                                for (aisle, items) in aislesRaw {
+                                    if let stringItems = items as? [String] {
+                                        aisles[aisle] = stringItems
+                                    } else if let anyItems = items as? [Any] {
+                                        aisles[aisle] = anyItems.compactMap { $0 as? String }
+                                    }
+                                }
+                                if !aisles.isEmpty {
+                                    collectedGrocery = GroceryList(aisles: aisles)
+                                }
                             }
 
                             // Parse pantry-filtered grocery list
                             if let missingGroceryData = meta["missing_grocery"] as? [String: Any],
-                               let aisles = missingGroceryData["aisles"] as? [String: [String]] {
-                                collectedMissingGrocery = GroceryList(aisles: aisles)
+                               let aislesRaw = missingGroceryData["aisles"] as? [String: Any] {
+                                var aisles: [String: [String]] = [:]
+                                for (aisle, items) in aislesRaw {
+                                    if let stringItems = items as? [String] {
+                                        aisles[aisle] = stringItems
+                                    } else if let anyItems = items as? [Any] {
+                                        aisles[aisle] = anyItems.compactMap { $0 as? String }
+                                    }
+                                }
+                                if !aisles.isEmpty {
+                                    collectedMissingGrocery = GroceryList(aisles: aisles)
+                                }
                             }
                         }
 
