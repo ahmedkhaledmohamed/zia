@@ -78,12 +78,6 @@ struct ChoresView: View {
 
                 // Empty state with presets
                 if !hasContent && !isGenerating {
-                    // Feature header
-                    DSFeatureHeader(
-                        title: "Weekly Chore Chart",
-                        subtitle: "Let's share the load fairly across your family."
-                    )
-
                     // Presets section
                     PresetSection(title: "Customize Your Schedule") {
                         VStack(alignment: .leading, spacing: DS.Spacing.lg) {

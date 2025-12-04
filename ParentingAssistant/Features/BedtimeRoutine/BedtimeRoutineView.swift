@@ -83,12 +83,6 @@ struct BedtimeRoutineView: View {
 
                 // Empty state with presets
                 if !hasContent && !isGenerating {
-                    // Feature header
-                    DSFeatureHeader(
-                        title: "Bedtime Routine",
-                        subtitle: "I'll design a calm, age-appropriate wind-down for tonight."
-                    )
-
                     // Presets section
                     PresetSection(title: "Customize Your Routine") {
                         VStack(alignment: .leading, spacing: DS.Spacing.lg) {
