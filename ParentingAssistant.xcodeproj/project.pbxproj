@@ -42,6 +42,8 @@
 		FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03142EDA7DE800248272 /* UsageView.swift */; };
 		FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03172EDA7E0100248272 /* UsageClient.swift */; };
 		FA2D031A2EDA7E2B00248272 /* UsageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03192EDA7E2B00248272 /* UsageModels.swift */; };
+		FA2D031C2EE22A8C00248272 /* ConversationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D031B2EE22A8C00248272 /* ConversationClient.swift */; };
+		FA2D03202EE22AB100248272 /* ConversationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D031F2EE22AB100248272 /* ConversationModels.swift */; };
 		FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */; };
 		FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */; };
 		FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B12EBA51FD00B15D19 /* Notifications.swift */; };
@@ -101,6 +103,8 @@
 		FA2D03142EDA7DE800248272 /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
 		FA2D03172EDA7E0100248272 /* UsageClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageClient.swift; sourceTree = "<group>"; };
 		FA2D03192EDA7E2B00248272 /* UsageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageModels.swift; sourceTree = "<group>"; };
+		FA2D031B2EE22A8C00248272 /* ConversationClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationClient.swift; sourceTree = "<group>"; };
+		FA2D031F2EE22AB100248272 /* ConversationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationModels.swift; sourceTree = "<group>"; };
 		FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		FA8222B12EBA51FD00B15D19 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
@@ -140,7 +144,6 @@
 				0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */,
 				C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */,
 			);
-			name = Onboarding;
 			path = Onboarding;
 			sourceTree = "<group>";
 		};
@@ -189,6 +192,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FA2D031B2EE22A8C00248272 /* ConversationClient.swift */,
 				FA2D03172EDA7E0100248272 /* UsageClient.swift */,
 				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */,
 				FA2D030B2ED6014A00248272 /* TokenRefreshService.swift */,
@@ -214,6 +218,7 @@
 		AA0005000000000000000006 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FA2D031F2EE22AB100248272 /* ConversationModels.swift */,
 				FA2D03192EDA7E2B00248272 /* UsageModels.swift */,
 				FA2D030D2ED8EDB300248272 /* PantryModels.swift */,
 				FA2D03032ED1508E00248272 /* ProfileModels.swift */,
@@ -426,6 +431,7 @@
 				FA8331BE2ECBE6D000560F8C /* ArtifactsModels.swift in Sources */,
 				FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */,
 				AA0001000000000000000003 /* Keychain.swift in Sources */,
+				FA2D03202EE22AB100248272 /* ConversationModels.swift in Sources */,
 				FA8331AE2ECAB70D00560F8C /* ChatView.swift in Sources */,
 				FA8331AF2ECAB70D00560F8C /* MealPlannerView.swift in Sources */,
 				FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */,
@@ -440,6 +446,7 @@
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
 				FA2D03062ED150A300248272 /* ProfileClient.swift in Sources */,
+				FA2D031C2EE22A8C00248272 /* ConversationClient.swift in Sources */,
 				AA0001000000000000000005 /* APIClient.swift in Sources */,
 				AA0001000000000000000006 /* SSEClient.swift in Sources */,
 				FA8331B32ECB8D5A00560F8C /* AssistModels.swift in Sources */,

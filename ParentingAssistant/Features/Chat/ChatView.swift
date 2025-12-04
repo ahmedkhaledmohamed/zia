@@ -208,14 +208,20 @@ struct ChatView: View {
         }
         .navigationTitle("Chat")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $navigateToMeals) {
-            MealPlannerView()
+        .sheet(isPresented: $navigateToMeals) {
+            NavigationStack {
+                MealPlannerView()
+            }
         }
-        .navigationDestination(isPresented: $navigateToRoutines) {
-            BedtimeRoutineView()
+        .sheet(isPresented: $navigateToRoutines) {
+            NavigationStack {
+                BedtimeRoutineView()
+            }
         }
-        .navigationDestination(isPresented: $navigateToChores) {
-            ChoresView()
+        .sheet(isPresented: $navigateToChores) {
+            NavigationStack {
+                ChoresView()
+            }
         }
         .sheet(isPresented: $showFeedbackSheet) {
             if let messageId = feedbackMessageId,
