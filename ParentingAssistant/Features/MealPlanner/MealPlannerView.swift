@@ -9,8 +9,7 @@ struct MealPlannerView: View {
     @StateObject private var feedbackClient = FeedbackClient()
     @EnvironmentObject var notificationManager: NotificationManager
     @State private var showGroceryList = false
-    @State private var showGroceryChecklist = false
-    @State private var groceryChecklistItems: [GrocerySessionItem] = []
+    @State private var groceryChecklistItems: [GrocerySessionItem]? = nil  // nil = hidden, set = show
     @State private var showSavedArtifacts = false
     @State private var isGenerating = false
     @State private var isSaving = false
@@ -309,11 +308,18 @@ struct MealPlannerView: View {
                                     icon: "cart.fill",
                                     style: .primary
                                 ) {
+                                    // Debug: Print grocery list contents
+                                    print("[MealPlannerView] groceryList aisles: \(grocery.aisles)")
+                                    if let missing = missingGroceryList {
+                                        print("[MealPlannerView] missingGroceryList aisles: \(missing.aisles)")
+                                    }
+                                    print("[MealPlannerView] usePantry: \(usePantry)")
+
                                     // Convert grocery list to session items
-                                    groceryChecklistItems = convertToSessionItems(
-                                        usePantry && missingGroceryList != nil ? missingGroceryList! : grocery
-                                    )
-                                    showGroceryChecklist = true
+                                    let sourceList = usePantry && missingGroceryList != nil ? missingGroceryList! : grocery
+                                    let items = convertToSessionItems(sourceList)
+                                    print("[MealPlannerView] Converted to \(items.count) items, setting state...")
+                                    groceryChecklistItems = items
                                 }
                             }
                         }
@@ -380,15 +386,20 @@ struct MealPlannerView: View {
             )
             .presentationDetents([.medium, .large])
         }
-        .fullScreenCover(isPresented: $showGroceryChecklist) {
-            NavigationStack {
-                GroceryChecklistView(
-                    items: groceryChecklistItems,
-                    artifactId: nil,
-                    onComplete: {
-                        showGroceryChecklist = false
-                    }
-                )
+        .fullScreenCover(isPresented: Binding(
+            get: { groceryChecklistItems != nil },
+            set: { if !$0 { groceryChecklistItems = nil } }
+        )) {
+            if let items = groceryChecklistItems {
+                NavigationStack {
+                    GroceryChecklistView(
+                        items: items,
+                        artifactId: nil,
+                        onComplete: {
+                            groceryChecklistItems = nil
+                        }
+                    )
+                }
             }
         }
         .task {

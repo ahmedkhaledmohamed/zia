@@ -51,24 +51,55 @@ final class GrocerySessionClient: ObservableObject {
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        // Debug: Print request body
+        print("[GrocerySessionClient] Sending \(items.count) items to backend")
+        if let bodyString = String(data: request.httpBody!, encoding: .utf8) {
+            print("[GrocerySessionClient] Request body: \(bodyString.prefix(800))")
+        }
+
         let (data, response) = try await URLSession.shared.data(for: request)
+
+        // Debug: Print raw response
+        if let jsonString = String(data: data, encoding: .utf8) {
+            print("[GrocerySessionClient] Raw response: \(jsonString.prefix(500))")
+        }
+
+        // Check for "active session exists" error FIRST (backend returns 200 for this)
+        if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let error = json["error"] as? String,
+           error == "active_session_exists",
+           let activeSessionData = json["active_session"] as? [String: Any],
+           let sessionId = activeSessionData["id"] as? Int {
+            // Abandon the old session
+            print("[GrocerySessionClient] >>> Found existing session \(sessionId), abandoning it...")
+            do {
+                try await abandonSession(sessionId: sessionId)
+                print("[GrocerySessionClient] >>> Abandon succeeded, retrying...")
+            } catch {
+                print("[GrocerySessionClient] >>> Abandon failed: \(error)")
+                throw error
+            }
+            // Retry starting a new session
+            print("[GrocerySessionClient] >>> Creating new session with \(items.count) items...")
+            return try await startSession(items: items, artifactId: artifactId, autoAddToPantry: autoAddToPantry, storeName: storeName)
+        }
 
         guard let httpResponse = response as? HTTPURLResponse,
               httpResponse.statusCode == 200 else {
-            // Check for "active session exists" error
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let error = json["error"] as? String,
-               error == "active_session_exists" {
-                throw NSError(domain: "GrocerySessionClient", code: 409,
-                             userInfo: [NSLocalizedDescriptionKey: "You have an active shopping session"])
-            }
-            throw NSError(domain: "GrocerySessionClient", code: 0,
-                         userInfo: [NSLocalizedDescriptionKey: "Failed to start session"])
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            throw NSError(domain: "GrocerySessionClient", code: statusCode,
+                         userInfo: [NSLocalizedDescriptionKey: "Failed to start session (HTTP \(statusCode))"])
         }
 
-        let session = try JSONDecoder().decode(GrocerySession.self, from: data)
-        activeSession = session
-        return session
+        do {
+            let session = try JSONDecoder().decode(GrocerySession.self, from: data)
+            print("[GrocerySessionClient] Decoded session with \(session.items.count) items")
+            activeSession = session
+            return session
+        } catch {
+            print("[GrocerySessionClient] Decode error: \(error)")
+            throw error
+        }
     }
 
     // MARK: - Get Active Session
