@@ -27,7 +27,9 @@
 		AA0001000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* Assets.xcassets */; };
 		B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB054DD113E189E1CA6CC097 /* CalendarManager.swift */; };
 		C88ED450C7B8B585AE452DD1 /* BriefingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */; };
+		EACF069AC54B1C15B7EE5AFA /* RoutineRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F339773CF97C9427E4814FB6 /* RoutineRunView.swift */; };
 		EDFF4A274AC2065409350F8B /* FeedbackClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */; };
+		F15F3A9098805AAF0FF16E9D /* RoutineRunClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34DB955FB0195D3027C90E18 /* RoutineRunClient.swift */; };
 		FA2D03042ED1508E00248272 /* ProfileModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03032ED1508E00248272 /* ProfileModels.swift */; };
 		FA2D03062ED150A300248272 /* ProfileClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03052ED150A300248272 /* ProfileClient.swift */; };
 		FA2D03082ED150B700248272 /* HouseholdProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03072ED150B700248272 /* HouseholdProfileView.swift */; };
@@ -63,6 +65,7 @@
 		026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
 		1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingDetailView.swift; sourceTree = "<group>"; };
+		34DB955FB0195D3027C90E18 /* RoutineRunClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutineRunClient.swift; sourceTree = "<group>"; };
 		5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
 		7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeedbackClient.swift; sourceTree = "<group>"; };
 		A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardClient.swift; sourceTree = "<group>"; };
@@ -83,6 +86,7 @@
 		B05E2E377498BA875F29EFE4 /* BriefingClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingClient.swift; sourceTree = "<group>"; };
 		C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingViewModel.swift; sourceTree = "<group>"; };
 		DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutineTimelineView.swift; sourceTree = "<group>"; };
+		F339773CF97C9427E4814FB6 /* RoutineRunView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutineRunView.swift; sourceTree = "<group>"; };
 		FA2D03032ED1508E00248272 /* ProfileModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileModels.swift; sourceTree = "<group>"; };
 		FA2D03052ED150A300248272 /* ProfileClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileClient.swift; sourceTree = "<group>"; };
 		FA2D03072ED150B700248272 /* HouseholdProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdProfileView.swift; sourceTree = "<group>"; };
@@ -197,6 +201,7 @@
 				A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */,
 				B05E2E377498BA875F29EFE4 /* BriefingClient.swift */,
 				7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */,
+				34DB955FB0195D3027C90E18 /* RoutineRunClient.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -292,6 +297,7 @@
 			children = (
 				FA8331A62ECAB70D00560F8C /* BedtimeRoutineView.swift */,
 				DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */,
+				F339773CF97C9427E4814FB6 /* RoutineRunView.swift */,
 			);
 			path = BedtimeRoutine;
 			sourceTree = "<group>";
@@ -456,6 +462,8 @@
 				C88ED450C7B8B585AE452DD1 /* BriefingDetailView.swift in Sources */,
 				308032647F077DA44EDFA41F /* BriefingClient.swift in Sources */,
 				EDFF4A274AC2065409350F8B /* FeedbackClient.swift in Sources */,
+				F15F3A9098805AAF0FF16E9D /* RoutineRunClient.swift in Sources */,
+				EACF069AC54B1C15B7EE5AFA /* RoutineRunView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

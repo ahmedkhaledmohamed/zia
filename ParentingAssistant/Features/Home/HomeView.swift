@@ -19,6 +19,7 @@ struct HomeView: View {
     // Dashboard client
     @StateObject private var dashboardClient = DashboardClient()
     @StateObject private var briefingClient = BriefingClient()
+    @StateObject private var routineRunClient = RoutineRunClient()  // Step 42: Streak tracking
 
     // View state
     @State private var viewState: HomeViewState = .loading
@@ -49,6 +50,9 @@ struct HomeView: View {
 
                     // Daily Briefing Card (if loaded)
                     briefingCard
+
+                    // Streak Card (Step 42: Run Mode)
+                    streakCard
 
                     // Mission chips - quick access to AI workflows
                     missionChipsSection
@@ -224,6 +228,77 @@ struct HomeView: View {
         .padding(.vertical, 4)
         .background(DS.Colors.background)
         .cornerRadius(DS.Radius.sm)
+    }
+
+    // MARK: - Streak Card (Step 42)
+
+    @ViewBuilder
+    private var streakCard: some View {
+        if let stats = routineRunClient.stats, stats.currentStreak > 0 {
+            HStack(spacing: DS.Spacing.md) {
+                // Streak flame icon
+                ZStack {
+                    Circle()
+                        .fill(Color.orange.opacity(0.15))
+                        .frame(width: 48, height: 48)
+
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(.orange)
+                }
+
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    HStack(spacing: DS.Spacing.xs) {
+                        Text("\(stats.currentStreak) Day Streak!")
+                            .font(DS.Typography.titleSmall)
+                            .foregroundColor(DS.Colors.textPrimary)
+
+                        if stats.currentStreak >= 7 {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 12))
+                                .foregroundColor(.yellow)
+                        }
+                    }
+
+                    Text(streakMessage(for: stats.currentStreak))
+                        .font(DS.Typography.caption.font)
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+
+                Spacer()
+
+                // Completion rate badge
+                VStack(spacing: 2) {
+                    Text("\(Int(stats.completionRate))%")
+                        .font(DS.Typography.titleSmall)
+                        .foregroundColor(DS.Colors.primary)
+                    Text("Complete")
+                        .font(.system(size: 10))
+                        .foregroundColor(DS.Colors.textTertiary)
+                }
+            }
+            .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+        }
+    }
+
+    private func streakMessage(for streak: Int) -> String {
+        switch streak {
+        case 1:
+            return "Great start! Keep it going!"
+        case 2...3:
+            return "You're building momentum!"
+        case 4...6:
+            return "Fantastic consistency!"
+        case 7...13:
+            return "One whole week! Amazing!"
+        case 14...29:
+            return "Two weeks strong!"
+        default:
+            return "You're a routine champion!"
+        }
     }
 
     private var greetingText: String {
@@ -514,8 +589,9 @@ struct HomeView: View {
         Task {
             viewState = .loading
 
-            // Load briefing in parallel with dashboard
+            // Load briefing and streak stats in parallel with dashboard
             async let briefingTask: () = loadBriefing()
+            async let streakTask: () = loadStreakStats()
 
             do {
                 let summary = try await dashboardClient.fetchTodaySummary()
@@ -533,8 +609,18 @@ struct HomeView: View {
                 }
             }
 
-            // Wait for briefing to complete (don't block dashboard)
+            // Wait for briefing and streak to complete (don't block dashboard)
             await briefingTask
+            await streakTask
+        }
+    }
+
+    private func loadStreakStats() async {
+        do {
+            try await routineRunClient.fetchStats()
+        } catch {
+            // Silently fail - streak is optional enhancement
+            print("Failed to load streak stats: \(error)")
         }
     }
 
