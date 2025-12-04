@@ -92,6 +92,11 @@ struct ChatView: View {
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
     @StateObject private var feedbackClient = FeedbackClient()
+    @StateObject private var conversationClient = ConversationClient()
+
+    // Multi-turn conversation state
+    @State private var currentConversationId: Int?
+    @State private var isLoadingHistory = false
 
     // Save state for artifact cards
     @State private var isSaving = false
@@ -203,14 +208,20 @@ struct ChatView: View {
         }
         .navigationTitle("Chat")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $navigateToMeals) {
-            MealPlannerView()
+        .sheet(isPresented: $navigateToMeals) {
+            NavigationStack {
+                MealPlannerView()
+            }
         }
-        .navigationDestination(isPresented: $navigateToRoutines) {
-            BedtimeRoutineView()
+        .sheet(isPresented: $navigateToRoutines) {
+            NavigationStack {
+                BedtimeRoutineView()
+            }
         }
-        .navigationDestination(isPresented: $navigateToChores) {
-            ChoresView()
+        .sheet(isPresented: $navigateToChores) {
+            NavigationStack {
+                ChoresView()
+            }
         }
         .sheet(isPresented: $showFeedbackSheet) {
             if let messageId = feedbackMessageId,
@@ -234,6 +245,9 @@ struct ChatView: View {
         .task {
             // Fetch reason tags on view appear
             try? await feedbackClient.fetchReasonTags()
+
+            // Load active conversation and history
+            await loadActiveConversation()
         }
         .onAppear {
             // Process initial mission from Home if present
@@ -336,6 +350,46 @@ struct ChatView: View {
         }
     }
 
+    // MARK: - Load Active Conversation
+
+    private func loadActiveConversation() async {
+        guard !isLoadingHistory else { return }
+        isLoadingHistory = true
+
+        do {
+            // Get or create active conversation
+            let conversation = try await conversationClient.getActiveConversation()
+            currentConversationId = conversation.id
+
+            // Load message history if conversation has messages
+            if conversation.messageCount > 0 {
+                let historyMessages = try await conversationClient.getMessages(
+                    conversationId: conversation.id,
+                    limit: 20  // Load last 20 messages
+                )
+
+                // Convert to ChatMessage format (skip welcome message if we have history)
+                if !historyMessages.isEmpty {
+                    let chatMessages = historyMessages.map { msg in
+                        ChatMessage(
+                            text: msg.content,
+                            role: msg.role == "user" ? .user : .assistant,
+                            timestamp: msg.createdAt ?? Date(),
+                            isStreaming: false
+                        )
+                    }
+                    messages = chatMessages
+                    showQuickActions = false
+                }
+            }
+        } catch {
+            // Silent failure - start fresh conversation
+            print("Failed to load conversation: \(error)")
+        }
+
+        isLoadingHistory = false
+    }
+
     // MARK: - Send Mission
 
     private func sendMission(_ mission: Mission) {
@@ -362,9 +416,10 @@ struct ChatView: View {
         streamingMessageId = nil
         errorMessage = nil
 
-        assistClient.streamChatWithMode(
+        assistClient.streamChatWithConversation(
             goal: goal,
             mode: mode,
+            conversationId: currentConversationId,
             onToken: { token in
                 if let streamId = streamingMessageId,
                    let index = messages.firstIndex(where: { $0.id == streamId }) {
@@ -382,7 +437,12 @@ struct ChatView: View {
                     streamingMessageId = newMessageId
                 }
             },
-            onFinal: { responseText, meta in
+            onFinal: { responseText, meta, conversationId in
+                // Update conversation ID if returned
+                if let convId = conversationId {
+                    currentConversationId = convId
+                }
+
                 // Extract run_id from meta if present
                 let runId = meta?["run_id"] as? Int
 
@@ -446,76 +506,8 @@ struct ChatView: View {
         messages.append(userMessage)
         messageText = ""
 
-        // Start loading state
-        isLoading = true
-        streamingMessageId = nil
-        errorMessage = nil
-
-        // Stream response with full meta support
-        assistClient.streamChatWithMeta(
-            goal: userGoal,
-            onToken: { token in
-                if let streamId = streamingMessageId,
-                   let index = messages.firstIndex(where: { $0.id == streamId }) {
-                    messages[index].text += token
-                } else {
-                    let newMessageId = UUID()
-                    let streamingMessage = ChatMessage(
-                        id: newMessageId,
-                        text: token,
-                        role: .assistant,
-                        timestamp: Date(),
-                        isStreaming: true
-                    )
-                    messages.append(streamingMessage)
-                    streamingMessageId = newMessageId
-                }
-            },
-            onFinal: { responseText, meta in
-                // Extract run_id from meta if present
-                let runId = meta?["run_id"] as? Int
-
-                if let streamId = streamingMessageId,
-                   let index = messages.firstIndex(where: { $0.id == streamId }) {
-                    messages[index].text = responseText
-                    messages[index].isStreaming = false
-                    messages[index].meta = meta
-                    messages[index].runId = runId
-
-                    // Parse artifact from meta if present
-                    if let artifact = parseArtifact(from: meta) {
-                        messages[index].artifactSummary = artifact
-                    }
-                } else {
-                    var assistantMessage = ChatMessage(
-                        text: responseText,
-                        role: .assistant,
-                        timestamp: Date(),
-                        meta: meta,
-                        runId: runId
-                    )
-                    if let artifact = parseArtifact(from: meta) {
-                        assistantMessage.artifactSummary = artifact
-                    }
-                    messages.append(assistantMessage)
-                }
-                isLoading = false
-                streamingMessageId = nil
-            },
-            onError: { error in
-                if let streamId = streamingMessageId {
-                    messages.removeAll { $0.id == streamId }
-                }
-                let errorMsg = ChatMessage(
-                    text: "I'm sorry, something went wrong. \(error)",
-                    role: .assistant,
-                    timestamp: Date()
-                )
-                messages.append(errorMsg)
-                isLoading = false
-                streamingMessageId = nil
-            }
-        )
+        // Use streamWithMode with nil mode for generic agent with conversation support
+        streamWithMode(goal: userGoal, mode: nil)
     }
 
     // MARK: - Parse Artifact from Meta
