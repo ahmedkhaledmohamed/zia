@@ -123,3 +123,34 @@ class GrocerySession(Base):
     store_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class Conversation(Base):
+    """A chat conversation/session for multi-turn memory."""
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'active'"))
+    message_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    last_message_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    extra_data: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)  # Column named 'metadata' in DB
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class ConversationMessage(Base):
+    """A message in a conversation."""
+    __tablename__ = "conversation_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)  # 'user', 'assistant'
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True)
+    artifact_id: Mapped[int | None] = mapped_column(ForeignKey("ai_artifacts.id", ondelete="SET NULL"), nullable=True)
+    extra_data: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)  # Column named 'metadata' in DB
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

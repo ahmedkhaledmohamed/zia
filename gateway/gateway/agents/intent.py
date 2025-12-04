@@ -17,7 +17,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
 
     Args:
         prompt: User's natural language request
-        context: Optional context (mode, household info, etc.)
+        context: Optional context (mode, household info, conversation_history, etc.)
 
     Returns:
         One of: "meal_planning", "routines", "chores", "generic"
@@ -36,6 +36,12 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         elif mode == "briefing":
             return "briefing"
         # Otherwise fall through to keyword matching
+
+    # Check for follow-up patterns - use previous intent from conversation history
+    if context and "conversation_history" in context:
+        prev_intent = _get_previous_intent(context["conversation_history"])
+        if prev_intent and _is_followup_prompt(prompt_lower):
+            return prev_intent
 
     # Briefing keywords (check first as it's specific)
     briefing_keywords = [
@@ -71,6 +77,72 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
 
     # Default to generic
     return "generic"
+
+
+def _get_previous_intent(conversation_history: list) -> Optional[Intent]:
+    """
+    Extract the most recent intent from conversation history.
+
+    Looks at assistant messages for the intent field.
+
+    Args:
+        conversation_history: List of message dicts with role, content, intent
+
+    Returns:
+        Most recent intent or None
+    """
+    if not conversation_history:
+        return None
+
+    # Look through messages in reverse order for assistant message with intent
+    for msg in reversed(conversation_history):
+        if msg.get("role") == "assistant" and msg.get("intent"):
+            intent = msg["intent"]
+            # Validate intent is one of our known types
+            if intent in ("meal_planning", "routines", "chores", "briefing", "generic"):
+                return intent
+    return None
+
+
+def _is_followup_prompt(prompt_lower: str) -> bool:
+    """
+    Check if a prompt appears to be a follow-up to a previous conversation.
+
+    Follow-up prompts typically:
+    - Reference "it", "that", "them", "this" without clear context
+    - Use phrases like "sounds good", "add more", "what else"
+    - Are short confirmations or modifications
+
+    Args:
+        prompt_lower: Lowercase user prompt
+
+    Returns:
+        True if prompt appears to be a follow-up
+    """
+    # Short prompts with pronouns are likely follow-ups
+    followup_patterns = [
+        # Confirmations
+        "sounds good", "perfect", "that works", "looks good", "great",
+        "yes", "ok", "okay", "sure", "yep",
+        # Modifications
+        "add more", "one more", "another", "what else", "any other",
+        "change", "modify", "update", "swap", "replace",
+        # References to previous content
+        "can you", "could you", "what about", "how about",
+        "tell me more", "more details", "explain",
+    ]
+
+    if any(pattern in prompt_lower for pattern in followup_patterns):
+        return True
+
+    # Check for short prompts with pronouns (likely follow-ups)
+    words = prompt_lower.split()
+    if len(words) <= 5:
+        pronouns = ["it", "that", "them", "this", "those", "these"]
+        if any(pronoun in words for pronoun in pronouns):
+            return True
+
+    return False
 
 
 def classify_intent_with_llm(prompt: str, context: Optional[Dict[str, Any]] = None) -> Intent:
