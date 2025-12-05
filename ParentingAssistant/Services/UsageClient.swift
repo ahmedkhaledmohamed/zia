@@ -17,7 +17,7 @@ class UsageClient: ObservableObject {
         let userId = AppSession.shared.userId
         let jwt = AppSession.shared.jwt
 
-        guard let userId = userId else {
+        guard userId != nil else {
             throw NSError(domain: "UsageClient", code: 401,
                          userInfo: [NSLocalizedDescriptionKey: "User not authenticated"])
         }
@@ -76,7 +76,7 @@ class UsageClient: ObservableObject {
         let userId = AppSession.shared.userId
         let jwt = AppSession.shared.jwt
 
-        guard let userId = userId else {
+        guard userId != nil else {
             throw NSError(domain: "UsageClient", code: 401,
                          userInfo: [NSLocalizedDescriptionKey: "User not authenticated"])
         }
@@ -136,7 +136,7 @@ class UsageClient: ObservableObject {
         let userId = AppSession.shared.userId
         let jwt = AppSession.shared.jwt
 
-        guard let userId = userId else {
+        guard userId != nil else {
             throw NSError(domain: "UsageClient", code: 401,
                          userInfo: [NSLocalizedDescriptionKey: "User not authenticated"])
         }

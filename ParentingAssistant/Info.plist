@@ -29,6 +29,19 @@
 	</dict>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Parenting Assistant would like to add meal plans, bedtime routines, and chore schedules to your calendar to help you stay organized.</string>
+	<key>NSSiriUsageDescription</key>
+	<string>Parenting Assistant uses Siri to help you check dinner plans, get daily briefings, and start routines hands-free.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.ParentingAssistant.ParentingAssistantiOS</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>parenting-assistant</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

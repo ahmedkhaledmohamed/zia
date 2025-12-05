@@ -129,6 +129,16 @@ struct ProfileView: View {
                                     DSSettingsRowChevron()
                                 }
                             }
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Siri Voice Commands
+                            NavigationLink(destination: SiriTipsView()) {
+                                DSSettingsRow(icon: "waveform.circle.fill", title: "Siri Voice Commands") {
+                                    DSSettingsRowChevron()
+                                }
+                            }
                         }
                     }
 

@@ -22,8 +22,8 @@ final class AppSession: ObservableObject {
         self.userId = userId
         self.jwt = jwt
         self.isAuthenticated = true
-        Keychain.set(Data("\(userId)".utf8), for: "userId")
-        Keychain.set(Data(jwt.utf8), for: "jwt")
+        _ = Keychain.set(Data("\(userId)".utf8), for: "userId")
+        _ = Keychain.set(Data(jwt.utf8), for: "jwt")
     }
 
     func signOut() {

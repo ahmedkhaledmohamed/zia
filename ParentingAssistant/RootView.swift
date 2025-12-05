@@ -4,30 +4,38 @@ import SwiftUI
 /// Contains 3 tabs: Home, Chat, and Profile
 struct RootView: View {
     @State private var selectedTab = 0  // Start on Home tab
+    @EnvironmentObject var deepLinkManager: DeepLinkManager
 
-    // Navigation bindings from onboarding handoff
+    // Navigation bindings from onboarding handoff and Siri
     @Binding var navigateToMeals: Bool
     @Binding var navigateToRoutines: Bool
+    @Binding var navigateToChores: Bool
+    @Binding var siriQuestion: String?
 
     // Default initializer for previews and non-onboarding use
     init(navigateToMeals: Binding<Bool> = .constant(false),
-         navigateToRoutines: Binding<Bool> = .constant(false)) {
+         navigateToRoutines: Binding<Bool> = .constant(false),
+         navigateToChores: Binding<Bool> = .constant(false),
+         siriQuestion: Binding<String?> = .constant(nil)) {
         self._navigateToMeals = navigateToMeals
         self._navigateToRoutines = navigateToRoutines
+        self._navigateToChores = navigateToChores
+        self._siriQuestion = siriQuestion
     }
 
     var body: some View {
         TabView(selection: $selectedTab) {
             HomeView(
                 navigateToMeals: $navigateToMeals,
-                navigateToRoutines: $navigateToRoutines
+                navigateToRoutines: $navigateToRoutines,
+                navigateToChores: $navigateToChores
             )
                 .tabItem {
                     Label("Home", systemImage: "house.fill")
                 }
                 .tag(0)
 
-            ChatView()
+            ChatView(siriQuestion: siriQuestion)
                 .tabItem {
                     Label("Chat", systemImage: "bubble.left.fill")
                 }
@@ -40,9 +48,45 @@ struct RootView: View {
                 .tag(2)
         }
         .tint(DS.Colors.primary)
+        .onChange(of: siriQuestion) { _, question in
+            // Switch to Chat tab when a Siri question comes in
+            if question != nil {
+                selectedTab = 1
+            }
+        }
+        .onChange(of: deepLinkManager.pendingDestination) { _, destination in
+            handleTabDeepLink(destination)
+        }
+        .onAppear {
+            // Handle any pending deep link on appear
+            if let destination = deepLinkManager.pendingDestination {
+                handleTabDeepLink(destination)
+            }
+        }
+    }
+
+    private func handleTabDeepLink(_ destination: DeepLinkDestination?) {
+        guard let destination = destination else { return }
+
+        switch destination {
+        case .home:
+            selectedTab = 0
+        case .chat:
+            selectedTab = 1
+        case .profile:
+            selectedTab = 2
+        case .groceryList:
+            // Navigate to home then open grocery list
+            selectedTab = 0
+            navigateToMeals = true
+        default:
+            // Other destinations are handled by AuthenticatedRootView
+            break
+        }
     }
 }
 
 #Preview {
     RootView()
+        .environmentObject(DeepLinkManager.shared)
 }

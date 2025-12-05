@@ -368,7 +368,7 @@ final class AssistClient: ObservableObject {
             conversation_id: conversationId
         )
 
-        var collectedSteps: [RoutineStep] = []
+        let collectedSteps: [RoutineStep] = []
         var runModeSteps: [RoutineRunStep] = []
         var planText = ""
         var hasCompleted = false  // Prevent double-completion

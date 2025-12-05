@@ -28,16 +28,16 @@ class CalendarManager: ObservableObject {
     func requestAccessIfNeeded() async -> Bool {
         // Check current status first
         authorizationStatus = EKEventStore.authorizationStatus(for: .event)
-        isAuthorized = authorizationStatus == .authorized
+        isAuthorized = authorizationStatus == .fullAccess
 
         // If already determined, return current state
         if authorizationStatus != .notDetermined {
             return isAuthorized
         }
 
-        // Request access
+        // Request full access for iOS 17+
         do {
-            let granted = try await eventStore.requestAccess(to: .event)
+            let granted = try await eventStore.requestFullAccessToEvents()
             authorizationStatus = EKEventStore.authorizationStatus(for: .event)
             isAuthorized = granted
             return granted
@@ -50,7 +50,7 @@ class CalendarManager: ObservableObject {
     /// Check current authorization status
     func checkAuthorizationStatus() {
         authorizationStatus = EKEventStore.authorizationStatus(for: .event)
-        isAuthorized = authorizationStatus == .authorized
+        isAuthorized = authorizationStatus == .fullAccess
     }
 
     // MARK: - Event Creation
