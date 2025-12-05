@@ -86,7 +86,8 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
     elif inp.mode:
         domains = [inp.mode]
 
-    context = build_context(db=db, user_id=inp.user_id, domains=domains)
+    # Step 44: Pass prompt to context builder for temporal interpretation
+    context = build_context(db=db, user_id=inp.user_id, domains=domains, prompt=inp.goal)
     # Add mode to context for intent classification
     if inp.mode:
         context["mode"] = inp.mode

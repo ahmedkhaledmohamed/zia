@@ -21,6 +21,7 @@ from gateway.agents.routing import run_planner_routed, run_synthesis_routed, cho
 from gateway.agents.llm_runtime import stream_llm_chat
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
+from gateway.services.time_context import build_time_hints_for_routines
 
 
 # Step icon mappings for Run Mode
@@ -396,6 +397,11 @@ class RoutineAgent(BaseAgent):
                 if val.get("avoid", False) and activity:
                     avoid_activities.append(activity)
 
+        # Step 44: Extract time context for time-aware routine planning
+        time_ctx = context.get("time", {})
+        time_hints = build_time_hints_for_routines(time_ctx)
+        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
+
         # Phase 1: Planning - determine routine type and requirements
         planning_system = """You are a routine planning assistant.
 Analyze the user's request and determine what type of routine they need.
@@ -407,8 +413,10 @@ Return ONLY a JSON object with this structure:
     "search_query": "brief search terms for routine knowledge"
 }"""
 
-        # Step 31: Build planning prompt with personalization context
+        # Step 31 + Step 44: Build planning prompt with personalization and time context
         planning_user = f"""User request: {prompt}
+
+{time_aware_prompt}
 
 Children ages: {child_ages if child_ages else "not specified"}
 Bedtime schedule:
@@ -506,8 +514,17 @@ IMPORTANT: {variety_emphasis}"""
             # Build knowledge string outside f-string to avoid backslash issue
             knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
-            # Step 31: Build synthesis prompt with full personalization
+            # Step 31 + Step 44: Build synthesis prompt with full personalization and time context
+            time_of_day = time_ctx.get("time_of_day", {})
+            day_type = time_ctx.get("day_type", {})
+            user_schedule = time_ctx.get("user_schedule", {})
+            bedtime_countdown = user_schedule.get("bedtime", {})
+
             synthesis_user = f"""Today's date: {today}
+Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
+Day type: {day_type.get('day_label', '')}
+
+{time_aware_prompt}
 
 User request: {prompt}
 
@@ -518,6 +535,7 @@ Schedule context:
 - Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
 - Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
 - Wind-down time: {wind_down_minutes} minutes before bedtime
+- Minutes until bedtime: {bedtime_countdown.get('minutes_until_bedtime', 'unknown')}
 
 Activity preferences from history:
 - Soothing activities that helped: {soothing_activities[:3] if soothing_activities else "none"}
@@ -529,7 +547,8 @@ IMPORTANT:
 1. Design routine to finish by the target bedtime
 2. Include {wind_down_minutes} minutes of wind-down activities before sleep
 3. Prefer soothing activities that have worked before
-4. AVOID known trigger activities or dislikes{variety_note}
+4. AVOID known trigger activities or dislikes
+5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){variety_note}
 
 Create a helpful routine guide."""
 
@@ -645,6 +664,11 @@ Create a helpful routine guide."""
                 if val.get("avoid", False) and activity:
                     avoid_activities.append(activity)
 
+        # Step 44: Extract time context for time-aware routine planning (streaming)
+        time_ctx = context.get("time", {})
+        time_hints = build_time_hints_for_routines(time_ctx)
+        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
+
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a routine planning assistant.
 Analyze the user's request and determine what type of routine they need.
@@ -657,6 +681,8 @@ Return ONLY a JSON object with this structure:
 }"""
 
         planning_user = f"""User request: {prompt}
+
+{time_aware_prompt}
 
 Children ages: {child_ages if child_ages else "not specified"}
 Bedtime schedule:
@@ -718,7 +744,17 @@ Keep it age-appropriate, calm, and screen-free."""
 
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
+        # Step 44: Add time context to streaming synthesis
+        time_of_day = time_ctx.get("time_of_day", {})
+        day_type = time_ctx.get("day_type", {})
+        user_schedule = time_ctx.get("user_schedule", {})
+        bedtime_countdown = user_schedule.get("bedtime", {})
+
         synthesis_user = f"""Today's date: {today}
+Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
+Day type: {day_type.get('day_label', '')}
+
+{time_aware_prompt}
 
 User request: {prompt}
 
@@ -729,6 +765,7 @@ Schedule context:
 - Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
 - Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
 - Wind-down time: {wind_down_minutes} minutes before bedtime
+- Minutes until bedtime: {bedtime_countdown.get('minutes_until_bedtime', 'unknown')}
 
 Activity preferences from history:
 - Soothing activities that helped: {soothing_activities[:3] if soothing_activities else "none"}
@@ -741,6 +778,7 @@ IMPORTANT:
 2. Include {wind_down_minutes} minutes of wind-down activities before sleep
 3. Prefer soothing activities that have worked before
 4. AVOID known trigger activities or dislikes
+5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend)
 
 Create a helpful routine guide."""
 
