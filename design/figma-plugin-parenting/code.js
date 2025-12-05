@@ -3,7 +3,7 @@
 // When run, it creates or updates:
 //
 // 1) A page "Parenting Assistant UI (Generated)" with 6 core screens:
-//    - Home
+//    - Home (with proactive suggestions)
 //    - AI Chat
 //    - Meal Planner
 //    - Bedtime Routine (with timeline visualization)
@@ -18,6 +18,9 @@
 //    - Preset chips (selected / unselected)
 //    - Feature headers
 //    - Timeline components (duration badge, timeline view with steps)
+//    - Suggestion components (suggestion card, suggestion pill) - Step 45
+//
+// 3) Updated Home screen with "For You" proactive suggestions section
 
 const APP_PAGE_NAME = "Parenting Assistant UI (Generated)";
 const DS_PAGE_NAME = "Parenting Assistant – Design System";
@@ -786,6 +789,167 @@ function createRoutineTimelineNode(steps, colorName = "badgeSleep") {
 }
 
 // ------------------------------
+// NEW: Suggestion Components (Step 45)
+// ------------------------------
+
+function createSuggestionCardNode(title, description, icon, colorHex, actionLabel) {
+  // Convert hex to RGB
+  const hexToRgb = (hex) => {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? {
+      r: parseInt(result[1], 16) / 255,
+      g: parseInt(result[2], 16) / 255,
+      b: parseInt(result[3], 16) / 255
+    } : DS.Colors.accent;
+  };
+
+  const color = hexToRgb(colorHex);
+
+  const card = figma.createFrame();
+  card.name = "DSSuggestionCard";
+  card.layoutMode = "HORIZONTAL";
+  card.primaryAxisSizingMode = "AUTO";
+  card.counterAxisSizingMode = "AUTO";
+  card.primaryAxisAlignItems = "CENTER";
+  card.counterAxisAlignItems = "CENTER";
+  card.paddingLeft = DS.Spacing.md;
+  card.paddingRight = DS.Spacing.md;
+  card.paddingTop = DS.Spacing.md;
+  card.paddingBottom = DS.Spacing.md;
+  card.itemSpacing = DS.Spacing.md;
+  card.cornerRadius = DS.Radius.md;
+  card.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
+  card.effects = [
+    {
+      type: "DROP_SHADOW",
+      color: { r: 0, g: 0, b: 0, a: 0.05 },
+      offset: { x: 0, y: 2 },
+      radius: 8,
+      spread: 0,
+      visible: true,
+      blendMode: "NORMAL"
+    }
+  ];
+
+  // Icon circle
+  const iconContainer = figma.createFrame();
+  iconContainer.name = "Icon Container";
+  iconContainer.resize(48, 48);
+  iconContainer.cornerRadius = 24;
+  iconContainer.fills = [{ type: "SOLID", color: color, opacity: 0.15 }];
+  iconContainer.layoutMode = "HORIZONTAL";
+  iconContainer.primaryAxisAlignItems = "CENTER";
+  iconContainer.counterAxisAlignItems = "CENTER";
+
+  const iconText = figma.createText();
+  iconText.characters = icon;
+  iconText.fontSize = 22;
+  iconText.fontName = { family: "Inter", style: "Regular" };
+  iconText.fills = [{ type: "SOLID", color: color }];
+  iconContainer.appendChild(iconText);
+  card.appendChild(iconContainer);
+
+  // Content column
+  const content = figma.createFrame();
+  content.name = "Content";
+  content.layoutMode = "VERTICAL";
+  content.primaryAxisSizingMode = "AUTO";
+  content.counterAxisSizingMode = "AUTO";
+  content.itemSpacing = DS.Spacing.xxs;
+  content.fills = [];
+  content.layoutGrow = 1;
+
+  const titleNode = figma.createText();
+  titleNode.characters = title;
+  titleNode.fontSize = DS.Typography.labelLarge.size;
+  titleNode.fontName = { family: "Inter", style: DS.Typography.labelLarge.weight };
+  titleNode.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  content.appendChild(titleNode);
+
+  const descNode = figma.createText();
+  descNode.characters = description;
+  descNode.fontSize = DS.Typography.bodySmall.size;
+  descNode.fontName = { family: "Inter", style: DS.Typography.bodySmall.weight };
+  descNode.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  content.appendChild(descNode);
+
+  card.appendChild(content);
+
+  // Action button
+  const actionBtn = figma.createFrame();
+  actionBtn.name = "Action Button";
+  actionBtn.layoutMode = "HORIZONTAL";
+  actionBtn.primaryAxisSizingMode = "AUTO";
+  actionBtn.counterAxisSizingMode = "AUTO";
+  actionBtn.paddingLeft = DS.Spacing.sm;
+  actionBtn.paddingRight = DS.Spacing.sm;
+  actionBtn.paddingTop = DS.Spacing.xs;
+  actionBtn.paddingBottom = DS.Spacing.xs;
+  actionBtn.cornerRadius = DS.Radius.pill;
+  actionBtn.fills = [{ type: "SOLID", color: color }];
+
+  const actionText = figma.createText();
+  actionText.characters = actionLabel;
+  actionText.fontSize = DS.Typography.labelSmall.size;
+  actionText.fontName = { family: "Inter", style: DS.Typography.labelSmall.weight };
+  actionText.fills = [{ type: "SOLID", color: DS.Colors.bgPrimary }];
+  actionBtn.appendChild(actionText);
+
+  card.appendChild(actionBtn);
+
+  return card;
+}
+
+function createSuggestionPillNode(title, icon, colorHex) {
+  // Convert hex to RGB
+  const hexToRgb = (hex) => {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? {
+      r: parseInt(result[1], 16) / 255,
+      g: parseInt(result[2], 16) / 255,
+      b: parseInt(result[3], 16) / 255
+    } : DS.Colors.accent;
+  };
+
+  const color = hexToRgb(colorHex);
+
+  const pill = figma.createFrame();
+  pill.name = "DSSuggestionPill";
+  pill.layoutMode = "HORIZONTAL";
+  pill.primaryAxisSizingMode = "AUTO";
+  pill.counterAxisSizingMode = "AUTO";
+  pill.primaryAxisAlignItems = "CENTER";
+  pill.counterAxisAlignItems = "CENTER";
+  pill.paddingLeft = DS.Spacing.sm;
+  pill.paddingRight = DS.Spacing.sm;
+  pill.paddingTop = DS.Spacing.xs;
+  pill.paddingBottom = DS.Spacing.xs;
+  pill.itemSpacing = DS.Spacing.xs;
+  pill.cornerRadius = DS.Radius.pill;
+  pill.fills = [{ type: "SOLID", color: color, opacity: 0.1 }];
+  pill.strokes = [{ type: "SOLID", color: color, opacity: 0.3 }];
+  pill.strokeWeight = 1;
+
+  // Icon
+  const iconText = figma.createText();
+  iconText.characters = icon;
+  iconText.fontSize = 14;
+  iconText.fontName = { family: "Inter", style: "Regular" };
+  iconText.fills = [{ type: "SOLID", color: color }];
+  pill.appendChild(iconText);
+
+  // Title
+  const titleNode = figma.createText();
+  titleNode.characters = title;
+  titleNode.fontSize = DS.Typography.labelSmall.size;
+  titleNode.fontName = { family: "Inter", style: DS.Typography.labelSmall.weight };
+  titleNode.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  pill.appendChild(titleNode);
+
+  return pill;
+}
+
+// ------------------------------
 // App screens (wireframes)
 // ------------------------------
 
@@ -794,6 +958,42 @@ function buildHomeScreen(page) {
 
   createTitle(frame, "Good morning");
   createSubTitle(frame, "Here's what's happening today");
+
+  // For You section (Step 45: Proactive Suggestions)
+  const forYouSection = figma.createFrame();
+  forYouSection.name = "For You Section";
+  forYouSection.layoutMode = "VERTICAL";
+  forYouSection.primaryAxisSizingMode = "AUTO";
+  forYouSection.counterAxisSizingMode = "FIXED";
+  forYouSection.resize(358, 100);
+  forYouSection.itemSpacing = DS.Spacing.sm;
+  forYouSection.fills = [];
+
+  const forYouLabel = figma.createText();
+  forYouLabel.characters = "For You";
+  forYouLabel.fontSize = DS.Typography.subtitle.size;
+  forYouLabel.fontName = { family: "Inter", style: DS.Typography.subtitle.weight };
+  forYouLabel.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  forYouSection.appendChild(forYouLabel);
+
+  // Add suggestion cards
+  forYouSection.appendChild(createSuggestionCardNode(
+    "Plan this week's meals",
+    "Sunday is a great day to prep for the week",
+    "🍽️",
+    "#22C55E",
+    "Plan"
+  ));
+
+  forYouSection.appendChild(createSuggestionCardNode(
+    "Bedtime routine reminder",
+    "It's almost 7 PM - time to wind down",
+    "🌙",
+    "#8B5CF6",
+    "Start"
+  ));
+
+  frame.appendChild(forYouSection);
 
   // Today section with summary rows
   const todaySection = figma.createFrame();
@@ -1033,7 +1233,7 @@ function buildDesignSystemPage() {
   figma.currentPage = page;
 
   // Clear existing DS frames
-  const framesToRemove = ["Buttons", "Cards", "Chat", "State Components", "Preset Chips", "Feature Headers", "Timeline Components"];
+  const framesToRemove = ["Buttons", "Cards", "Chat", "State Components", "Preset Chips", "Feature Headers", "Timeline Components", "Suggestion Components"];
   for (const node of [...page.children]) {
     if (node.type === "FRAME" && framesToRemove.includes(node.name)) {
       node.remove();
@@ -1287,6 +1487,75 @@ function buildDesignSystemPage() {
   timelineFrame.appendChild(miniTimeline);
 
   page.appendChild(timelineFrame);
+  xOffset += frameSpacing;
+
+  // ========== Suggestion Components frame (Step 45) ==========
+  const suggestionsFrame = figma.createFrame();
+  suggestionsFrame.name = "Suggestion Components";
+  suggestionsFrame.layoutMode = "VERTICAL";
+  suggestionsFrame.primaryAxisSizingMode = "AUTO";
+  suggestionsFrame.counterAxisSizingMode = "AUTO";
+  suggestionsFrame.itemSpacing = DS.Spacing.xl;
+  suggestionsFrame.paddingLeft = DS.Spacing.xl;
+  suggestionsFrame.paddingRight = DS.Spacing.xl;
+  suggestionsFrame.paddingTop = DS.Spacing.xl;
+  suggestionsFrame.paddingBottom = DS.Spacing.xl;
+  suggestionsFrame.fills = [{ type: "SOLID", color: DS.Colors.bgSurface }];
+  suggestionsFrame.x = xOffset;
+  suggestionsFrame.y = 0;
+
+  const suggestionsTitle = figma.createText();
+  suggestionsTitle.characters = "Suggestion Components";
+  suggestionsTitle.fontSize = DS.Typography.title.size;
+  suggestionsTitle.fontName = { family: "Inter", style: DS.Typography.title.weight };
+  suggestionsTitle.fills = [{ type: "SOLID", color: DS.Colors.textPrimary }];
+  suggestionsFrame.appendChild(suggestionsTitle);
+
+  // Suggestion Card examples
+  const cardLabel = figma.createText();
+  cardLabel.characters = "DSSuggestionCard";
+  cardLabel.fontSize = DS.Typography.labelMedium.size;
+  cardLabel.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  cardLabel.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  suggestionsFrame.appendChild(cardLabel);
+
+  suggestionsFrame.appendChild(createSuggestionCardNode(
+    "Plan this week's meals",
+    "Based on your schedule, now is a great time to plan",
+    "🍽️",
+    "#22C55E",
+    "Plan"
+  ));
+
+  suggestionsFrame.appendChild(createSuggestionCardNode(
+    "Start bedtime routine",
+    "It's almost 7 PM - time to wind down",
+    "🌙",
+    "#8B5CF6",
+    "Start"
+  ));
+
+  // Suggestion Pill examples
+  const pillLabel = figma.createText();
+  pillLabel.characters = "DSSuggestionPill";
+  pillLabel.fontSize = DS.Typography.labelMedium.size;
+  pillLabel.fontName = { family: "Inter", style: DS.Typography.labelMedium.weight };
+  pillLabel.fills = [{ type: "SOLID", color: DS.Colors.textSecondary }];
+  suggestionsFrame.appendChild(pillLabel);
+
+  const pillsRow = figma.createFrame();
+  pillsRow.name = "Suggestion Pills";
+  pillsRow.layoutMode = "HORIZONTAL";
+  pillsRow.primaryAxisSizingMode = "AUTO";
+  pillsRow.counterAxisSizingMode = "AUTO";
+  pillsRow.itemSpacing = DS.Spacing.sm;
+  pillsRow.fills = [];
+  pillsRow.appendChild(createSuggestionPillNode("Plan meals", "🍽️", "#22C55E"));
+  pillsRow.appendChild(createSuggestionPillNode("Bedtime", "🌙", "#8B5CF6"));
+  pillsRow.appendChild(createSuggestionPillNode("Chores", "✓", "#2563EB"));
+  suggestionsFrame.appendChild(pillsRow);
+
+  page.appendChild(suggestionsFrame);
 }
 
 // ------------------------------
