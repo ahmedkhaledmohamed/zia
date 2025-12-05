@@ -89,7 +89,7 @@ final class TokenRefreshService: ObservableObject {
 
     func refreshToken() async {
         guard let currentToken = AppSession.shared.jwt,
-              let userId = AppSession.shared.userId else {
+              AppSession.shared.userId != nil else {
             print("❌ No current token to refresh")
             return
         }

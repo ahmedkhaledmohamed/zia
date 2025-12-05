@@ -230,7 +230,7 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showFeedbackSheet) {
             if let messageId = feedbackMessageId,
-               let message = messages.first(where: { $0.id == messageId }) {
+               messages.first(where: { $0.id == messageId }) != nil {
                 DSFeedbackReasonSheet(
                     feedbackType: pendingFeedbackType,
                     reasonTags: pendingFeedbackType == .thumbsUp

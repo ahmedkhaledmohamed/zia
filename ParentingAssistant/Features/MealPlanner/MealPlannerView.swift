@@ -259,8 +259,8 @@ struct MealPlannerView: View {
                             }
                         }
                         .tint(DS.Colors.primary)
-                        .onChange(of: mealReminderEnabled) { enabled in
-                            handleMealReminderToggle(enabled)
+                        .onChange(of: mealReminderEnabled) { _, newValue in
+                            handleMealReminderToggle(newValue)
                         }
                     }
                     .padding(DS.Spacing.md)

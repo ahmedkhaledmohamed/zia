@@ -240,8 +240,8 @@ struct ChoresView: View {
                             }
                         }
                         .tint(DS.Colors.primary)
-                        .onChange(of: choreReminderEnabled) { enabled in
-                            handleChoreReminderToggle(enabled)
+                        .onChange(of: choreReminderEnabled) { _, newValue in
+                            handleChoreReminderToggle(newValue)
                         }
                     }
                     .padding(DS.Spacing.md)

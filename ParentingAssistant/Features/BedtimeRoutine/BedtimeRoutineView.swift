@@ -262,8 +262,8 @@ struct BedtimeRoutineView: View {
                             }
                         }
                         .tint(DS.Colors.primary)
-                        .onChange(of: bedtimeReminderEnabled) { enabled in
-                            handleBedtimeReminderToggle(enabled)
+                        .onChange(of: bedtimeReminderEnabled) { _, newValue in
+                            handleBedtimeReminderToggle(newValue)
                         }
                     }
                     .padding(DS.Spacing.md)

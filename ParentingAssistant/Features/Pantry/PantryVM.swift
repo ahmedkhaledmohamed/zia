@@ -46,7 +46,7 @@ final class PantryVM: ObservableObject {
 
         do {
             // Create updated pantry
-            var pantry = Pantry(items: pantryItems, lastUpdated: Date())
+            let pantry = Pantry(items: pantryItems, lastUpdated: Date())
 
             // Save to backend
             let updatedPantry = try await profileClient.updatePantry(pantry)
@@ -75,7 +75,7 @@ final class PantryVM: ObservableObject {
 
         do {
             // Create updated pantry
-            var pantry = Pantry(items: pantryItems, lastUpdated: Date())
+            let pantry = Pantry(items: pantryItems, lastUpdated: Date())
 
             // Save to backend
             let updatedPantry = try await profileClient.updatePantry(pantry)
@@ -100,7 +100,7 @@ final class PantryVM: ObservableObject {
 
         do {
             // Create updated pantry
-            var pantry = Pantry(items: pantryItems, lastUpdated: Date())
+            let pantry = Pantry(items: pantryItems, lastUpdated: Date())
 
             // Save to backend
             let updatedPantry = try await profileClient.updatePantry(pantry)
