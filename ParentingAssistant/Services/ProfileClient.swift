@@ -114,6 +114,16 @@ final class ProfileClient: ObservableObject {
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
 
+    // MARK: - Sync Timezone
+
+    /// Sync the user's device timezone to the backend profile for time-aware context
+    /// - Returns: Updated UserProfileDTO
+    /// - Throws: Error if update fails
+    func syncTimezone() async throws -> UserProfileDTO {
+        let timezone = TimeZone.current.identifier
+        return try await updatePreferences(["timezone": AnyCodable(timezone)])
+    }
+
     // MARK: - Update Consent
 
     /// Update user consent flags for AI personalization and analytics
