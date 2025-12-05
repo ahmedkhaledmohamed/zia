@@ -21,6 +21,7 @@ from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
 from gateway.tools.groceries import consolidate_groceries, ConsolidateGroceriesIn
 from gateway.services.pantry_groceries import compute_missing_items, get_pantry_items_list
+from gateway.services.time_context import build_time_hints_for_meals
 
 
 class MealPlannerAgent(BaseAgent):
@@ -143,6 +144,12 @@ class MealPlannerAgent(BaseAgent):
                 elif sentiment == "dislike" and meal_name:
                     disliked_meals.append(meal_name)
 
+        # Step 44: Extract time context for time-aware planning
+        time_ctx = context.get("time", {})
+        temporal_ref = context.get("temporal_reference", {})
+        time_hints = build_time_hints_for_meals(time_ctx, temporal_ref)
+        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
+
         # Extract feedback signals from context for personalization
         feedback = context.get("feedback", {})
         common_issues = feedback.get("common_issues", [])
@@ -172,8 +179,10 @@ Return ONLY a JSON object with this structure:
     }
 }"""
 
-        # Step 31: Build planning prompt with personalization context
+        # Step 31 + Step 44: Build planning prompt with personalization and time context
         planning_user = f"""User request: {prompt}
+
+{time_aware_prompt}
 
 Household info:
 - Children: {len(kids)} kids, ages: {ages if ages else "not specified"}
@@ -194,7 +203,8 @@ Generate a search query that:
 1. ALWAYS respects allergies and avoid_ingredients
 2. Prefers the user's preferred cuisines and diet style
 3. Leans towards liked meals and away from disliked meals
-4. Considers pantry items when possible (prefer recipes using what's on hand)"""
+4. Considers pantry items when possible (prefer recipes using what's on hand)
+5. Considers time context (quick meals for dinner time, elaborate for weekends)"""
 
         planning_result = run_planner_routed(
             intent="meal_planning",
@@ -299,8 +309,17 @@ IMPORTANT: {variety_emphasis}"""
                 else:
                     variety_note = f"\n\n⚠️ VARIETY REQUIREMENT (Attempt {attempt + 1}):\nRecent plans: {', '.join(recent_titles)}\n\nYou MUST generate something completely different.\n{cuisine_suggestion}.\n\nChange the cuisine type, protein sources, and cooking methods. Avoid ANY overlap with the recent plans. Be creative and diverse!"
 
-            # Step 31: Build synthesis prompt with full personalization
+            # Step 31 + Step 44: Build synthesis prompt with full personalization and time context
+            time_of_day = time_ctx.get("time_of_day", {})
+            season = time_ctx.get("season", {})
+            day_type = time_ctx.get("day_type", {})
+
             synthesis_user = f"""Today's date: {today}
+Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
+Day type: {day_type.get('day_label', '')}
+Season: {season.get('season', '').capitalize()} - foods in season: {', '.join(season.get('foods_in_season', [])[:4])}
+
+{time_aware_prompt}
 
 User request: {prompt}
 
@@ -321,7 +340,8 @@ Meal preferences:
 IMPORTANT:
 1. NEVER include allergies or avoid_ingredients in suggestions
 2. Prefer liked meals and avoid disliked meals
-3. Consider kids' ages for portion sizes and complexity{variety_note}{feedback_instructions}
+3. Consider kids' ages for portion sizes and complexity
+4. Adapt suggestions based on time context (quick meals for dinner time, elaborate for weekends){variety_note}{feedback_instructions}
 
 Create a helpful meal plan response."""
 
@@ -465,6 +485,12 @@ Create a helpful meal plan response."""
                 elif sentiment == "dislike" and meal_name:
                     disliked_meals.append(meal_name)
 
+        # Step 44: Extract time context for time-aware planning (streaming)
+        time_ctx = context.get("time", {})
+        temporal_ref = context.get("temporal_reference", {})
+        time_hints = build_time_hints_for_meals(time_ctx, temporal_ref)
+        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
+
         # Extract feedback signals for personalization
         feedback = context.get("feedback", {})
         common_issues = feedback.get("common_issues", [])
@@ -496,6 +522,8 @@ Return ONLY a JSON object with this structure:
 
         planning_user = f"""User request: {prompt}
 
+{time_aware_prompt}
+
 Household info:
 - Children: {len(kids)} kids, ages: {ages if ages else "not specified"}
 - CRITICAL - Allergies: {allergies if allergies else "none"} (MUST avoid these)
@@ -515,7 +543,8 @@ Generate a search query that:
 1. ALWAYS respects allergies and avoid_ingredients
 2. Prefers the user's preferred cuisines and diet style
 3. Leans towards liked meals and away from disliked meals
-4. Considers pantry items when possible (prefer recipes using what's on hand)"""
+4. Considers pantry items when possible (prefer recipes using what's on hand)
+5. Considers time context (quick meals for dinner time, elaborate for weekends)"""
 
         planning_result = run_planner_routed(
             intent="meal_planning",
@@ -573,7 +602,17 @@ Include:
 Keep it warm, practical, and encouraging.
 IMPORTANT: Make sure this meal plan is fresh and different from the user's recent saved plans."""
 
+        # Step 44: Add time context to streaming synthesis
+        time_of_day = time_ctx.get("time_of_day", {})
+        season = time_ctx.get("season", {})
+        day_type = time_ctx.get("day_type", {})
+
         synthesis_user = f"""Today's date: {today}
+Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
+Day type: {day_type.get('day_label', '')}
+Season: {season.get('season', '').capitalize()} - foods in season: {', '.join(season.get('foods_in_season', [])[:4])}
+
+{time_aware_prompt}
 
 User request: {prompt}
 
@@ -594,7 +633,8 @@ Meal preferences:
 IMPORTANT:
 1. NEVER include allergies or avoid_ingredients in suggestions
 2. Prefer liked meals and avoid disliked meals
-3. Consider kids' ages for portion sizes and complexity{variety_note}{feedback_instructions}
+3. Consider kids' ages for portion sizes and complexity
+4. Adapt suggestions based on time context (quick meals for dinner time, elaborate for weekends){variety_note}{feedback_instructions}
 
 Create a helpful meal plan response."""
 

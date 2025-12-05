@@ -12,6 +12,7 @@ from typing import Dict, Any, AsyncGenerator, Tuple, Optional
 from gateway.agents.base import BaseAgent
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed, choose_model
 from gateway.agents.llm_runtime import stream_llm_chat
+from gateway.services.time_context import build_time_hints_for_chores
 
 
 class ChoresAgent(BaseAgent):
@@ -57,6 +58,11 @@ class ChoresAgent(BaseAgent):
         child_ages = [child.get("age") for child in children if child.get("age")]
         num_adults = household.get("adults") or 2
 
+        # Step 44: Extract time context for time-aware chore planning
+        time_ctx = context.get("time", {})
+        time_hints = build_time_hints_for_chores(time_ctx)
+        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
+
         # Phase 1: Planning - determine chore details and weekly structure
         planning_system = """You are a household chore planning assistant.
 Analyze the user's request and determine the chore details and weekly schedule.
@@ -78,6 +84,8 @@ Return ONLY a JSON object with this structure:
 The "week" array should contain 3-7 days with realistic, family-appropriate tasks."""
 
         planning_user = f"""User request: {prompt}
+
+{time_aware_prompt}
 
 Household info:
 - Children ages: {child_ages if child_ages else "none"}
@@ -125,7 +133,16 @@ Include:
 
 Keep it practical, specific, and family-friendly."""
 
+        # Step 44: Add time context to synthesis
+        day_type = time_ctx.get("day_type", {})
+        time_of_day_ctx = time_ctx.get("time_of_day", {})
+
         synthesis_user = f"""User request: {prompt}
+
+Current time: {time_of_day_ctx.get('label', '')} ({time_of_day_ctx.get('description', '')})
+Day type: {day_type.get('day_label', '')}
+
+{time_aware_prompt}
 
 Chore details:
 - Type: {chore_type}
@@ -229,6 +246,11 @@ Create a helpful chore routine guide that fits their family."""
         child_ages = [child.get("age") for child in children if child.get("age")]
         num_adults = household.get("adults") or 2
 
+        # Step 44: Extract time context for time-aware chore planning (streaming)
+        time_ctx = context.get("time", {})
+        time_hints = build_time_hints_for_chores(time_ctx)
+        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
+
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a household chore planning assistant.
 Analyze the user's request and determine the chore details and weekly schedule.
@@ -250,6 +272,8 @@ Return ONLY a JSON object with this structure:
 The "week" array should contain 3-7 days with realistic, family-appropriate tasks."""
 
         planning_user = f"""User request: {prompt}
+
+{time_aware_prompt}
 
 Household info:
 - Children ages: {child_ages if child_ages else "none"}
@@ -295,7 +319,16 @@ Include:
 
 Keep it practical, specific, and family-friendly."""
 
+        # Step 44: Add time context to streaming synthesis
+        day_type = time_ctx.get("day_type", {})
+        time_of_day_ctx = time_ctx.get("time_of_day", {})
+
         synthesis_user = f"""User request: {prompt}
+
+Current time: {time_of_day_ctx.get('label', '')} ({time_of_day_ctx.get('description', '')})
+Day type: {day_type.get('day_label', '')}
+
+{time_aware_prompt}
 
 Chore details:
 - Type: {chore_type}

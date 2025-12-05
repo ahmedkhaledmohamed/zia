@@ -1,12 +1,18 @@
 from sqlalchemy.orm import Session
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from gateway.db import models
 from gateway.store.profile import get_or_create_profile, query_memories
 from gateway.store.feedback import get_user_feedback_stats
+from gateway.services.time_context import get_time_context, interpret_temporal_reference
 
-def build_context(db: Session, user_id: int, domains: list[str] | None = None) -> Dict[str, Any]:
+def build_context(
+    db: Session,
+    user_id: int,
+    domains: list[str] | None = None,
+    prompt: Optional[str] = None,
+) -> Dict[str, Any]:
     """
-    Build context from user profile, memories, and household preferences.
+    Build context from user profile, memories, temporal awareness, and household preferences.
 
     Step 17: Enhanced with personalization layer:
     - User profile (consent, household, pantry, schedule, preferences)
@@ -16,6 +22,18 @@ def build_context(db: Session, user_id: int, domains: list[str] | None = None) -
     Step 31: Normalized profile structure + domain-scoped memories:
     - Canonical profile structure with guaranteed keys
     - Domain-scoped memory filtering (e.g., "meals/", "routines/")
+
+    Step 44: Time-aware context:
+    - Time of day (morning, afternoon, evening, night)
+    - Day type (weekday, weekend, holiday)
+    - Season and meal timing context
+    - Temporal reference interpretation ("tonight", "this weekend")
+
+    Args:
+        db: Database session
+        user_id: User ID
+        domains: Optional list of domains to filter memories
+        prompt: Optional user prompt for temporal reference interpretation
     """
     context: Dict[str, Any] = {
         "user_id": user_id,
@@ -125,9 +143,38 @@ def build_context(db: Session, user_id: int, domains: list[str] | None = None) -
             except Exception:
                 # Don't fail if memory loading fails
                 pass
+
+            # Step 44: Add time context
+            try:
+                # Get user's timezone from profile (default to US Eastern)
+                user_timezone = preferences.get("timezone", "America/New_York")
+                user_schedule = schedule
+
+                # Build time context
+                time_ctx = get_time_context(
+                    user_timezone=user_timezone,
+                    user_schedule=user_schedule,
+                )
+                context["time"] = time_ctx
+
+                # Interpret temporal references in prompt
+                if prompt:
+                    temporal = interpret_temporal_reference(prompt, time_ctx)
+                    context["temporal_reference"] = temporal
+            except Exception:
+                # Don't fail if time context fails - add basic context
+                try:
+                    context["time"] = get_time_context()
+                except Exception:
+                    pass
+
     except Exception:
         # Don't fail if profile loading fails - continue with legacy household
-        pass
+        # Still try to add basic time context
+        try:
+            context["time"] = get_time_context()
+        except Exception:
+            pass
 
     # Legacy: Load household preferences for backwards compatibility
     h = (db.query(models.Household)
