@@ -98,6 +98,15 @@ struct AuthenticatedRootView: View {
             if onboardingState.shouldShowOnboarding {
                 showOnboarding = true
             }
+
+            // Step 44: Sync timezone to backend for time-aware context
+            let profileClient = ProfileClient()
+            do {
+                _ = try await profileClient.syncTimezone()
+            } catch {
+                // Silently ignore - timezone sync is not critical
+                print("Timezone sync failed: \(error)")
+            }
         }
         .onChange(of: deepLinkManager.pendingDestination) { _, destination in
             handleDeepLink(destination)
