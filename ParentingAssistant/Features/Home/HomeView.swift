@@ -750,14 +750,24 @@ struct HomeView: View {
                 .foregroundColor(DS.Colors.textPrimary)
                 .padding(.top, DS.Spacing.md)
 
-            HStack(spacing: DS.Spacing.md) {
+            VStack(spacing: DS.Spacing.sm) {
                 // Pantry button
-                QuickAccessButton(icon: "basket.fill", title: "Pantry") {
+                QuickAccessButton(
+                    icon: "basket",
+                    iconColor: Color.orange,
+                    title: "Pantry",
+                    subtitle: "Track ingredients at home"
+                ) {
                     navigateToPantry = true
                 }
 
                 // Saved Items button
-                QuickAccessButton(icon: "bookmark.fill", title: "Saved") {
+                QuickAccessButton(
+                    icon: "bookmark",
+                    iconColor: DS.Colors.primary,
+                    title: "Saved",
+                    subtitle: "Your saved plans & routines"
+                ) {
                     navigateToSaved = true
                 }
             }
@@ -853,24 +863,64 @@ struct HomeView: View {
 
 struct QuickAccessButton: View {
     let icon: String
+    let iconColor: Color
     let title: String
+    let subtitle: String
     let action: () -> Void
+
+    init(
+        icon: String,
+        iconColor: Color = DS.Colors.primary,
+        title: String,
+        subtitle: String = "",
+        action: @escaping () -> Void
+    ) {
+        self.icon = icon
+        self.iconColor = iconColor
+        self.title = title
+        self.subtitle = subtitle
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: DS.Spacing.xs) {
-                Image(systemName: icon)
-                    .font(.system(size: 28))
-                    .foregroundColor(DS.Colors.primary)
+            HStack(spacing: DS.Spacing.md) {
+                // Icon with colored background
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 44, height: 44)
 
-                Text(title)
-                    .font(DS.Typography.caption.font)
-                    .foregroundColor(DS.Colors.textPrimary)
+                    Image(systemName: icon)
+                        .font(.system(size: 20))
+                        .foregroundColor(iconColor)
+                }
+
+                // Content
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    Text(title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(DS.Typography.caption.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer()
+
+                // Chevron
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(DS.Colors.textTertiary)
             }
-            .frame(maxWidth: .infinity)
             .padding(DS.Spacing.md)
             .background(DS.Colors.surface)
             .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
         }
         .buttonStyle(.plain)
     }
