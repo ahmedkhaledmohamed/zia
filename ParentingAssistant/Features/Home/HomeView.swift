@@ -178,7 +178,7 @@ struct HomeView: View {
                                 .font(DS.Typography.labelLarge)
                                 .foregroundColor(DS.Colors.textPrimary)
 
-                            Text(briefing.briefingType == "morning" ? "Your morning briefing" : "Tonight's plan")
+                            Text(briefingSubtitle)
                                 .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }
@@ -493,6 +493,18 @@ struct HomeView: View {
         }
     }
 
+    /// Briefing subtitle that matches the current time of day
+    private var briefingSubtitle: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        if hour < 12 {
+            return "Your morning briefing"
+        } else if hour < 17 {
+            return "Your afternoon update"
+        } else {
+            return "Tonight's plan"
+        }
+    }
+
     private var subtitleText: String {
         switch viewState {
         case .loaded:
@@ -508,7 +520,7 @@ struct HomeView: View {
 
     private var missionChipsSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Quick Actions")
+            Text("Get Help")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
 
@@ -745,7 +757,7 @@ struct HomeView: View {
 
     private var quickAccessSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Quick Access")
+            Text("Your Stuff")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
                 .padding(.top, DS.Spacing.md)
@@ -753,7 +765,7 @@ struct HomeView: View {
             VStack(spacing: DS.Spacing.sm) {
                 // Pantry button
                 QuickAccessButton(
-                    icon: "basket",
+                    icon: "refrigerator",
                     iconColor: Color.orange,
                     title: "Pantry",
                     subtitle: "Track ingredients at home"
