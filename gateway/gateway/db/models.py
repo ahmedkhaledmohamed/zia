@@ -154,3 +154,34 @@ class ConversationMessage(Base):
     artifact_id: Mapped[int | None] = mapped_column(ForeignKey("ai_artifacts.id", ondelete="SET NULL"), nullable=True)
     extra_data: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)  # Column named 'metadata' in DB
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class DeviceToken(Base):
+    """Stores device push notification tokens."""
+    __tablename__ = "device_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    device_token: Mapped[str] = mapped_column(String(512), nullable=False, unique=True, index=True)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'ios'"))  # 'ios', 'android'
+    app_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    updated_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class NotificationLog(Base):
+    """Tracks sent notifications for frequency limiting."""
+    __tablename__ = "notification_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    notification_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    notification_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    body: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    deep_link: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    sent_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    delivered_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    opened_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    extra_data: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)
