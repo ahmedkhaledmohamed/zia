@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import UIKit
 
 /// Notification categories for different reminder types
 enum NotificationCategory: String {
@@ -8,21 +9,28 @@ enum NotificationCategory: String {
     case choreReminder = "chore_reminder"
     case morningBriefing = "morning_briefing"
     case eveningReminder = "evening_reminder"
+    case dinnerReminder = "dinner_reminder"
+    case groceryReminder = "grocery_reminder"
+    case weeklyPlanning = "weekly_planning"
+    case proactiveTip = "proactive_tip"
 }
 
-/// Manages local notifications for routines, meals, and chores
+/// Manages local and push notifications for the app
 @MainActor
-class NotificationManager: ObservableObject {
+class NotificationManager: NSObject, ObservableObject {
     static let shared = NotificationManager()
 
     @Published var authorizationStatus: UNAuthorizationStatus = .notDetermined
     @Published var isAuthorized: Bool = false
+    @Published var deviceToken: String?
+    @Published var isTokenRegistered: Bool = false
 
     private let center = UNUserNotificationCenter.current()
 
-    private init() {
-        // Don't check authorization on init - do it lazily when needed
-        // This prevents blocking UI during app launch
+    override private init() {
+        super.init()
+        // Set up notification delegate for handling notifications while app is in foreground
+        center.delegate = self
     }
 
     // MARK: - Authorization
@@ -304,5 +312,216 @@ class NotificationManager: ObservableObject {
         let components = timeString.split(separator: ":").compactMap { Int($0) }
         guard components.count == 2 else { return nil }
         return (hour: components[0], minute: components[1])
+    }
+
+    // MARK: - Push Notifications
+
+    /// Request push notification authorization and register for remote notifications
+    func requestPushNotificationAuthorization() async -> Bool {
+        let granted = await requestAuthorization()
+
+        if granted {
+            // Register for remote notifications on the main thread
+            await MainActor.run {
+                UIApplication.shared.registerForRemoteNotifications()
+            }
+        }
+
+        return granted
+    }
+
+    /// Called when APNs returns a device token
+    func didRegisterForRemoteNotifications(deviceToken data: Data) {
+        let token = data.map { String(format: "%02.2hhx", $0) }.joined()
+        self.deviceToken = token
+        print("APNs device token: \(token)")
+
+        // Register with backend
+        Task {
+            await registerTokenWithBackend(token: token)
+        }
+    }
+
+    /// Called when APNs registration fails
+    func didFailToRegisterForRemoteNotifications(error: Error) {
+        print("Failed to register for remote notifications: \(error.localizedDescription)")
+        self.deviceToken = nil
+        self.isTokenRegistered = false
+    }
+
+    /// Register the device token with our backend
+    func registerTokenWithBackend(token: String) async {
+        guard let jwt = AppSession.shared.jwt else {
+            print("Cannot register push token: user not authenticated")
+            return
+        }
+
+        guard let url = URL(string: "\(AppConfig.baseURL.absoluteString)/v1/push/register") else {
+            print("Invalid URL for push token registration")
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+
+        let body: [String: Any] = [
+            "device_token": token,
+            "platform": "ios",
+            "app_version": appVersion ?? "unknown"
+        ]
+
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, response) = try await URLSession.shared.data(for: request)
+
+            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+                isTokenRegistered = true
+                print("Push token registered with backend successfully")
+            } else {
+                isTokenRegistered = false
+                if let responseString = String(data: data, encoding: .utf8) {
+                    print("Failed to register push token: \(responseString)")
+                }
+            }
+        } catch {
+            isTokenRegistered = false
+            print("Error registering push token: \(error.localizedDescription)")
+        }
+    }
+
+    /// Unregister the device token from our backend
+    func unregisterTokenFromBackend() async {
+        guard let token = deviceToken,
+              let jwt = AppSession.shared.jwt else {
+            return
+        }
+
+        guard let url = URL(string: "\(AppConfig.baseURL.absoluteString)/v1/push/unregister") else {
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+        let body: [String: Any] = ["device_token": token]
+
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            _ = try await URLSession.shared.data(for: request)
+            isTokenRegistered = false
+            print("Push token unregistered from backend")
+        } catch {
+            print("Error unregistering push token: \(error.localizedDescription)")
+        }
+    }
+
+    /// Handle incoming push notification
+    func handlePushNotification(userInfo: [AnyHashable: Any]) {
+        print("Received push notification: \(userInfo)")
+
+        // Extract deep link if present
+        if let deepLink = userInfo["deep_link"] as? String {
+            handleDeepLink(deepLink)
+        }
+
+        // Extract notification data
+        if let data = userInfo["data"] as? [String: Any],
+           let notificationType = data["type"] as? String {
+            handleNotificationType(notificationType, data: data)
+        }
+    }
+
+    /// Handle deep link from push notification
+    private func handleDeepLink(_ deepLink: String) {
+        guard let url = URL(string: deepLink) else { return }
+
+        // Post notification for DeepLinkManager to handle
+        NotificationCenter.default.post(
+            name: Notification.Name("HandleDeepLink"),
+            object: nil,
+            userInfo: ["url": url]
+        )
+    }
+
+    /// Handle specific notification types
+    private func handleNotificationType(_ type: String, data: [String: Any]) {
+        switch type {
+        case "morning_briefing":
+            // Navigate to home with briefing section expanded
+            NotificationCenter.default.post(
+                name: Notification.Name("ShowMorningBriefing"),
+                object: nil
+            )
+
+        case "dinner_reminder":
+            // Navigate to meal planner
+            NotificationCenter.default.post(
+                name: Notification.Name("NavigateToMeals"),
+                object: nil
+            )
+
+        case "bedtime_reminder":
+            // Navigate to routines with run mode if has routine
+            let hasRoutine = data["has_routine"] as? Bool ?? false
+            NotificationCenter.default.post(
+                name: Notification.Name("NavigateToRoutines"),
+                object: nil,
+                userInfo: ["startRun": hasRoutine]
+            )
+
+        case "grocery_reminder":
+            // Navigate to grocery list
+            NotificationCenter.default.post(
+                name: Notification.Name("NavigateToGrocery"),
+                object: nil
+            )
+
+        case "weekly_planning":
+            // Open chat with planning prompt
+            NotificationCenter.default.post(
+                name: Notification.Name("OpenChatWithPrompt"),
+                object: nil,
+                userInfo: ["prompt": "Help me plan the week"]
+            )
+
+        default:
+            print("Unknown notification type: \(type)")
+        }
+    }
+}
+
+// MARK: - UNUserNotificationCenterDelegate
+
+extension NotificationManager: UNUserNotificationCenterDelegate {
+    /// Called when notification is received while app is in foreground
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        // Show banner and play sound even when in foreground
+        completionHandler([.banner, .sound, .badge])
+    }
+
+    /// Called when user interacts with a notification
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let userInfo = response.notification.request.content.userInfo
+
+        Task { @MainActor in
+            // Handle the notification tap
+            self.handlePushNotification(userInfo: userInfo)
+        }
+
+        completionHandler()
     }
 }
