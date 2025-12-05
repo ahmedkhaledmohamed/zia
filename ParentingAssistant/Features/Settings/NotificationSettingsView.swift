@@ -25,7 +25,16 @@ struct NotificationSettingsView: View {
     @State private var choreReminderEnabled = false
     @State private var choreReminderTime = Calendar.current.date(from: DateComponents(hour: 9, minute: 0)) ?? Date()
 
+    // Quiet hours settings
+    @State private var quietHoursEnabled = true
+    @State private var quietStartTime = Calendar.current.date(from: DateComponents(hour: 21, minute: 30)) ?? Date()
+    @State private var quietEndTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0)) ?? Date()
+
+    // Weekly planning reminder
+    @State private var weeklyPlanningEnabled = true
+
     @State private var showPermissionAlert = false
+    @State private var isSyncing = false
 
     var body: some View {
         NavigationStack {
@@ -157,6 +166,79 @@ struct NotificationSettingsView: View {
                 } footer: {
                     Text("Reminders for specific parts of your daily routine.")
                 }
+
+                // Quiet Hours section
+                Section {
+                    Toggle(isOn: $quietHoursEnabled) {
+                        HStack {
+                            Image(systemName: "moon.zzz.fill")
+                                .foregroundColor(.indigo)
+                            Text("Quiet Hours")
+                        }
+                    }
+                    .onChange(of: quietHoursEnabled) { _, _ in
+                        syncPreferencesToBackend()
+                    }
+
+                    if quietHoursEnabled {
+                        DatePicker("Start", selection: $quietStartTime, displayedComponents: .hourAndMinute)
+                            .onChange(of: quietStartTime) { _, _ in
+                                syncPreferencesToBackend()
+                            }
+
+                        DatePicker("End", selection: $quietEndTime, displayedComponents: .hourAndMinute)
+                            .onChange(of: quietEndTime) { _, _ in
+                                syncPreferencesToBackend()
+                            }
+                    }
+                } header: {
+                    Text("Quiet Hours")
+                } footer: {
+                    Text("No notifications will be sent during quiet hours, except for time-sensitive reminders like bedtime.")
+                }
+
+                // Weekly Planning section
+                Section {
+                    Toggle(isOn: $weeklyPlanningEnabled) {
+                        HStack {
+                            Image(systemName: "calendar")
+                                .foregroundColor(.blue)
+                            Text("Sunday Planning Reminder")
+                        }
+                    }
+                    .onChange(of: weeklyPlanningEnabled) { _, _ in
+                        syncPreferencesToBackend()
+                    }
+                } header: {
+                    Text("Weekly")
+                } footer: {
+                    Text("Get a reminder on Sunday evening to plan the week ahead.")
+                }
+
+                // Push notification status section
+                if notificationManager.isAuthorized {
+                    Section {
+                        HStack {
+                            Image(systemName: notificationManager.isTokenRegistered ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .foregroundColor(notificationManager.isTokenRegistered ? .green : .red)
+                            Text("Push Notifications")
+                            Spacer()
+                            Text(notificationManager.isTokenRegistered ? "Connected" : "Not Connected")
+                                .font(DS.Typography.caption.font)
+                                .foregroundColor(DS.Colors.textSecondary)
+                        }
+
+                        if !notificationManager.isTokenRegistered {
+                            Button("Retry Connection") {
+                                Task {
+                                    await notificationManager.requestPushNotificationAuthorization()
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Status")
+                    }
+                }
             }
             .navigationTitle("Notifications")
             .navigationBarTitleDisplayMode(.inline)
@@ -171,6 +253,7 @@ struct NotificationSettingsView: View {
                 Task {
                     await notificationManager.checkAuthorizationStatus()
                 }
+                loadPreferencesFromBackend()
             }
             .alert("Notifications Disabled", isPresented: $showPermissionAlert) {
                 Button("Open Settings") {
@@ -256,6 +339,120 @@ struct NotificationSettingsView: View {
         } else {
             notificationManager.cancelChoreReminder()
         }
+    }
+
+    // MARK: - Backend Sync
+
+    private func syncPreferencesToBackend() {
+        guard !isSyncing else { return }
+
+        Task {
+            isSyncing = true
+            defer { isSyncing = false }
+
+            guard let jwt = AppSession.shared.jwt,
+                  let url = URL(string: "\(AppConfig.baseURL.absoluteString)/v1/push/preferences") else {
+                return
+            }
+
+            var request = URLRequest(url: url)
+            request.httpMethod = "PATCH"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+            let morningComponents = Calendar.current.dateComponents([.hour, .minute], from: morningBriefingTime)
+            let eveningComponents = Calendar.current.dateComponents([.hour, .minute], from: eveningReminderTime)
+            let mealComponents = Calendar.current.dateComponents([.hour, .minute], from: mealReminderTime)
+            let quietStartComponents = Calendar.current.dateComponents([.hour, .minute], from: quietStartTime)
+            let quietEndComponents = Calendar.current.dateComponents([.hour, .minute], from: quietEndTime)
+
+            let body: [String: Any] = [
+                "enabled": notificationManager.isAuthorized,
+                "morning_briefing": morningBriefingEnabled,
+                "morning_briefing_time": String(format: "%02d:%02d", morningComponents.hour ?? 7, morningComponents.minute ?? 0),
+                "dinner_reminder": mealReminderEnabled,
+                "dinner_reminder_time": String(format: "%02d:%02d", mealComponents.hour ?? 16, mealComponents.minute ?? 30),
+                "bedtime_reminder": bedtimeReminderEnabled,
+                "evening_summary": eveningReminderEnabled,
+                "evening_summary_time": String(format: "%02d:%02d", eveningComponents.hour ?? 18, eveningComponents.minute ?? 0),
+                "weekly_planning": weeklyPlanningEnabled,
+                "quiet_start": String(format: "%02d:%02d", quietStartComponents.hour ?? 21, quietStartComponents.minute ?? 30),
+                "quiet_end": String(format: "%02d:%02d", quietEndComponents.hour ?? 7, quietEndComponents.minute ?? 0)
+            ]
+
+            do {
+                request.httpBody = try JSONSerialization.data(withJSONObject: body)
+                let (_, response) = try await URLSession.shared.data(for: request)
+
+                if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+                    print("Notification preferences synced to backend")
+                } else {
+                    print("Failed to sync notification preferences")
+                }
+            } catch {
+                print("Error syncing notification preferences: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func loadPreferencesFromBackend() {
+        Task {
+            guard let jwt = AppSession.shared.jwt,
+                  let url = URL(string: "\(AppConfig.baseURL.absoluteString)/v1/push/preferences") else {
+                return
+            }
+
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+
+                guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+                    return
+                }
+
+                if let prefs = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    await MainActor.run {
+                        morningBriefingEnabled = prefs["morning_briefing"] as? Bool ?? false
+                        eveningReminderEnabled = prefs["evening_summary"] as? Bool ?? false
+                        bedtimeReminderEnabled = prefs["bedtime_reminder"] as? Bool ?? false
+                        mealReminderEnabled = prefs["dinner_reminder"] as? Bool ?? false
+                        weeklyPlanningEnabled = prefs["weekly_planning"] as? Bool ?? true
+
+                        if let timeStr = prefs["morning_briefing_time"] as? String,
+                           let time = parseTimeString(timeStr) {
+                            morningBriefingTime = time
+                        }
+                        if let timeStr = prefs["evening_summary_time"] as? String,
+                           let time = parseTimeString(timeStr) {
+                            eveningReminderTime = time
+                        }
+                        if let timeStr = prefs["dinner_reminder_time"] as? String,
+                           let time = parseTimeString(timeStr) {
+                            mealReminderTime = time
+                        }
+                        if let timeStr = prefs["quiet_start"] as? String,
+                           let time = parseTimeString(timeStr) {
+                            quietStartTime = time
+                        }
+                        if let timeStr = prefs["quiet_end"] as? String,
+                           let time = parseTimeString(timeStr) {
+                            quietEndTime = time
+                        }
+                    }
+                }
+            } catch {
+                print("Error loading notification preferences: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func parseTimeString(_ timeStr: String) -> Date? {
+        let components = timeStr.split(separator: ":").compactMap { Int($0) }
+        guard components.count >= 2 else { return nil }
+        return Calendar.current.date(from: DateComponents(hour: components[0], minute: components[1]))
     }
 }
 

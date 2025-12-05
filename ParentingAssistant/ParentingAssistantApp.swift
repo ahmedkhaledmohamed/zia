@@ -1,8 +1,59 @@
 import SwiftUI
 import UserNotifications
+import UIKit
+
+// MARK: - App Delegate for Push Notifications
+
+class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Handle any notification that launched the app
+        if let notification = launchOptions?[.remoteNotification] as? [AnyHashable: Any] {
+            Task { @MainActor in
+                NotificationManager.shared.handlePushNotification(userInfo: notification)
+            }
+        }
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        Task { @MainActor in
+            NotificationManager.shared.didRegisterForRemoteNotifications(deviceToken: deviceToken)
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFailToRegisterForRemoteNotificationsWithError error: Error
+    ) {
+        Task { @MainActor in
+            NotificationManager.shared.didFailToRegisterForRemoteNotifications(error: error)
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        // Handle background/silent notifications
+        Task { @MainActor in
+            NotificationManager.shared.handlePushNotification(userInfo: userInfo)
+        }
+        completionHandler(.newData)
+    }
+}
+
+// MARK: - Main App
 
 @main
 struct ParentingAssistantApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var session = AppSession.shared
     @StateObject private var tokenRefresh = TokenRefreshService.shared
     @StateObject private var notificationManager = NotificationManager.shared
@@ -107,6 +158,10 @@ struct AuthenticatedRootView: View {
                 // Silently ignore - timezone sync is not critical
                 print("Timezone sync failed: \(error)")
             }
+
+            // Request push notification permissions after authentication
+            let granted = await NotificationManager.shared.requestPushNotificationAuthorization()
+            print("Push notification authorization: \(granted ? "granted" : "denied")")
         }
         .onChange(of: deepLinkManager.pendingDestination) { _, destination in
             handleDeepLink(destination)
