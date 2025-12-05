@@ -75,9 +75,9 @@ struct ParentingShortcutsProvider: AppShortcutsProvider {
         AppShortcut(
             intent: AskParentingAssistantIntent(),
             phrases: [
-                "Ask \(.applicationName) \(\.$question)",
-                "Help me with \(\.$question) in \(.applicationName)",
-                "Parenting help with \(\.$question)"
+                "Ask \(.applicationName) a question",
+                "Get parenting help from \(.applicationName)",
+                "Chat with \(.applicationName)"
             ],
             shortTitle: "Ask Question",
             systemImageName: "bubble.left.fill"
