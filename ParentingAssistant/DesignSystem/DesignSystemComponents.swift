@@ -1084,6 +1084,98 @@ private struct ReasonTagButton: View {
 
 // Note: FlowLayout is defined in OnboardingFlowView.swift and shared across the app
 
+// MARK: - DSSuggestionCard
+
+/// A card for displaying proactive suggestions on the home screen (Step 45)
+struct DSSuggestionCard: View {
+    let suggestion: Suggestion
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: DS.Spacing.md) {
+                // Icon with colored background
+                ZStack {
+                    Circle()
+                        .fill(suggestionColor.opacity(0.15))
+                        .frame(width: 48, height: 48)
+
+                    Image(systemName: suggestion.icon)
+                        .font(.system(size: 22))
+                        .foregroundColor(suggestionColor)
+                }
+
+                // Content
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    Text(suggestion.title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+                        .lineLimit(1)
+
+                    Text(suggestion.description)
+                        .font(DS.Typography.bodySmall)
+                        .foregroundColor(DS.Colors.textSecondary)
+                        .lineLimit(2)
+                }
+
+                Spacer()
+
+                // Action button
+                Text(suggestion.actionLabel)
+                    .font(DS.Typography.labelSmall)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .padding(.vertical, DS.Spacing.xs)
+                    .background(suggestionColor)
+                    .cornerRadius(DS.Radius.pill)
+            }
+            .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var suggestionColor: Color {
+        Color(hex: suggestion.color)
+    }
+}
+
+/// A compact horizontal scrolling row of suggestion pills
+struct DSSuggestionPill: View {
+    let suggestion: Suggestion
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: DS.Spacing.xs) {
+                Image(systemName: suggestion.icon)
+                    .font(.system(size: 14))
+                    .foregroundColor(suggestionColor)
+
+                Text(suggestion.title)
+                    .font(DS.Typography.labelSmall)
+                    .foregroundColor(DS.Colors.textPrimary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, DS.Spacing.sm)
+            .padding(.vertical, DS.Spacing.xs)
+            .background(suggestionColor.opacity(0.1))
+            .cornerRadius(DS.Radius.pill)
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.Radius.pill)
+                    .stroke(suggestionColor.opacity(0.3), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var suggestionColor: Color {
+        Color(hex: suggestion.color)
+    }
+}
+
 // MARK: - Previews
 
 #Preview("DSFeedbackButtons") {
