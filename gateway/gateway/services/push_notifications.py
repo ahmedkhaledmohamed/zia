@@ -14,7 +14,7 @@ from enum import Enum
 import logging
 
 from gateway.services.time_context import get_time_context
-from gateway.store.profile import get_profile
+from gateway.store.profile import get_or_create_profile
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +169,7 @@ def generate_scheduled_notifications(
     notifications = []
 
     try:
-        profile = get_profile(db, user_id) or {}
+        profile = get_or_create_profile(user_id) or {}
         preferences = profile.get("preferences", {})
         schedule = profile.get("schedule", {})
         notification_prefs = preferences.get("notifications", {})
