@@ -218,8 +218,8 @@ struct SplashScreenView: View {
 
     var body: some View {
         ZStack {
-            // Background
-            DS.Colors.background
+            // Background - matches launch screen
+            Color("LaunchBackground")
                 .ignoresSafeArea()
 
             VStack(spacing: DS.Spacing.lg) {
