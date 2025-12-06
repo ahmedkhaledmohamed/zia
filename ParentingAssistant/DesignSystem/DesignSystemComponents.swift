@@ -250,8 +250,8 @@ struct DSSettingsRow<Accessory: View>: View {
     var body: some View {
         HStack(spacing: DS.Spacing.md) {
             Image(systemName: icon)
-                .foregroundColor(DS.Colors.primary)
-                .font(.system(size: 20))
+                .foregroundColor(DS.Colors.textSecondary)
+                .font(.system(size: 18, weight: .medium))
                 .frame(width: 24)
 
             VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
@@ -1417,11 +1417,11 @@ struct DSSuggestionPill: View {
 #Preview("DSSettingsRow") {
     DSCard(title: "Settings") {
         VStack(spacing: 0) {
-            DSSettingsRow(icon: "bell.fill", title: "Notifications") {
+            DSSettingsRow(icon: "bell", title: "Notifications") {
                 DSSettingsRowChevron()
             }
             Divider()
-            DSSettingsRow(icon: "house.fill", title: "Household Profile", subtitle: "Manage family members") {
+            DSSettingsRow(icon: "house", title: "Household Profile", subtitle: "Manage family members") {
                 DSSettingsRowChevron()
             }
             Divider()
