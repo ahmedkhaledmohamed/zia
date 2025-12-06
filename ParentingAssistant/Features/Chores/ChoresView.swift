@@ -226,7 +226,7 @@ struct ChoresView: View {
                         Toggle(isOn: $choreReminderEnabled) {
                             HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: "bell.fill")
-                                    .foregroundColor(choreReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+                                    .foregroundColor(choreReminderEnabled ? DS.Colors.featureChores : DS.Colors.textTertiary)
 
                                 VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("Daily Chore Check-In")
@@ -239,7 +239,7 @@ struct ChoresView: View {
                                 }
                             }
                         }
-                        .tint(DS.Colors.primary)
+                        .tint(DS.Colors.featureChores)
                         .onChange(of: choreReminderEnabled) { _, newValue in
                             handleChoreReminderToggle(newValue)
                         }
@@ -305,7 +305,7 @@ struct ChoresView: View {
                     showSavedArtifacts = true
                 }) {
                     Image(systemName: "folder.fill")
-                        .foregroundColor(DS.Colors.primary)
+                        .foregroundColor(DS.Colors.featureChores)
                 }
                 .buttonStyle(.plain) // Remove default button animation
             }
@@ -634,10 +634,10 @@ struct ChoreDayCard: View {
                 // Task count badge
                 Text("\(day.tasks.count)")
                     .font(DS.Typography.labelMedium)
-                    .foregroundColor(DS.Colors.primary)
+                    .foregroundColor(DS.Colors.featureChores)
                     .padding(.horizontal, DS.Spacing.sm)
                     .padding(.vertical, DS.Spacing.xxs)
-                    .background(DS.Colors.primary.opacity(0.1))
+                    .background(DS.Colors.featureChores.opacity(0.1))
                     .cornerRadius(DS.Radius.sm)
             }
 
@@ -705,7 +705,7 @@ struct ChoreTaskRow: View {
     private func assigneeColor(_ name: String) -> Color {
         // Generate consistent color based on name
         let colors: [Color] = [
-            DS.Colors.primary,
+            DS.Colors.featureChores,
             Color(hex: "#10B981"), // green
             Color(hex: "#F59E0B"), // amber
             Color(hex: "#8B5CF6"), // purple

@@ -115,7 +115,7 @@ struct MealPlannerView: View {
                                     }
                                 }
                             }
-                            .tint(DS.Colors.primary)
+                            .tint(DS.Colors.featureMeals)
                         }
                     }
 
@@ -219,7 +219,7 @@ struct MealPlannerView: View {
                                 }
                             }
                         }
-                        .tint(DS.Colors.primary)
+                        .tint(DS.Colors.featureMeals)
                     }
                     .padding(DS.Spacing.md)
                     .background(DS.Colors.surface)
@@ -245,7 +245,7 @@ struct MealPlannerView: View {
                         Toggle(isOn: $mealReminderEnabled) {
                             HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: "bell.fill")
-                                    .foregroundColor(mealReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+                                    .foregroundColor(mealReminderEnabled ? DS.Colors.featureMeals : DS.Colors.textTertiary)
 
                                 VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("Dinner Prep Reminder")
@@ -258,7 +258,7 @@ struct MealPlannerView: View {
                                 }
                             }
                         }
-                        .tint(DS.Colors.primary)
+                        .tint(DS.Colors.featureMeals)
                         .onChange(of: mealReminderEnabled) { _, newValue in
                             handleMealReminderToggle(newValue)
                         }
@@ -356,7 +356,7 @@ struct MealPlannerView: View {
                     showSavedArtifacts = true
                 }) {
                     Image(systemName: "folder.fill")
-                        .foregroundColor(DS.Colors.primary)
+                        .foregroundColor(DS.Colors.featureMeals)
                 }
                 .buttonStyle(.plain)
             }
@@ -773,7 +773,7 @@ struct GroceryListSheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundColor(DS.Colors.primary)
+                    .foregroundColor(DS.Colors.featureMeals)
                 }
             }
         }

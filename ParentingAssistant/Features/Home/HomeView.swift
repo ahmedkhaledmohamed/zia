@@ -513,7 +513,7 @@ struct HomeView: View {
                 // Meals row
                 todaySummaryRow(
                     icon: "fork.knife",
-                    iconColor: DS.Colors.badgeFresh,
+                    iconColor: DS.Colors.featureMeals,
                     title: summary.meals.title,
                     subtitle: summary.meals.subtitle,
                     isActive: summary.meals.status == .active
@@ -527,7 +527,7 @@ struct HomeView: View {
                 // Routine row
                 todaySummaryRow(
                     icon: "moon.fill",
-                    iconColor: DS.Colors.badgeSleep,
+                    iconColor: DS.Colors.featureRoutines,
                     title: summary.routine.title,
                     subtitle: summary.routine.subtitle,
                     isActive: summary.routine.status == .active
@@ -541,7 +541,7 @@ struct HomeView: View {
                 // Chores row
                 todaySummaryRow(
                     icon: "checklist",
-                    iconColor: DS.Colors.accent,
+                    iconColor: DS.Colors.featureChores,
                     title: summary.chores.title,
                     subtitle: summary.chores.subtitle,
                     isActive: summary.chores.status == .active
@@ -625,7 +625,7 @@ struct HomeView: View {
 
             DSCreateCard(
                 icon: "fork.knife",
-                iconColor: DS.Colors.badgeFresh,
+                iconColor: DS.Colors.featureMeals,
                 title: "Plan meals",
                 subtitle: "Plan delicious dinners your family will love"
             ) {
@@ -634,7 +634,7 @@ struct HomeView: View {
 
             DSCreateCard(
                 icon: "moon.fill",
-                iconColor: DS.Colors.badgeSleep,
+                iconColor: DS.Colors.featureRoutines,
                 title: "Bedtime help",
                 subtitle: "Create a calming routine for peaceful nights"
             ) {
@@ -643,7 +643,7 @@ struct HomeView: View {
 
             DSCreateCard(
                 icon: "checklist",
-                iconColor: DS.Colors.accent,
+                iconColor: DS.Colors.featureChores,
                 title: "Household help",
                 subtitle: "Organize chores for the whole family"
             ) {

@@ -236,7 +236,7 @@ struct DurationBadgeView: View {
     VStack(spacing: DS.Spacing.md) {
         DurationBadgeView(duration: 30, isApproximate: false)
         DurationBadgeView(duration: 45, isApproximate: true)
-        DurationBadgeView(duration: 60, isApproximate: true, accentColor: DS.Colors.primary)
+        DurationBadgeView(duration: 60, isApproximate: true, accentColor: DS.Colors.featureRoutines)
     }
     .padding()
     .background(DS.Colors.background)
