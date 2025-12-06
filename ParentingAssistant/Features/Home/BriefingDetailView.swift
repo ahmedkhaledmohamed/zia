@@ -88,13 +88,13 @@ struct BriefingDetailView: View {
 
             VStack(spacing: DS.Spacing.xs) {
                 if briefing.hasMealPlan {
-                    includedRow(icon: "fork.knife", iconColor: DS.Colors.badgeFresh, text: "Meal plan ready")
+                    includedRow(icon: "fork.knife", iconColor: DS.Colors.featureMeals, text: "Meal plan ready")
                 }
                 if briefing.hasRoutine {
-                    includedRow(icon: "moon.fill", iconColor: DS.Colors.badgeSleep, text: "Bedtime routine set")
+                    includedRow(icon: "moon.fill", iconColor: DS.Colors.featureRoutines, text: "Bedtime routine set")
                 }
                 if briefing.hasChores {
-                    includedRow(icon: "checklist", iconColor: DS.Colors.accent, text: "Chores scheduled")
+                    includedRow(icon: "checklist", iconColor: DS.Colors.featureChores, text: "Chores scheduled")
                 }
             }
             .padding(DS.Spacing.md)

@@ -248,7 +248,7 @@ struct BedtimeRoutineView: View {
                         Toggle(isOn: $bedtimeReminderEnabled) {
                             HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: "bell.fill")
-                                    .foregroundColor(bedtimeReminderEnabled ? DS.Colors.primary : DS.Colors.textTertiary)
+                                    .foregroundColor(bedtimeReminderEnabled ? DS.Colors.featureRoutines : DS.Colors.textTertiary)
 
                                 VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("Daily Bedtime Reminder")
@@ -261,7 +261,7 @@ struct BedtimeRoutineView: View {
                                 }
                             }
                         }
-                        .tint(DS.Colors.primary)
+                        .tint(DS.Colors.featureRoutines)
                         .onChange(of: bedtimeReminderEnabled) { _, newValue in
                             handleBedtimeReminderToggle(newValue)
                         }
@@ -339,7 +339,7 @@ struct BedtimeRoutineView: View {
                     showSavedArtifacts = true
                 }) {
                     Image(systemName: "folder.fill")
-                        .foregroundColor(DS.Colors.primary)
+                        .foregroundColor(DS.Colors.featureRoutines)
                 }
                 .buttonStyle(.plain)
             }

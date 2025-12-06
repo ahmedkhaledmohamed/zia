@@ -219,7 +219,7 @@ struct ProgressBarView: View {
                     .frame(height: 8)
 
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(DS.Colors.primary)
+                    .fill(DS.Colors.featureRoutines)
                     .frame(width: geometry.size.width * progress, height: 8)
                     .animation(.easeInOut(duration: 0.3), value: progress)
             }
@@ -249,7 +249,7 @@ struct CurrentStepCard: View {
                 // Timer
                 HStack(spacing: DS.Spacing.xs) {
                     Image(systemName: "clock.fill")
-                        .foregroundColor(DS.Colors.primary)
+                        .foregroundColor(DS.Colors.featureRoutines)
                     Text(formatTime(elapsedSeconds))
                         .font(DS.Typography.labelMedium.monospacedDigit())
                         .foregroundColor(DS.Colors.textPrimary)
@@ -259,7 +259,7 @@ struct CurrentStepCard: View {
             // Icon
             Image(systemName: step.icon)
                 .font(.system(size: 64))
-                .foregroundColor(DS.Colors.primary)
+                .foregroundColor(DS.Colors.featureRoutines)
                 .frame(height: 80)
 
             // Title
@@ -317,7 +317,7 @@ struct StepActionButtons: View {
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DS.Spacing.md)
-                .background(DS.Colors.primary)
+                .background(DS.Colors.featureRoutines)
                 .cornerRadius(DS.Radius.pill)
             }
 
@@ -383,7 +383,7 @@ struct StepTimelineView: View {
                         if index == currentStepIndex {
                             Text("In progress")
                                 .font(DS.Typography.caption.font)
-                                .foregroundColor(DS.Colors.primary)
+                                .foregroundColor(DS.Colors.featureRoutines)
                         }
                     }
 
@@ -394,7 +394,7 @@ struct StepTimelineView: View {
                 // Connector line
                 if index < steps.count - 1 {
                     Rectangle()
-                        .fill(index < currentStepIndex ? DS.Colors.primary : DS.Colors.textTertiary.opacity(0.3))
+                        .fill(index < currentStepIndex ? DS.Colors.featureRoutines : DS.Colors.textTertiary.opacity(0.3))
                         .frame(width: 2, height: 24)
                         .padding(.leading, 15)
                 }
@@ -407,11 +407,11 @@ struct StepTimelineView: View {
 
     private func stepColor(for index: Int) -> Color {
         if completedSteps.contains(index) {
-            return DS.Colors.primary
+            return DS.Colors.featureRoutines
         } else if skippedSteps.contains(index) {
             return DS.Colors.textTertiary
         } else if index == currentStepIndex {
-            return DS.Colors.primary
+            return DS.Colors.featureRoutines
         } else {
             return DS.Colors.textTertiary.opacity(0.5)
         }
@@ -435,7 +435,7 @@ struct CompletionSheet: View {
             // Celebration icon
             Image(systemName: "moon.stars.fill")
                 .font(.system(size: 64))
-                .foregroundColor(DS.Colors.primary)
+                .foregroundColor(DS.Colors.featureRoutines)
 
             Text("Routine Complete!")
                 .font(DS.Typography.titleLarge)
@@ -478,7 +478,7 @@ struct CompletionSheet: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, DS.Spacing.md)
-                    .background(DS.Colors.primary)
+                    .background(DS.Colors.featureRoutines)
                     .cornerRadius(DS.Radius.pill)
             }
         }
@@ -494,7 +494,7 @@ struct StatBadge: View {
         VStack(spacing: DS.Spacing.xxs) {
             Text(value)
                 .font(DS.Typography.titleSmall)
-                .foregroundColor(DS.Colors.primary)
+                .foregroundColor(DS.Colors.featureRoutines)
             Text(label)
                 .font(DS.Typography.caption.font)
                 .foregroundColor(DS.Colors.textSecondary)

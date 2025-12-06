@@ -97,7 +97,7 @@ struct ProfileView: View {
 
                             // Notifications
                             NavigationLink(destination: NotificationSettingsView()) {
-                                DSSettingsRow(icon: "bell.fill", title: "Notifications") {
+                                DSSettingsRow(icon: "bell", title: "Notifications") {
                                     DSSettingsRowChevron()
                                 }
                             }
@@ -107,7 +107,7 @@ struct ProfileView: View {
 
                             // Household Profile
                             NavigationLink(destination: HouseholdProfileView()) {
-                                DSSettingsRow(icon: "house.fill", title: "Household Profile") {
+                                DSSettingsRow(icon: "house", title: "Household Profile") {
                                     DSSettingsRowChevron()
                                 }
                             }
@@ -117,7 +117,7 @@ struct ProfileView: View {
 
                             // Pantry
                             NavigationLink(destination: PantryView()) {
-                                DSSettingsRow(icon: "basket.fill", title: "Pantry & Kitchen") {
+                                DSSettingsRow(icon: "refrigerator", title: "Pantry & Kitchen") {
                                     DSSettingsRowChevron()
                                 }
                             }
@@ -127,7 +127,7 @@ struct ProfileView: View {
 
                             // Usage & Account (Step 39)
                             NavigationLink(destination: UsageView()) {
-                                DSSettingsRow(icon: "chart.bar.fill", title: "Usage & Account") {
+                                DSSettingsRow(icon: "chart.bar", title: "Usage & Account") {
                                     DSSettingsRowChevron()
                                 }
                             }
@@ -137,7 +137,7 @@ struct ProfileView: View {
 
                             // Siri Voice Commands
                             NavigationLink(destination: SiriTipsView()) {
-                                DSSettingsRow(icon: "waveform.circle.fill", title: "Siri Voice Commands") {
+                                DSSettingsRow(icon: "waveform", title: "Siri Voice Commands") {
                                     DSSettingsRowChevron()
                                 }
                             }
@@ -164,7 +164,7 @@ struct ProfileView: View {
 
                             // Privacy
                             DSSettingsRow(
-                                icon: "lock.shield.fill",
+                                icon: "lock.shield",
                                 title: "Privacy",
                                 subtitle: "Local-first where possible. You control if AI is used."
                             ) {
@@ -175,7 +175,7 @@ struct ProfileView: View {
                                 .background(DS.Colors.divider)
 
                             // Version
-                            DSSettingsRow(icon: "info.circle.fill", title: "Version 0.6.0") {
+                            DSSettingsRow(icon: "info.circle", title: "Version 0.6.0") {
                                 EmptyView()
                             }
 
@@ -183,7 +183,7 @@ struct ProfileView: View {
                                 .background(DS.Colors.divider)
 
                             // Privacy Policy
-                            DSSettingsRow(icon: "doc.text.fill", title: "Privacy Policy") {
+                            DSSettingsRow(icon: "doc.text", title: "Privacy Policy") {
                                 DSSettingsRowChevron()
                             }
 
@@ -195,7 +195,7 @@ struct ProfileView: View {
                             Button(action: {
                                 AppSession.shared.printAuthToken()
                             }) {
-                                DSSettingsRow(icon: "key.fill", title: "Print Auth Token to Console") {
+                                DSSettingsRow(icon: "key", title: "Print Auth Token to Console") {
                                     Image(systemName: "arrow.right.circle")
                                         .font(.system(size: 14))
                                         .foregroundColor(DS.Colors.textTertiary)

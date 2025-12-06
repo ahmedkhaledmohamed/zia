@@ -168,7 +168,7 @@ struct GroceryChecklistView: View {
     private func aisleHeader(_ aisle: String) -> some View {
         HStack {
             Image(systemName: aisleIcon(aisle))
-                .foregroundColor(DS.Colors.primary)
+                .foregroundColor(DS.Colors.featureMeals)
             Text(aisle)
                 .font(DS.Typography.labelLarge)
                 .foregroundColor(DS.Colors.textPrimary)

@@ -31,38 +31,49 @@ public enum DS {
         public static let bgPrimary = dynamicColor(light: "#FFFFFF", dark: "#1C1C1E")
         public static let bgSurface = dynamicColor(light: "#F7F7FA", dark: "#2C2C2E")
 
-        // Accent colors - consistent across modes
-        public static let accent = Color(hex: "#2563EB")
-        public static let accentSoft = dynamicColor(light: "#E0EDFF", dark: "#1E3A5F")
+        // Primary UI color - Charcoal/Dark gray (neutral, not feature-specific)
+        public static let primary = dynamicColor(light: "#374151", dark: "#E5E7EB")
+        public static let primarySoft = dynamicColor(light: "#F3F4F6", dark: "#374151")
+
+        // Feature-specific colors (distinct for each feature)
+        public static let featureMeals = Color(hex: "#10B981")      // Green - meals/food
+        public static let featureRoutines = Color(hex: "#8B5CF6")   // Purple - bedtime/routines
+        public static let featureChores = Color(hex: "#3B82F6")     // Blue - chores/tasks
+
+        // Feature soft backgrounds
+        public static let featureMealsSoft = dynamicColor(light: "#D1FAE5", dark: "#064E3B")
+        public static let featureRoutinesSoft = dynamicColor(light: "#EDE9FE", dark: "#4C1D95")
+        public static let featureChoresSoft = dynamicColor(light: "#DBEAFE", dark: "#1E3A8A")
 
         // Status colors - consistent across modes
         public static let danger = Color(hex: "#DC2626")
-        public static let badgeFresh = Color(hex: "#22C55E")
-        public static let badgeSleep = Color(hex: "#8B5CF6")
+        public static let success = Color(hex: "#22C55E")
 
         // Text colors - adapt to dark mode
         public static let textPrimary = dynamicColor(light: "#111827", dark: "#F9FAFB")
         public static let textSecondary = dynamicColor(light: "#6B7280", dark: "#9CA3AF")
         public static let textTertiary = dynamicColor(light: "#9CA3AF", dark: "#6B7280")
 
-        // Compatibility aliases for existing code
-        public static let primary = accent
-        public static let surface = bgPrimary
-        public static let background = bgSurface
-        public static let userBubble = accent
-        public static let assistantBubble = dynamicColor(light: "#E0EDFF", dark: "#2C2C2E")
+        // Chat bubbles - neutral colors
+        public static let userBubble = dynamicColor(light: "#374151", dark: "#4B5563")
+        public static let assistantBubble = dynamicColor(light: "#F3F4F6", dark: "#2C2C2E")
 
         // Borders and dividers - adapt to dark mode
         public static let border = dynamicColor(light: "#E5E7EB", dark: "#3A3A3C")
         public static let divider = dynamicColor(light: "#F3F4F6", dark: "#3A3A3C")
         public static let surfaceElevated = dynamicColor(light: "#F9FAFB", dark: "#3A3A3C")
 
-        // Status colors (aliases)
-        public static let success = badgeFresh
-        public static let error = danger
-
         // Card/surface for elevated content
         public static let cardBackground = dynamicColor(light: "#FFFFFF", dark: "#2C2C2E")
+
+        // Compatibility aliases
+        public static let surface = bgPrimary
+        public static let background = bgSurface
+        public static let accent = featureChores  // Legacy: chores/tasks color
+        public static let accentSoft = featureChoresSoft  // Legacy alias
+        public static let error = danger
+        public static let badgeFresh = featureMeals  // Legacy: meals color
+        public static let badgeSleep = featureRoutines  // Legacy: routines color
     }
 
     public enum Spacing {

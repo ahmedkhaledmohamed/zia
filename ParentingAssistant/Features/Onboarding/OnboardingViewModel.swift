@@ -177,7 +177,16 @@ final class OnboardingStateManager: ObservableObject {
 
             // Check preferences for onboarding_completed flag
             if let preferences = profile.preferences,
-               let completed = preferences["onboarding_completed"]?.value as? Bool {
+               let onboardingValue = preferences["onboarding_completed"]?.value {
+                // Handle both Bool and Int (legacy) values
+                let completed: Bool
+                if let boolValue = onboardingValue as? Bool {
+                    completed = boolValue
+                } else if let intValue = onboardingValue as? Int {
+                    completed = intValue != 0
+                } else {
+                    completed = false
+                }
                 hasCompletedOnboarding = completed
                 shouldShowOnboarding = !completed
             } else {
