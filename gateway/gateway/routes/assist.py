@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 import asyncio, json, time, os, random
 from datetime import datetime, timezone
 from pydantic import BaseModel
+from typing import Optional
 import redis
 
 from gateway.db.session import SessionLocal
@@ -14,6 +15,7 @@ from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_s
 from gateway.safety.engine import precheck, postcheck
 from gateway.rate_limit import rate_limiter
 from gateway.usage_limits import check_user_quota
+from gateway.auth.dependencies import get_current_user
 
 # Step 18: Agent orchestrator
 from gateway.agents import ParentingOrchestrator
@@ -67,14 +69,18 @@ def get_db():
         db.close()
 
 class AssistIn(BaseModel):
-    user_id: int
     goal: str
-    mode: str | None = None  # "meals" | "chores" | "routines"
-    budget_cents: int | None = None
-    conversation_id: int | None = None  # Optional conversation ID for multi-turn
+    mode: Optional[str] = None  # "meals" | "chores" | "routines"
+    budget_cents: Optional[int] = None
+    conversation_id: Optional[int] = None  # Optional conversation ID for multi-turn
+    # user_id is now obtained from JWT authentication, not request body
 
 @router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
-async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)):
+async def assist_stream(
+    inp: AssistIn = Body(...),
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     # Step 31: Pass domain-specific context to build_context
     # For meals mode, pass domains=["meals"] to get meal-specific memories
     # For routines mode, pass domains=["routines"] to get routine-specific memories
@@ -87,7 +93,8 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         domains = [inp.mode]
 
     # Step 44: Pass prompt to context builder for temporal interpretation
-    context = build_context(db=db, user_id=inp.user_id, domains=domains, prompt=inp.goal)
+    # user_id now comes from JWT authentication, not request body
+    context = build_context(db=db, user_id=user_id, domains=domains, prompt=inp.goal)
     # Add mode to context for intent classification
     if inp.mode:
         context["mode"] = inp.mode
@@ -99,16 +106,16 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
     try:
         if inp.conversation_id:
             # Use provided conversation if it belongs to user
-            conv = get_conversation(inp.conversation_id, inp.user_id)
+            conv = get_conversation(inp.conversation_id, user_id)
             if conv:
                 conversation_id = conv["id"]
         if not conversation_id:
             # Get or create active conversation
-            conv = get_or_create_active_conversation(inp.user_id)
+            conv = get_or_create_active_conversation(user_id)
             conversation_id = conv["id"]
 
         # Get conversation history for context
-        conversation_history = get_context_messages(conversation_id, inp.user_id)
+        conversation_history = get_context_messages(conversation_id, user_id)
         context["conversation_history"] = conversation_history
         context["conversation_id"] = conversation_id
     except Exception:
@@ -155,7 +162,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         return StreamingResponse(guardrail_refusal_gen(), media_type="text/event-stream")
 
     # Usage quota check
-    quota_status = check_user_quota(db, inp.user_id)
+    quota_status = check_user_quota(db, user_id)
     if not quota_status["allowed"]:
         async def quota_exceeded_gen():
             yield json.dumps({"event":"context","data":context})
@@ -178,7 +185,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
 
     if "plan_model_ab" in EXPERIMENTS:
         exp = EXPERIMENTS["plan_model_ab"]
-        variant = bucket(inp.user_id, exp)
+        variant = bucket(user_id, exp)
 
         # Track experiment assignment in metrics
         experiment_assignments_total.labels(experiment=exp.key, variant=variant).inc()
@@ -203,7 +210,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
             try:
                 add_message(
                     conversation_id=conversation_id,
-                    user_id=inp.user_id,
+                    user_id=user_id,
                     role="user",
                     content=inp.goal,
                 )
@@ -222,7 +229,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
             full_text = ""
 
             async for token, final_result in orchestrator.run_streaming(
-                user_id=inp.user_id,
+                user_id=user_id,
                 prompt=pc["goal_sanitized"],
                 context=context,
             ):
@@ -257,7 +264,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
                 try:
                     add_message(
                         conversation_id=conversation_id,
-                        user_id=inp.user_id,
+                        user_id=user_id,
                         role="assistant",
                         content=final_text,
                         intent=mode,
@@ -293,7 +300,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         # Persist agent run with token tracking and metadata
         try:
             agent_run = AgentRun(
-                user_id=inp.user_id,
+                user_id=user_id,
                 graph=mode,
                 state={
                     "goal": inp.goal,
@@ -314,11 +321,11 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
                 run_id = agent_run.id
 
                 # Step 40: Check if this is user's first plan (for activation metrics)
-                run_count = s.query(AgentRun).filter(AgentRun.user_id == inp.user_id).count()
+                run_count = s.query(AgentRun).filter(AgentRun.user_id == user_id).count()
                 if run_count == 1:
                     # First successful plan - track activation metric
                     try:
-                        user_profile = get_or_create_profile(inp.user_id)
+                        user_profile = get_or_create_profile(user_id)
                         beta_cohort = user_profile.get("preferences", {}).get("beta_cohort", "unknown")
                         first_plan_generated_total.labels(
                             intent=mode,
@@ -346,7 +353,7 @@ async def assist_stream(inp: AssistIn = Body(...), db: Session = Depends(get_db)
         try:
             if final_answer and random.random() < ONLINE_EVAL_SAMPLE_PCT:
                 eval_payload = {
-                    "user_id": inp.user_id,
+                    "user_id": user_id,
                     "case_type": mode,
                     "prompt": inp.goal,
                     "answer": final_answer,

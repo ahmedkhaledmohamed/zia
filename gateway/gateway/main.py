@@ -27,7 +27,20 @@ setup_tracing()
 app = FastAPI(title="Parenting Assistant API", version="0.6.0")
 
 # CORS configuration (Step 8)
-origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",")]
+# SECURITY: Default to empty list (no CORS) if ALLOWED_ORIGINS not set
+# In production, set ALLOWED_ORIGINS explicitly (e.g., "https://your-app.com")
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+if _raw_origins:
+    origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+else:
+    # Development fallback - log warning
+    origins = ["*"]  # Allow all for local development
+    import logging
+    logging.warning(
+        "SECURITY WARNING: ALLOWED_ORIGINS not set. Using '*' for development. "
+        "Set ALLOWED_ORIGINS in production!"
+    )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,

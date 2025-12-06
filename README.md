@@ -426,14 +426,15 @@ make tests
 ```bash
 POST /v1/assist/stream
 Content-Type: application/json
+Authorization: Bearer <JWT>
 
 {
-  "user_id": 1,
   "goal": "Plan dinners next week kid-friendly, avoid nuts",
   "mode": "meals",
   "budget_cents": 10
 }
 ```
+**Note**: `user_id` is obtained from JWT authentication, not from request body.
 
 **Response**: Server-Sent Events (SSE) stream
 ```json
@@ -990,12 +991,45 @@ GitHub Actions workflow runs on PR:
 
 ## Security
 
+### Authentication & Authorization
+- **JWT Authentication (RS256)**: All protected endpoints require valid JWT in `Authorization: Bearer <token>` header
+- **Apple Sign In**: Authentication via `/v1/auth/apple` endpoint with Apple ID token verification
+- **Admin Allowlist**: Admin endpoints restricted to user IDs in `ADMIN_ALLOWLIST_USER_IDS` env var
+- **Token Refresh**: Automatic token refresh via `/v1/auth/refresh-v2` endpoint
+
+### Protected Endpoints
+All data-modifying and AI endpoints require authentication:
+- `/v1/assist/stream` - AI assistant (user_id from JWT)
+- `/v1/memory/*` - User profiles and memories
+- `/v1/artifacts/*` - Saved meal plans and routines
+- `/v1/households/*` - Household preferences
+- `/v1/rag/search/*` - RAG search endpoints
+- `/v1/routine-runs/*` - Routine tracking
+- `/v1/grocery-sessions/*` - Shopping sessions
+- `/v1/push/*` - Push notifications
+
+### Public Endpoints (No Auth Required)
+- `/v1/health` - Health check
+- `/v1/auth/apple` - Authentication
+- `/v1/auth/refresh-v2` - Token refresh
+
+### Content Safety
 - PII redaction (emails, phone numbers, addresses)
 - Content filtering for medical/sensitive topics
 - Age-appropriate content gates
-- JWT authentication ready (Apple Sign In)
-- CORS configured for iOS client
 - Budget caps to prevent API abuse
+
+### Environment Variables for Security
+```bash
+# Required for production
+ALLOWED_ORIGINS=https://your-app-domain.com  # CORS origins (no wildcard in prod)
+JWT_PRIVATE_PEM=...                          # RS256 private key for JWT signing
+JWT_PUBLIC_PEM=...                           # RS256 public key for JWT verification
+ADMIN_ALLOWLIST_USER_IDS=1,2                 # Admin user IDs
+
+# Optional
+METRICS_BEARER_TOKEN=...                     # Protect /v1/metrics endpoint
+```
 
 ## Performance
 
