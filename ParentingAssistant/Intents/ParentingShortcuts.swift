@@ -71,15 +71,15 @@ struct ParentingShortcutsProvider: AppShortcutsProvider {
             systemImageName: "checklist"
         )
 
-        // Ask Parenting Assistant
+        // Ask Zia
         AppShortcut(
-            intent: AskParentingAssistantIntent(),
+            intent: AskZiaIntent(),
             phrases: [
                 "Ask \(.applicationName) a question",
                 "Get parenting help from \(.applicationName)",
                 "Chat with \(.applicationName)"
             ],
-            shortTitle: "Ask Question",
+            shortTitle: "Ask Zia",
             systemImageName: "bubble.left.fill"
         )
 

@@ -11,7 +11,7 @@ struct SignInWithAppleButtonView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Text("Parenting Assistant").font(.largeTitle.bold())
+            Text("Zia").font(.largeTitle.bold())
             Text("Sign in to save your family profile and plans.")
                 .foregroundStyle(.secondary)
 

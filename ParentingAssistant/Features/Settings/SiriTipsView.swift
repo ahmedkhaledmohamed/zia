@@ -32,14 +32,14 @@ struct SiriTipsView: View {
                 SiriTipRow(
                     icon: "fork.knife",
                     iconColor: DS.Colors.badgeFresh,
-                    phrase: "What's for dinner in Parenting Assistant",
+                    phrase: "What's for dinner in Zia",
                     description: "Check tonight's meal plan"
                 )
 
                 SiriTipRow(
                     icon: "fork.knife.circle",
                     iconColor: DS.Colors.badgeFresh,
-                    phrase: "Plan meals with Parenting Assistant",
+                    phrase: "Plan meals with Zia",
                     description: "Start meal planning for the week"
                 )
             } header: {
@@ -99,7 +99,7 @@ struct SiriTipsView: View {
                 SiriTipRow(
                     icon: "bubble.left.fill",
                     iconColor: DS.Colors.primary,
-                    phrase: "Ask Parenting Assistant...",
+                    phrase: "Ask Zia...",
                     description: "Ask any parenting question"
                 )
             } header: {

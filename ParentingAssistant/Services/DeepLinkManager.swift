@@ -44,11 +44,11 @@ final class DeepLinkManager: ObservableObject {
 
     // MARK: - URL Scheme Handling
 
-    /// Handle incoming URL (parenting-assistant://path)
+    /// Handle incoming URL (zia://path)
     /// - Parameter url: The incoming URL
     /// - Returns: Whether the URL was handled
     func handleURL(_ url: URL) -> Bool {
-        guard url.scheme == "parenting-assistant" else { return false }
+        guard url.scheme == "zia" else { return false }
 
         let path = url.host ?? url.path
         let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
@@ -109,7 +109,7 @@ final class DeepLinkManager: ObservableObject {
 
 extension DeepLinkManager {
     /// URL scheme for the app
-    static let urlScheme = "parenting-assistant"
+    static let urlScheme = "zia"
 
     /// Generate a URL for a specific destination
     static func url(for destination: DeepLinkDestination) -> URL? {

@@ -231,13 +231,13 @@ struct WhatsNextChoreIntent: AppIntent {
     }
 }
 
-// MARK: - Ask Parenting Assistant Intent
+// MARK: - Ask Zia Intent
 
 /// Siri intent to ask a parenting question (opens chat)
 @available(iOS 16.0, *)
-struct AskParentingAssistantIntent: AppIntent {
-    static var title: LocalizedStringResource = "Ask Parenting Assistant"
-    static var description = IntentDescription("Ask a parenting question")
+struct AskZiaIntent: AppIntent {
+    static var title: LocalizedStringResource = "Ask Zia"
+    static var description = IntentDescription("Ask Zia a parenting question")
     static var openAppWhenRun: Bool = true
 
     @Parameter(title: "Question")

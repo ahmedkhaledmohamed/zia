@@ -82,7 +82,7 @@ struct ChatView: View {
     @State private var messageText = ""
     @State private var messages: [ChatMessage] = [
         ChatMessage(
-            text: "Hi! I'm your parenting assistant. Ask me anything about meals, routines, or daily chaos.",
+            text: "Hi! I'm Zia, your parenting partner. Ask me anything about meals, routines, or daily chaos.",
             role: .assistant,
             timestamp: Date()
         )
