@@ -116,10 +116,15 @@ struct AuthenticatedRootView: View {
     @State private var navigateToRoutines = false
     @State private var navigateToChores = false
     @State private var siriQuestion: String?
+    @State private var splashMinTimeElapsed = false
+
+    private var showSplash: Bool {
+        onboardingState.isCheckingOnboarding || !splashMinTimeElapsed
+    }
 
     var body: some View {
         Group {
-            if onboardingState.isCheckingOnboarding {
+            if showSplash {
                 SplashScreenView()
             } else {
                 RootView(
@@ -138,6 +143,9 @@ struct AuthenticatedRootView: View {
             }
         }
         .task {
+            // Minimum splash screen duration (1.5 seconds)
+            async let minDelay: Void = Task.sleep(nanoseconds: 1_500_000_000)
+
             await onboardingState.checkOnboardingStatus()
             if onboardingState.shouldShowOnboarding {
                 showOnboarding = true
@@ -155,6 +163,12 @@ struct AuthenticatedRootView: View {
             // Request push notification permissions after authentication
             let granted = await NotificationManager.shared.requestPushNotificationAuthorization()
             print("Push notification authorization: \(granted ? "granted" : "denied")")
+
+            // Wait for minimum splash duration before dismissing
+            try? await minDelay
+            withAnimation(.easeOut(duration: 0.3)) {
+                splashMinTimeElapsed = true
+            }
         }
         .onChange(of: deepLinkManager.pendingDestination) { _, destination in
             handleDeepLink(destination)
