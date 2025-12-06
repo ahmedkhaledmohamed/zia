@@ -77,7 +77,8 @@ struct ProfileView: View {
                     // Settings Section (merged from AboutView)
                     DSCard(title: "Settings", subtitle: "Customize your experience") {
                         VStack(alignment: .leading, spacing: 0) {
-                            // AI Assist Toggle
+                            #if DEBUG
+                            // AI Assist Toggle (DEBUG only)
                             DSSettingsRow(
                                 icon: "sparkles",
                                 title: "AI Assist",
@@ -92,6 +93,7 @@ struct ProfileView: View {
 
                             Divider()
                                 .background(DS.Colors.divider)
+                            #endif
 
                             // Notifications
                             NavigationLink(destination: NotificationSettingsView()) {
