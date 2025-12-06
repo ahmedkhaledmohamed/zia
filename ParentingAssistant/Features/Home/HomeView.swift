@@ -169,7 +169,7 @@ struct HomeView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(greetingText)!")
+                            Text("Daily Briefing")
                                 .font(DS.Typography.labelLarge)
                                 .foregroundColor(DS.Colors.textPrimary)
 
