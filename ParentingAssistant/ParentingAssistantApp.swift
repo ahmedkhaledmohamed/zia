@@ -116,18 +116,16 @@ struct AuthenticatedRootView: View {
     @State private var navigateToRoutines = false
     @State private var navigateToChores = false
     @State private var siriQuestion: String?
+    @State private var splashMinTimeElapsed = false
+
+    private var showSplash: Bool {
+        onboardingState.isCheckingOnboarding || !splashMinTimeElapsed
+    }
 
     var body: some View {
         Group {
-            if onboardingState.isCheckingOnboarding {
-                // Loading state while checking onboarding status
-                VStack(spacing: DS.Spacing.md) {
-                    ProgressView()
-                        .scaleEffect(1.5)
-                    Text("Loading your profile...")
-                        .font(DS.Typography.body.font)
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
+            if showSplash {
+                SplashScreenView()
             } else {
                 RootView(
                     navigateToMeals: $navigateToMeals,
@@ -145,6 +143,9 @@ struct AuthenticatedRootView: View {
             }
         }
         .task {
+            // Minimum splash screen duration (1.5 seconds)
+            async let minDelay: Void = Task.sleep(nanoseconds: 1_500_000_000)
+
             await onboardingState.checkOnboardingStatus()
             if onboardingState.shouldShowOnboarding {
                 showOnboarding = true
@@ -162,6 +163,12 @@ struct AuthenticatedRootView: View {
             // Request push notification permissions after authentication
             let granted = await NotificationManager.shared.requestPushNotificationAuthorization()
             print("Push notification authorization: \(granted ? "granted" : "denied")")
+
+            // Wait for minimum splash duration before dismissing
+            try? await minDelay
+            withAnimation(.easeOut(duration: 0.3)) {
+                splashMinTimeElapsed = true
+            }
         }
         .onChange(of: deepLinkManager.pendingDestination) { _, destination in
             handleDeepLink(destination)
@@ -201,5 +208,43 @@ struct AuthenticatedRootView: View {
         }
 
         deepLinkManager.pendingDestination = nil
+    }
+}
+
+// MARK: - Splash Screen
+
+struct SplashScreenView: View {
+    var body: some View {
+        ZStack {
+            // Background - matches launch screen
+            Color("LaunchBackground")
+                .ignoresSafeArea()
+
+            VStack(spacing: DS.Spacing.md) {
+                Spacer()
+
+                // Logo
+                Image("AppIconImage")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 240, height: 240)
+
+                // Text below logo
+                Text("Zia")
+                    .font(.system(size: 42, weight: .bold, design: .rounded))
+                    .foregroundColor(DS.Colors.textPrimary)
+
+                Text("Your Parenting Assistant")
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+
+                Spacer()
+
+                ProgressView()
+                    .scaleEffect(1.2)
+                    .tint(DS.Colors.primary)
+                    .padding(.bottom, 60)
+            }
+        }
     }
 }

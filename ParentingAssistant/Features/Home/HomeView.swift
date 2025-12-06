@@ -22,7 +22,6 @@ struct HomeView: View {
     @StateObject private var briefingClient = BriefingClient()
     @StateObject private var routineRunClient = RoutineRunClient()  // Step 42: Streak tracking
     @StateObject private var grocerySessionClient = GrocerySessionClient()  // Step 43: Active session
-    @StateObject private var suggestionsClient = SuggestionsClient()  // Step 45: Proactive suggestions
 
     // View state
     @State private var viewState: HomeViewState = .loading
@@ -36,7 +35,6 @@ struct HomeView: View {
     @State private var navigateToGrocerySession = false  // Step 43: Resume shopping
     @State private var selectedMission: Mission?
     @State private var selectedArtifactId: Int?
-    @State private var selectedSuggestion: Suggestion?  // Step 45: Selected suggestion
 
     // Default initializer for standalone use
     init(navigateToMeals: Binding<Bool> = .constant(false),
@@ -63,11 +61,8 @@ struct HomeView: View {
                     // Active Grocery Session Card (Step 43)
                     activeGrocerySessionCard
 
-                    // Proactive Suggestions (Step 45)
-                    suggestionsSection
-
-                    // Mission chips - quick access to AI workflows
-                    missionChipsSection
+                    // Quick Actions - AI workflow shortcuts
+                    quickActionsSection
 
                     // Content based on state
                     switch viewState {
@@ -174,7 +169,7 @@ struct HomeView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(briefing.notification.title)
+                            Text("Daily Briefing")
                                 .font(DS.Typography.labelLarge)
                                 .foregroundColor(DS.Colors.textPrimary)
 
@@ -386,102 +381,6 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Suggestions Section (Step 45)
-
-    @ViewBuilder
-    private var suggestionsSection: some View {
-        if !suggestionsClient.suggestions.isEmpty {
-            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                Text("For You")
-                    .font(DS.Typography.subtitle.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-
-                ForEach(suggestionsClient.suggestions) { suggestion in
-                    DSSuggestionCard(suggestion: suggestion) {
-                        handleSuggestionTap(suggestion)
-                    }
-                }
-            }
-        } else if suggestionsClient.isLoading {
-            // Loading skeleton
-            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                Text("For You")
-                    .font(DS.Typography.subtitle.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-
-                HStack(spacing: DS.Spacing.md) {
-                    Circle()
-                        .fill(DS.Colors.border)
-                        .frame(width: 48, height: 48)
-
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        RoundedRectangle(cornerRadius: DS.Radius.sm)
-                            .fill(DS.Colors.border)
-                            .frame(width: 140, height: 16)
-
-                        RoundedRectangle(cornerRadius: DS.Radius.sm)
-                            .fill(DS.Colors.divider)
-                            .frame(width: 200, height: 12)
-                    }
-
-                    Spacer()
-                }
-                .padding(DS.Spacing.md)
-                .background(DS.Colors.surface)
-                .cornerRadius(DS.Radius.md)
-                .redacted(reason: .placeholder)
-                .shimmering()
-            }
-        }
-    }
-
-    private func handleSuggestionTap(_ suggestion: Suggestion) {
-        selectedSuggestion = suggestion
-
-        // Navigate based on deep link
-        switch suggestion.deepLink {
-        case "meals":
-            navigateToMeals = true
-        case "routines":
-            navigateToBedtime = true
-        case "chores":
-            navigateToChores = true
-        case "groceries":
-            // Could navigate to grocery list or pantry
-            navigateToPantry = true
-        case "pantry":
-            navigateToPantry = true
-        case "chat":
-            // Create a mission from the suggestion prompt
-            if let prompt = suggestion.prompt {
-                selectedMission = Mission(
-                    id: "suggestion-\(suggestion.type)",
-                    icon: suggestion.icon,
-                    iconColor: Color(hex: suggestion.color),
-                    title: suggestion.title,
-                    subtitle: suggestion.description,
-                    prompt: prompt,
-                    modeHint: suggestion.mode
-                )
-                navigateToChat = true
-            }
-        default:
-            // Default to chat with the suggestion prompt
-            if let prompt = suggestion.prompt {
-                selectedMission = Mission(
-                    id: "suggestion-\(suggestion.type)",
-                    icon: suggestion.icon,
-                    iconColor: Color(hex: suggestion.color),
-                    title: suggestion.title,
-                    subtitle: suggestion.description,
-                    prompt: prompt,
-                    modeHint: suggestion.mode
-                )
-                navigateToChat = true
-            }
-        }
-    }
-
     private var greetingText: String {
         let hour = Calendar.current.component(.hour, from: Date())
         if hour < 12 {
@@ -516,11 +415,11 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Mission Chips Section
+    // MARK: - Quick Actions Section
 
-    private var missionChipsSection: some View {
+    private var quickActionsSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Get Help")
+            Text("Quick Actions")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
 
@@ -753,11 +652,11 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Quick Access Section
+    // MARK: - Library Section
 
     private var quickAccessSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Your Stuff")
+            Text("Library")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
                 .padding(.top, DS.Spacing.md)
@@ -792,11 +691,10 @@ struct HomeView: View {
         Task {
             viewState = .loading
 
-            // Load briefing, streak stats, suggestions, and active grocery session in parallel with dashboard
+            // Load briefing, streak stats, and active grocery session in parallel with dashboard
             async let briefingTask: () = loadBriefing()
             async let streakTask: () = loadStreakStats()
             async let groceryTask: () = loadActiveGrocerySession()
-            async let suggestionsTask: () = loadSuggestions()
 
             do {
                 let summary = try await dashboardClient.fetchTodaySummary()
@@ -814,11 +712,10 @@ struct HomeView: View {
                 }
             }
 
-            // Wait for briefing, streak, suggestions, and grocery to complete (don't block dashboard)
+            // Wait for briefing, streak, and grocery to complete (don't block dashboard)
             await briefingTask
             await streakTask
             await groceryTask
-            await suggestionsTask
         }
     }
 
@@ -847,10 +744,6 @@ struct HomeView: View {
             // Silently fail - briefing is optional enhancement
             print("Failed to load briefing: \(error)")
         }
-    }
-
-    private func loadSuggestions() async {
-        await suggestionsClient.fetchSuggestions(limit: 3)
     }
 
     private func refreshDashboard() async {

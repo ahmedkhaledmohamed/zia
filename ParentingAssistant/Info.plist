@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Parenting Assistant</string>
+	<string>Zia</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,9 +28,9 @@
 		<true/>
 	</dict>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Parenting Assistant would like to add meal plans, bedtime routines, and chore schedules to your calendar to help you stay organized.</string>
+	<string>Zia would like to add meal plans, bedtime routines, and chore schedules to your calendar to help you stay organized.</string>
 	<key>NSSiriUsageDescription</key>
-	<string>Parenting Assistant uses Siri to help you check dinner plans, get daily briefings, and start routines hands-free.</string>
+	<string>Zia uses Siri to help you check dinner plans, get daily briefings, and start routines hands-free.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -38,7 +38,7 @@
 			<string>com.ParentingAssistant.ParentingAssistantiOS</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>parenting-assistant</string>
+				<string>zia</string>
 			</array>
 		</dict>
 	</array>
@@ -52,7 +52,7 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string>AccentColor</string>
+		<string>LaunchBackground</string>
 	</dict>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>

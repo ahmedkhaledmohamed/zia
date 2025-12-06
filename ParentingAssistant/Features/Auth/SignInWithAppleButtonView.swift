@@ -11,7 +11,7 @@ struct SignInWithAppleButtonView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Text("Parenting Assistant").font(.largeTitle.bold())
+            Text("Zia").font(.largeTitle.bold())
             Text("Sign in to save your family profile and plans.")
                 .foregroundStyle(.secondary)
 
@@ -24,7 +24,7 @@ struct SignInWithAppleButtonView: View {
                     } catch {
                         let nsError = error as NSError
                         if nsError.domain == "com.apple.AuthenticationServices.AuthorizationError" && nsError.code == 1001 {
-                            errorMessage = "Sign in was canceled. Please try again or use Dev Mode below for testing."
+                            errorMessage = "Sign in was canceled. Please try again."
                         } else {
                             errorMessage = error.localizedDescription
                         }
@@ -40,18 +40,6 @@ struct SignInWithAppleButtonView: View {
             .padding(.horizontal, 24)
             .disabled(isLoading)
 
-            #if DEBUG
-            Button {
-                FeatureFlags.aiAssistEnabled = false
-                session.signIn(userId: 999, jwt: "dev-mode-jwt-token")
-            } label: {
-                Text("Dev Mode (Skip Sign In)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.top, 8)
-            #endif
-
             if isLoading {
                 ProgressView()
             }
@@ -64,7 +52,7 @@ struct SignInWithAppleButtonView: View {
         .alert("Sign In Error", isPresented: $showError) {
             Button("OK") { showError = false }
         } message: {
-            Text(errorMessage ?? "An unknown error occurred. Try Dev Mode instead.")
+            Text(errorMessage ?? "An unknown error occurred. Please try again.")
         }
     }
 }
