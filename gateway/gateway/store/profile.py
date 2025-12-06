@@ -85,18 +85,33 @@ def _ensure_onboarding_defaults(preferences: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def update_profile(user_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:
-    """Update user profile with partial data."""
+    """Update user profile with partial data.
+
+    For JSONB fields (household, pantry, schedule, preferences), this performs
+    a shallow merge with existing values rather than replacing entirely.
+    This preserves fields like onboarding_completed when only updating timezone.
+    """
     allowed = {"consent_ai", "consent_analytics", "household", "pantry", "schedule", "preferences"}
+    jsonb_fields = {"household", "pantry", "schedule", "preferences"}
     sets = []
     vals = []
 
+    # Get current profile to merge JSONB fields
+    current = get_or_create_profile(user_id)
+
     for k, v in patch.items():
         if k in allowed:
-            sets.append(f"{k}=%s")
-            # Convert dicts/lists to JSON, booleans as-is
-            if isinstance(v, (dict, list)):
+            if k in jsonb_fields and isinstance(v, dict):
+                # Merge with existing JSONB field instead of replacing
+                existing = current.get(k, {}) or {}
+                merged = {**existing, **v}
+                sets.append(f"{k}=%s")
+                vals.append(json.dumps(merged))
+            elif isinstance(v, (dict, list)):
+                sets.append(f"{k}=%s")
                 vals.append(json.dumps(v))
             else:
+                sets.append(f"{k}=%s")
                 vals.append(v)
 
     if not sets:
