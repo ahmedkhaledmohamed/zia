@@ -120,14 +120,7 @@ struct AuthenticatedRootView: View {
     var body: some View {
         Group {
             if onboardingState.isCheckingOnboarding {
-                // Loading state while checking onboarding status
-                VStack(spacing: DS.Spacing.md) {
-                    ProgressView()
-                        .scaleEffect(1.5)
-                    Text("Loading your profile...")
-                        .font(DS.Typography.body.font)
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
+                SplashScreenView()
             } else {
                 RootView(
                     navigateToMeals: $navigateToMeals,
@@ -201,5 +194,53 @@ struct AuthenticatedRootView: View {
         }
 
         deepLinkManager.pendingDestination = nil
+    }
+}
+
+// MARK: - Splash Screen
+
+struct SplashScreenView: View {
+    @State private var isAnimating = false
+
+    var body: some View {
+        ZStack {
+            // Background
+            DS.Colors.background
+                .ignoresSafeArea()
+
+            VStack(spacing: DS.Spacing.lg) {
+                Spacer()
+
+                // Logo
+                Image("AppIconImage")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 120, height: 120)
+                    .opacity(isAnimating ? 1 : 0.5)
+                    .scaleEffect(isAnimating ? 1 : 0.9)
+
+                // App name
+                Text("Zia")
+                    .font(.system(size: 42, weight: .bold, design: .rounded))
+                    .foregroundColor(DS.Colors.textPrimary)
+
+                Text("Your parenting partner")
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+
+                Spacer()
+
+                // Loading indicator
+                ProgressView()
+                    .scaleEffect(1.2)
+                    .tint(DS.Colors.primary)
+                    .padding(.bottom, 60)
+            }
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.6)) {
+                isAnimating = true
+            }
+        }
     }
 }
