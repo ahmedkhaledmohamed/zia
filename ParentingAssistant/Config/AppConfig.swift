@@ -32,6 +32,6 @@ enum AppConfig {
     static let sseAssistPath = "/v1/assist/stream"
     static let usersUpsertPath = "/v1/users/upsert"
     static let householdsUpsertPath = "/v1/households/upsert"
-    static let householdsGetPath = "/v1/households/by_user"
+    static let householdsGetPath = "/v1/households/me"  // Changed: now uses JWT auth, no user_id in path
     static let authApplePath = "/v1/auth/apple"
 }

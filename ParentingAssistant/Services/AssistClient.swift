@@ -1,8 +1,8 @@
 import Foundation
 
 /// Request structure for /v1/assist/stream endpoint
+/// Note: user_id is obtained from JWT authentication on the backend, not sent in request body
 struct AssistRequest: Codable {
-    let user_id: Int
     let goal: String
     let mode: String?  // Optional: nil for generic agent, "meals"/"chores"/"routines" for specific agents
     let conversation_id: Int?  // Optional: for multi-turn conversation support
@@ -44,7 +44,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.generic,  // nil for generic parenting agent
             conversation_id: conversationId
@@ -97,7 +96,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.generic,  // nil for generic parenting agent (enables true streaming)
             conversation_id: conversationId
@@ -150,7 +148,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.generic,  // nil for generic parenting agent
             conversation_id: conversationId
@@ -202,7 +199,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: mode,
             conversation_id: conversationId
@@ -257,7 +253,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.meals,
             conversation_id: conversationId
@@ -362,7 +357,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.routines,
             conversation_id: conversationId
@@ -445,7 +439,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.chores,
             conversation_id: conversationId
@@ -547,7 +540,6 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: mode,
             conversation_id: conversationId

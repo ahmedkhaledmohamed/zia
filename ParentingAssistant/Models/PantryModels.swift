@@ -85,14 +85,20 @@ struct Pantry: Codable {
     // Helper to create from server format
     static func fromServerFormat(_ dict: [String: Any]) -> Pantry {
         var pantry = Pantry()
+        #if DEBUG
         print("Pantry.fromServerFormat: Input dict keys: \(dict.keys)")
+        #endif
 
         // First try standard array of dictionaries
         if let itemsArray = dict["items"] as? [[String: Any]] {
+            #if DEBUG
             print("Pantry.fromServerFormat: Found \(itemsArray.count) items in array")
+            #endif
             pantry.items = itemsArray.compactMap { itemDict in
                 guard let name = itemDict["name"] as? String else {
+                    #if DEBUG
                     print("Pantry.fromServerFormat: Skipping item with no name: \(itemDict)")
+                    #endif
                     return nil
                 }
                 let quantity = itemDict["quantity"] as? Double
@@ -102,11 +108,15 @@ struct Pantry: Codable {
         }
         // Handle AnyCodable array wrapper
         else if let itemsAnyCodableArray = dict["items"] as? [AnyCodable] {
+            #if DEBUG
             print("Pantry.fromServerFormat: Found \(itemsAnyCodableArray.count) AnyCodable items")
+            #endif
             pantry.items = itemsAnyCodableArray.compactMap { anyCodableItem in
                 // Extract the dictionary from AnyCodable
                 guard let itemDict = anyCodableItem.value as? [String: Any] else {
+                    #if DEBUG
                     print("Pantry.fromServerFormat: AnyCodable item is not a dictionary")
+                    #endif
                     return nil
                 }
 
@@ -146,17 +156,21 @@ struct Pantry: Codable {
                 }
 
                 guard let itemName = name else {
+                    #if DEBUG
                     print("Pantry.fromServerFormat: No name found in AnyCodable item")
+                    #endif
                     return nil
                 }
 
                 return PantryItem(name: itemName, quantity: quantity, unit: unit)
             }
         } else {
+            #if DEBUG
             print("Pantry.fromServerFormat: No items array found or unhandled type")
             if let itemsAnyCodable = dict["items"] {
                 print("Pantry.fromServerFormat: items exists but is type: \(type(of: itemsAnyCodable))")
             }
+            #endif
         }
 
         if let lastUpdatedString = dict["last_updated"] as? String {

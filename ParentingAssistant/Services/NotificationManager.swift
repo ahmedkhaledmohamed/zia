@@ -334,7 +334,9 @@ class NotificationManager: NSObject, ObservableObject {
     func didRegisterForRemoteNotifications(deviceToken data: Data) {
         let token = data.map { String(format: "%02.2hhx", $0) }.joined()
         self.deviceToken = token
+        #if DEBUG
         print("APNs device token: \(token)")
+        #endif
 
         // Register with backend
         Task {
@@ -344,7 +346,9 @@ class NotificationManager: NSObject, ObservableObject {
 
     /// Called when APNs registration fails
     func didFailToRegisterForRemoteNotifications(error: Error) {
+        #if DEBUG
         print("Failed to register for remote notifications: \(error.localizedDescription)")
+        #endif
         self.deviceToken = nil
         self.isTokenRegistered = false
     }
@@ -352,12 +356,16 @@ class NotificationManager: NSObject, ObservableObject {
     /// Register the device token with our backend
     func registerTokenWithBackend(token: String) async {
         guard let jwt = AppSession.shared.jwt else {
+            #if DEBUG
             print("Cannot register push token: user not authenticated")
+            #endif
             return
         }
 
         guard let url = URL(string: "\(AppConfig.baseURL.absoluteString)/v1/push/register") else {
+            #if DEBUG
             print("Invalid URL for push token registration")
+            #endif
             return
         }
 
@@ -380,16 +388,22 @@ class NotificationManager: NSObject, ObservableObject {
 
             if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
                 isTokenRegistered = true
+                #if DEBUG
                 print("Push token registered with backend successfully")
+                #endif
             } else {
                 isTokenRegistered = false
+                #if DEBUG
                 if let responseString = String(data: data, encoding: .utf8) {
                     print("Failed to register push token: \(responseString)")
                 }
+                #endif
             }
         } catch {
             isTokenRegistered = false
+            #if DEBUG
             print("Error registering push token: \(error.localizedDescription)")
+            #endif
         }
     }
 
@@ -415,15 +429,21 @@ class NotificationManager: NSObject, ObservableObject {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             _ = try await URLSession.shared.data(for: request)
             isTokenRegistered = false
+            #if DEBUG
             print("Push token unregistered from backend")
+            #endif
         } catch {
+            #if DEBUG
             print("Error unregistering push token: \(error.localizedDescription)")
+            #endif
         }
     }
 
     /// Handle incoming push notification
     func handlePushNotification(userInfo: [AnyHashable: Any]) {
+        #if DEBUG
         print("Received push notification: \(userInfo)")
+        #endif
 
         // Extract deep link if present
         if let deepLink = userInfo["deep_link"] as? String {
@@ -491,7 +511,9 @@ class NotificationManager: NSObject, ObservableObject {
             )
 
         default:
+            #if DEBUG
             print("Unknown notification type: \(type)")
+            #endif
         }
     }
 }
