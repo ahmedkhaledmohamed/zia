@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from gateway.db.session import SessionLocal
 from gateway.db import models
+from gateway.auth.dependencies import get_current_user
 from pydantic import BaseModel, Field
 from typing import List
 
@@ -21,8 +22,8 @@ class HouseholdPrefs(BaseModel):
     cuisines: List[str] = Field(default_factory=list)
 
 class UpsertHouseholdIn(BaseModel):
-    user_id: int
     prefs: HouseholdPrefs
+    # user_id is now obtained from JWT authentication
 
 class HouseholdOut(BaseModel):
     id: int
@@ -32,12 +33,17 @@ class HouseholdOut(BaseModel):
         from_attributes = True
 
 @router.post("/households/upsert", response_model=HouseholdOut)
-def upsert_household(inp: UpsertHouseholdIn, db: Session = Depends(get_db)):
+def upsert_household(
+    inp: UpsertHouseholdIn,
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Upsert household preferences for the authenticated user."""
     h = (db.query(models.Household)
-            .filter(models.Household.user_id == inp.user_id)
+            .filter(models.Household.user_id == user_id)
             .one_or_none())
     if not h:
-        h = models.Household(user_id=inp.user_id, prefs=inp.prefs.model_dump())
+        h = models.Household(user_id=user_id, prefs=inp.prefs.model_dump())
         db.add(h)
     else:
         h.prefs = inp.prefs.model_dump()
@@ -45,8 +51,12 @@ def upsert_household(inp: UpsertHouseholdIn, db: Session = Depends(get_db)):
     db.refresh(h)
     return h
 
-@router.get("/households/by_user/{user_id}", response_model=HouseholdOut)
-def get_household(user_id: int, db: Session = Depends(get_db)):
+@router.get("/households/me", response_model=HouseholdOut)
+def get_household(
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get household preferences for the authenticated user."""
     h = (db.query(models.Household)
             .filter(models.Household.user_id == user_id)
             .one_or_none())

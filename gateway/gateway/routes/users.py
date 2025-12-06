@@ -1,3 +1,11 @@
+"""
+Legacy users endpoint - DEPRECATED.
+
+User creation is now handled exclusively through the /v1/auth/apple endpoint
+which verifies Apple ID tokens before creating users.
+
+This endpoint is kept for backwards compatibility but is no longer exposed.
+"""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from gateway.db.session import SessionLocal
@@ -22,12 +30,13 @@ class UserOut(BaseModel):
     class Config:
         from_attributes = True
 
-@router.post("/users/upsert", response_model=UserOut)
-def upsert_user(inp: UpsertUserIn, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.apple_sub == inp.apple_sub).one_or_none()
-    if not user:
-        user = models.User(apple_sub=inp.apple_sub)
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    return user
+# SECURITY: This endpoint has been removed.
+# User creation is now handled exclusively through /v1/auth/apple
+# which verifies the Apple ID token before creating/returning a user.
+#
+# @router.post("/users/upsert", response_model=UserOut)
+# def upsert_user(inp: UpsertUserIn, db: Session = Depends(get_db)):
+#     ...
+#
+# If you need this endpoint, add authentication:
+# user_id: int = Depends(get_current_user)
