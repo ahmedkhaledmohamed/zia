@@ -50,6 +50,7 @@
 		FA2D03252EE269C700248272 /* SiriSnippetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03232EE269C700248272 /* SiriSnippetViews.swift */; };
 		FA2D03262EE269C700248272 /* ParentingShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03222EE269C700248272 /* ParentingShortcuts.swift */; };
 		FA2D03272EE269C700248272 /* ParentingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03212EE269C700248272 /* ParentingIntents.swift */; };
+		FA2D03292EE3D43900248272 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = FA2D03282EE3D43900248272 /* LaunchScreen.storyboard */; };
 		FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */; };
 		FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */; };
 		FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B12EBA51FD00B15D19 /* Notifications.swift */; };
@@ -80,7 +81,7 @@
 		3FDAD99F06CA0D5277B13FAB /* SiriSnippetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SiriSnippetViews.swift; sourceTree = "<group>"; };
 		410BA4AD417D97E38B50C1F7 /* ParentingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParentingIntents.swift; sourceTree = "<group>"; };
 		5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
-		70BBBB7113221852E6FF67ED /* SuggestionsClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SuggestionsClient.swift; path = SuggestionsClient.swift; sourceTree = "<group>"; };
+		70BBBB7113221852E6FF67ED /* SuggestionsClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SuggestionsClient.swift; sourceTree = "<group>"; };
 		73F87E5C41AC5AC46F4A83B1 /* GrocerySessionClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GrocerySessionClient.swift; sourceTree = "<group>"; };
 		7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeedbackClient.swift; sourceTree = "<group>"; };
 		8F3A67B00A79F11E03D4C60A /* ParentingShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParentingShortcuts.swift; sourceTree = "<group>"; };
@@ -120,6 +121,7 @@
 		FA2D03212EE269C700248272 /* ParentingIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingIntents.swift; sourceTree = "<group>"; };
 		FA2D03222EE269C700248272 /* ParentingShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingShortcuts.swift; sourceTree = "<group>"; };
 		FA2D03232EE269C700248272 /* SiriSnippetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriSnippetViews.swift; sourceTree = "<group>"; };
+		FA2D03282EE3D43900248272 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		FA8222B12EBA51FD00B15D19 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
@@ -173,6 +175,7 @@
 		AA0005000000000000000002 /* ParentingAssistant */ = {
 			isa = PBXGroup;
 			children = (
+				FA2D03282EE3D43900248272 /* LaunchScreen.storyboard */,
 				FA2D03242EE269C700248272 /* Intents */,
 				FA8331A12ECAB6DF00560F8C /* DesignSystem */,
 				FA8331A22ECAB6DF00560F8C /* RootView.swift */,
@@ -454,6 +457,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0001000000000000000015 /* Assets.xcassets in Resources */,
+				FA2D03292EE3D43900248272 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
