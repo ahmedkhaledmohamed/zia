@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List, Optional
 from pydantic import BaseModel
 
-from gateway.auth.jwt_handler import get_current_user_id
-from gateway.db.session import get_db
+from gateway.auth.dependencies import get_current_user
+from gateway.db.session import SessionLocal
 from gateway.services.push_notifications import (
     register_device_token,
     unregister_device_token,
@@ -19,6 +19,15 @@ from gateway.services.push_notifications import (
 )
 
 router = APIRouter(prefix="/push", tags=["push"])
+
+
+def get_db():
+    """Dependency to get database session."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 # Request/Response Models
@@ -104,7 +113,7 @@ class NotificationPreferencesResponse(BaseModel):
 @router.post("/register", response_model=RegisterTokenResponse)
 async def register_token(
     request: RegisterTokenRequest,
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     db=Depends(get_db),
 ):
     """
@@ -136,7 +145,7 @@ async def register_token(
 @router.post("/unregister", response_model=RegisterTokenResponse)
 async def unregister_token(
     request: UnregisterTokenRequest,
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     db=Depends(get_db),
 ):
     """
@@ -157,7 +166,7 @@ async def unregister_token(
 
 @router.get("/tokens", response_model=DeviceTokensResponse)
 async def get_tokens(
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     db=Depends(get_db),
 ):
     """
@@ -172,7 +181,7 @@ async def get_tokens(
 
 @router.get("/scheduled", response_model=ScheduledNotificationsResponse)
 async def get_scheduled_notifications(
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     db=Depends(get_db),
 ):
     """
@@ -201,15 +210,14 @@ async def get_scheduled_notifications(
 
 @router.get("/preferences", response_model=NotificationPreferencesResponse)
 async def get_notification_preferences(
-    user_id: int = Depends(get_current_user_id),
-    db=Depends(get_db),
+    user_id: int = Depends(get_current_user),
 ):
     """
     Get notification preferences for the authenticated user.
     """
-    from gateway.store.profile import get_profile
+    from gateway.store.profile import get_or_create_profile
 
-    profile = get_profile(db, user_id) or {}
+    profile = get_or_create_profile(user_id) or {}
     preferences = profile.get("preferences", {})
     notification_prefs = preferences.get("notifications", {})
 
@@ -231,17 +239,16 @@ async def get_notification_preferences(
 @router.patch("/preferences", response_model=NotificationPreferencesResponse)
 async def update_notification_preferences(
     request: NotificationPreferencesRequest,
-    user_id: int = Depends(get_current_user_id),
-    db=Depends(get_db),
+    user_id: int = Depends(get_current_user),
 ):
     """
     Update notification preferences for the authenticated user.
 
     Only the fields provided in the request will be updated.
     """
-    from gateway.store.profile import get_profile, upsert_profile
+    from gateway.store.profile import get_or_create_profile, update_profile
 
-    profile = get_profile(db, user_id) or {}
+    profile = get_or_create_profile(user_id) or {}
     preferences = profile.get("preferences", {})
     notification_prefs = preferences.get("notifications", {})
 
@@ -251,9 +258,8 @@ async def update_notification_preferences(
         notification_prefs[key] = value
 
     preferences["notifications"] = notification_prefs
-    profile["preferences"] = preferences
 
-    upsert_profile(db, user_id, profile)
+    update_profile(user_id, {"preferences": preferences})
 
     return NotificationPreferencesResponse(
         enabled=notification_prefs.get("enabled", True),
