@@ -1,8 +1,8 @@
-// Parenting Assistant UI Generator
+// Zia Design System Generator
 // Plain JS Figma plugin – no bundler needed.
 // When run, it creates or updates:
 //
-// 1) A page "Parenting Assistant UI (Generated)" with 6 core screens:
+// 1) A page "Zia UI (Generated)" with 6 core screens:
 //    - Home (with proactive suggestions)
 //    - AI Chat
 //    - Meal Planner
@@ -10,7 +10,7 @@
 //    - Weekly Chore Chart
 //    - Saved Items
 //
-// 2) A page "Parenting Assistant – Design System" with components:
+// 2) A page "Zia – Design System" with components:
 //    - Buttons (primary / secondary / ghost)
 //    - Cards (meal card, routine card, chore card)
 //    - Chat bubbles (user / assistant)
@@ -18,12 +18,12 @@
 //    - Preset chips (selected / unselected)
 //    - Feature headers
 //    - Timeline components (duration badge, timeline view with steps)
-//    - Suggestion components (suggestion card, suggestion pill) - Step 45
+//    - Suggestion components (suggestion card, suggestion pill)
 //
-// 3) Updated Home screen with "For You" proactive suggestions section
+// 3) Updated Home screen with Quick Actions section
 
-const APP_PAGE_NAME = "Parenting Assistant UI (Generated)";
-const DS_PAGE_NAME = "Parenting Assistant – Design System";
+const APP_PAGE_NAME = "Zia UI (Generated)";
+const DS_PAGE_NAME = "Zia – Design System";
 
 // ------------------------------
 // Design Tokens (synced with iOS DesignSystem.swift)
@@ -31,19 +31,47 @@ const DS_PAGE_NAME = "Parenting Assistant – Design System";
 
 const DS = {
   Colors: {
+    // Core backgrounds
     bgPrimary: { r: 1, g: 1, b: 1 },                      // #FFFFFF
     bgSurface: { r: 0.969, g: 0.969, b: 0.980 },          // #F7F7FA
-    accent: { r: 0.145, g: 0.388, b: 0.922 },             // #2563EB
-    accentSoft: { r: 0.878, g: 0.929, b: 1 },             // #E0EDFF
+
+    // Primary UI color - Charcoal (neutral, not feature-specific)
+    primary: { r: 0.216, g: 0.255, b: 0.318 },            // #374151
+    primarySoft: { r: 0.953, g: 0.957, b: 0.965 },        // #F3F4F6
+
+    // Feature-specific colors
+    featureMeals: { r: 0.063, g: 0.725, b: 0.506 },       // #10B981 (green)
+    featureRoutines: { r: 0.545, g: 0.361, b: 0.965 },    // #8B5CF6 (purple)
+    featureChores: { r: 0.231, g: 0.510, b: 0.965 },      // #3B82F6 (blue)
+
+    // Feature soft backgrounds
+    featureMealsSoft: { r: 0.820, g: 0.980, b: 0.898 },   // #D1FAE5
+    featureRoutinesSoft: { r: 0.929, g: 0.914, b: 0.996 },// #EDE9FE
+    featureChoresSoft: { r: 0.859, g: 0.914, b: 0.996 },  // #DBEAFE
+
+    // Status colors
     danger: { r: 0.863, g: 0.149, b: 0.149 },             // #DC2626
+    success: { r: 0.133, g: 0.773, b: 0.369 },            // #22C55E
+
+    // Text colors
     textPrimary: { r: 0.067, g: 0.094, b: 0.153 },        // #111827
     textSecondary: { r: 0.420, g: 0.447, b: 0.502 },      // #6B7280
     textTertiary: { r: 0.612, g: 0.639, b: 0.686 },       // #9CA3AF
-    badgeFresh: { r: 0.133, g: 0.773, b: 0.369 },         // #22C55E (success/green)
-    badgeSleep: { r: 0.545, g: 0.361, b: 0.965 },         // #8B5CF6 (purple)
+
+    // Chat bubbles - neutral
+    userBubble: { r: 0.216, g: 0.255, b: 0.318 },         // #374151
+    assistantBubble: { r: 0.953, g: 0.957, b: 0.965 },    // #F3F4F6
+
+    // Borders and dividers
     border: { r: 0.898, g: 0.906, b: 0.922 },             // #E5E7EB
     divider: { r: 0.953, g: 0.957, b: 0.965 },            // #F3F4F6
     surfaceElevated: { r: 0.976, g: 0.980, b: 0.984 },    // #F9FAFB
+
+    // Legacy aliases (for backwards compatibility)
+    accent: { r: 0.231, g: 0.510, b: 0.965 },             // #3B82F6 (featureChores)
+    accentSoft: { r: 0.859, g: 0.914, b: 0.996 },         // #DBEAFE
+    badgeFresh: { r: 0.063, g: 0.725, b: 0.506 },         // #10B981 (featureMeals)
+    badgeSleep: { r: 0.545, g: 0.361, b: 0.965 },         // #8B5CF6 (featureRoutines)
   },
   Spacing: {
     xxs: 2,

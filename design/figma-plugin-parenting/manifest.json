@@ -1,6 +1,6 @@
 {
-  "name": "Parenting Assistant UI Generator",
-  "id": "parenting-assistant-ui-generator",
+  "name": "Zia Design System Generator",
+  "id": "zia-design-system-generator",
   "api": "1.0.0",
   "main": "code.js",
   "editorType": ["figma"],
@@ -14,7 +14,7 @@
   "relaunchButtons": [
     {
       "command": "generate-ui",
-      "name": "Regenerate Parenting Assistant UI",
+      "name": "Regenerate Zia UI",
       "multipleSelection": false
     }
   ]
