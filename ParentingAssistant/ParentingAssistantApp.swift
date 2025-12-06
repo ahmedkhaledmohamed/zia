@@ -220,19 +220,22 @@ struct SplashScreenView: View {
             Color("LaunchBackground")
                 .ignoresSafeArea()
 
-            VStack(spacing: DS.Spacing.md) {
+            // Logo - exact same position as launch screen (centered, -40 offset)
+            Image("AppIconImage")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 240, height: 240)
+                .offset(y: -40)
+
+            // Text and loading below logo
+            VStack {
                 Spacer()
+                    .frame(height: 340) // Logo position + logo height / 2
 
-                // Logo - centered with -40 offset to match launch screen
-                Image("AppIconImage")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 240, height: 240)
-
-                // Text below logo
                 Text("Zia")
                     .font(.system(size: 42, weight: .bold, design: .rounded))
                     .foregroundColor(DS.Colors.textPrimary)
+                    .padding(.top, DS.Spacing.md)
 
                 Text("Your Parenting Assistant")
                     .font(DS.Typography.body.font)
@@ -245,7 +248,6 @@ struct SplashScreenView: View {
                     .tint(DS.Colors.primary)
                     .padding(.bottom, 60)
             }
-            .offset(y: -40)
         }
     }
 }
