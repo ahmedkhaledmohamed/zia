@@ -265,16 +265,16 @@ curl http://localhost:8000/v1/health
 
 1. User taps Sign in with Apple
 2. iOS presents Apple ID authentication
-3. App receives Apple user identifier (`apple_sub`)
-4. POST `/v1/users/upsert` with `apple_sub`
-5. Backend returns `UserOut` with `id`
-6. App creates fake JWT: `local-demo-jwt-user-{id}`
-7. JWT and user ID stored in Keychain
+3. App receives Apple identity token
+4. POST `/v1/auth/apple` with Apple identity token
+5. Backend verifies token with Apple and returns JWT
+6. JWT and user ID stored in Keychain
+7. All subsequent requests include JWT in `Authorization: Bearer` header
 
 ### Meals Streaming Flow
 
-1. POST `/v1/assist/stream` with SSE headers
-2. Body: `{"user_id": 1, "goal": "...", "mode": "meals"}`
+1. POST `/v1/assist/stream` with SSE headers and JWT auth
+2. Body: `{"goal": "...", "mode": "meals"}` (user_id from JWT, not request body)
 3. Receive SSE events:
    - `context` - User profile and family preferences
    - `token` - Status updates ("Planning meals...")
@@ -443,9 +443,9 @@ Manages SSE streaming lifecycle and UI state updates.
 ```swift
 static var baseURL: URL
 static let sseAssistPath = "/v1/assist/stream"
-static let usersUpsertPath = "/v1/users/upsert"
+static let authApplePath = "/v1/auth/apple"
 static let householdsUpsertPath = "/v1/households/upsert"
-static let householdsGetPath = "/v1/households/by_user"
+static let householdsGetPath = "/v1/households/me"  // Uses JWT auth
 ```
 
 Change `baseURL` based on environment:
@@ -455,11 +455,26 @@ Change `baseURL` based on environment:
 
 ## Security
 
-- **Keychain** - Secure storage for JWT and user ID
-- **Sign in with Apple** - No password management needed
-- **RS256 JWT Tokens** - Secure token signing with RSA keys
-- **HTTPS** - Use in production for secure transport
-- **Automatic Token Refresh** - Background service keeps users authenticated
+### Authentication
+- **Sign in with Apple** - Privacy-focused authentication with no password management
+- **RS256 JWT Tokens** - Secure token signing with RSA key pairs
+- **Keychain Storage** - JWT and user ID stored in iOS Keychain (encrypted)
+- **Automatic Token Refresh** - Background service refreshes tokens before expiry
+
+### Debug Protection
+All debug features are wrapped in `#if DEBUG` compiler directives:
+- Debug print statements (token values, API responses)
+- API host override functionality
+- AI assist toggle in settings
+- Token print to console feature
+- Manual token refresh button
+
+These features are automatically excluded from TestFlight and App Store builds.
+
+### Network Security
+- **HTTPS** - Required for production deployments
+- **JWT in Headers** - Auth token sent via `Authorization: Bearer` header, not in request body
+- **No Sensitive Data in Request Body** - `user_id` derived from JWT on backend
 
 ## Networking on Device
 

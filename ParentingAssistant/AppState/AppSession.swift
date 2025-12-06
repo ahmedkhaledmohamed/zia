@@ -34,6 +34,7 @@ final class AppSession: ObservableObject {
         Keychain.remove("jwt")
     }
 
+    #if DEBUG
     // DEBUG: Print current JWT token for testing
     func printAuthToken() {
         print("🔐 CURRENT AUTH TOKEN")
@@ -55,4 +56,5 @@ final class AppSession: ObservableObject {
         }
         print("═══════════════════════════════════════════════════════════")
     }
+    #endif
 }

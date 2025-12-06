@@ -198,8 +198,10 @@ final class ProfileClient: ObservableObject {
 
         // Convert pantry to server format
         let pantryServerData = pantry.toServerFormat()
+        #if DEBUG
         print("ProfileClient: Updating pantry with \(pantry.items.count) items")
         print("ProfileClient: Server data being sent: \(pantryServerData)")
+        #endif
 
         // Create a proper dictionary structure for pantry
         var pantryData: [String: AnyCodable] = [:]
@@ -225,11 +227,13 @@ final class ProfileClient: ObservableObject {
         // Create update request with pantry field
         let request = ProfileUpdateRequest(pantry: pantryData)
 
+        #if DEBUG
         // Debug: Log the JSON being sent
         if let jsonData = try? JSONEncoder().encode(request),
            let jsonString = String(data: jsonData, encoding: .utf8) {
             print("ProfileClient: JSON being sent to server: \(jsonString)")
         }
+        #endif
 
         let apiClient = APIClient(jwt: jwt)
         let urlRequest = try apiClient.makeRequest(
@@ -240,10 +244,12 @@ final class ProfileClient: ObservableObject {
 
         let (data, response) = try await URLSession.shared.data(for: urlRequest)
 
+        #if DEBUG
         // Debug: Log raw response for pantry update
         if let responseString = String(data: data, encoding: .utf8) {
             print("ProfileClient: Raw server response: \(responseString)")
         }
+        #endif
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw NSError(domain: "ProfileClient", code: 500,
@@ -258,7 +264,9 @@ final class ProfileClient: ObservableObject {
 
         // Convert back from server format
         if let updatedPantryData = updatedProfile.pantry {
+            #if DEBUG
             print("ProfileClient: Raw pantry data from server: \(updatedPantryData)")
+            #endif
 
             // Convert from AnyCodable to regular dictionary
             var pantryDict: [String: Any] = [:]
@@ -266,12 +274,18 @@ final class ProfileClient: ObservableObject {
                 pantryDict[key] = value.value
             }
 
+            #if DEBUG
             print("ProfileClient: Converted pantry dict: \(pantryDict)")
+            #endif
             let updatedPantry = Pantry.fromServerFormat(pantryDict)
+            #if DEBUG
             print("ProfileClient: Received updated pantry with \(updatedPantry.items.count) items")
+            #endif
             return updatedPantry
         } else {
+            #if DEBUG
             print("ProfileClient: No pantry data in response")
+            #endif
             return Pantry(items: [], lastUpdated: nil)
         }
     }

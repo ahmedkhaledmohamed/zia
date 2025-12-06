@@ -1,8 +1,8 @@
 import Foundation
 
 /// Request structure for /v1/assist/stream endpoint
+/// Note: user_id is obtained from JWT authentication on the backend, not sent in request body
 struct AssistRequest: Codable {
-    let user_id: Int
     let goal: String
     let mode: String?  // Optional: nil for generic agent, "meals"/"chores"/"routines" for specific agents
     let conversation_id: Int?  // Optional: for multi-turn conversation support
@@ -38,13 +38,12 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.generic,  // nil for generic parenting agent
             conversation_id: conversationId
@@ -91,13 +90,12 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.generic,  // nil for generic parenting agent (enables true streaming)
             conversation_id: conversationId
@@ -144,13 +142,12 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String, [String: Any]?) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.generic,  // nil for generic parenting agent
             conversation_id: conversationId
@@ -196,13 +193,12 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String, [String: Any]?) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: mode,
             conversation_id: conversationId
@@ -251,13 +247,12 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?, missingGrocery: GroceryList?), Error>) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.meals,
             conversation_id: conversationId
@@ -356,13 +351,12 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, steps: [RoutineStep], runModeSteps: [RoutineRunStep]), Error>) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.routines,
             conversation_id: conversationId
@@ -439,13 +433,12 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, days: [ChoreScheduleDay], summary: String?), Error>) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: AssistMode.chores,
             conversation_id: conversationId
@@ -541,13 +534,12 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String, [String: Any]?, Int?) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
 
         let request = AssistRequest(
-            user_id: userId,
             goal: goal,
             mode: mode,
             conversation_id: conversationId

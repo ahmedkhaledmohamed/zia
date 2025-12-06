@@ -38,7 +38,9 @@ final class TokenRefreshService: ObservableObject {
         guard let token = AppSession.shared.jwt else { return }
 
         if shouldRefreshToken(token) {
+            #if DEBUG
             print("🔄 Token expiring soon, refreshing...")
+            #endif
             Task {
                 await refreshToken()
             }
@@ -47,7 +49,9 @@ final class TokenRefreshService: ObservableObject {
 
     private func shouldRefreshToken(_ token: String) -> Bool {
         guard let expiryDate = getTokenExpiry(token) else {
+            #if DEBUG
             print("⚠️ Could not decode token expiry")
+            #endif
             return true // If we can't decode, try to refresh
         }
 
@@ -57,10 +61,12 @@ final class TokenRefreshService: ObservableObject {
 
         let shouldRefresh = timeUntilExpiry < thresholdSeconds
 
+        #if DEBUG
         if shouldRefresh {
             let minutesLeft = Int(timeUntilExpiry / 60)
             print("⏰ Token expires in \(minutesLeft) minutes, refreshing...")
         }
+        #endif
 
         return shouldRefresh
     }
@@ -90,7 +96,9 @@ final class TokenRefreshService: ObservableObject {
     func refreshToken() async {
         guard let currentToken = AppSession.shared.jwt,
               AppSession.shared.userId != nil else {
+            #if DEBUG
             print("❌ No current token to refresh")
+            #endif
             return
         }
 
@@ -110,12 +118,16 @@ final class TokenRefreshService: ObservableObject {
             }
 
             guard (200..<300).contains(httpResponse.statusCode) else {
+                #if DEBUG
                 let errorMsg = String(data: data, encoding: .utf8) ?? "Refresh failed"
                 print("❌ Token refresh failed: \(errorMsg)")
+                #endif
 
                 // If refresh fails with 401, token is likely invalid - sign out
                 if httpResponse.statusCode == 401 {
+                    #if DEBUG
                     print("⚠️ Token refresh failed with 401, signing out...")
+                    #endif
                     AppSession.shared.signOut()
                 }
                 return
@@ -131,9 +143,8 @@ final class TokenRefreshService: ObservableObject {
             // Update session with new token
             AppSession.shared.signIn(userId: refreshResponse.user_id, jwt: refreshResponse.jwt)
 
-            print("✅ Token refreshed successfully")
-
             #if DEBUG
+            print("✅ Token refreshed successfully")
             if let newExpiry = getTokenExpiry(refreshResponse.jwt) {
                 let hoursUntilExpiry = Int(newExpiry.timeIntervalSinceNow / 3600)
                 print("🔐 New token expires in \(hoursUntilExpiry) hours")
@@ -141,7 +152,9 @@ final class TokenRefreshService: ObservableObject {
             #endif
 
         } catch {
+            #if DEBUG
             print("❌ Token refresh error: \(error.localizedDescription)")
+            #endif
         }
     }
 

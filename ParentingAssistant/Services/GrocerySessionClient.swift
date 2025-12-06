@@ -51,18 +51,22 @@ final class GrocerySessionClient: ObservableObject {
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        #if DEBUG
         // Debug: Print request body
         print("[GrocerySessionClient] Sending \(items.count) items to backend")
         if let bodyString = String(data: request.httpBody!, encoding: .utf8) {
             print("[GrocerySessionClient] Request body: \(bodyString.prefix(800))")
         }
+        #endif
 
         let (data, response) = try await URLSession.shared.data(for: request)
 
+        #if DEBUG
         // Debug: Print raw response
         if let jsonString = String(data: data, encoding: .utf8) {
             print("[GrocerySessionClient] Raw response: \(jsonString.prefix(500))")
         }
+        #endif
 
         // Check for "active session exists" error FIRST (backend returns 200 for this)
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -71,16 +75,24 @@ final class GrocerySessionClient: ObservableObject {
            let activeSessionData = json["active_session"] as? [String: Any],
            let sessionId = activeSessionData["id"] as? Int {
             // Abandon the old session
+            #if DEBUG
             print("[GrocerySessionClient] >>> Found existing session \(sessionId), abandoning it...")
+            #endif
             do {
                 try await abandonSession(sessionId: sessionId)
+                #if DEBUG
                 print("[GrocerySessionClient] >>> Abandon succeeded, retrying...")
+                #endif
             } catch {
+                #if DEBUG
                 print("[GrocerySessionClient] >>> Abandon failed: \(error)")
+                #endif
                 throw error
             }
             // Retry starting a new session
+            #if DEBUG
             print("[GrocerySessionClient] >>> Creating new session with \(items.count) items...")
+            #endif
             return try await startSession(items: items, artifactId: artifactId, autoAddToPantry: autoAddToPantry, storeName: storeName)
         }
 
@@ -93,11 +105,15 @@ final class GrocerySessionClient: ObservableObject {
 
         do {
             let session = try JSONDecoder().decode(GrocerySession.self, from: data)
+            #if DEBUG
             print("[GrocerySessionClient] Decoded session with \(session.items.count) items")
+            #endif
             activeSession = session
             return session
         } catch {
+            #if DEBUG
             print("[GrocerySessionClient] Decode error: \(error)")
+            #endif
             throw error
         }
     }
