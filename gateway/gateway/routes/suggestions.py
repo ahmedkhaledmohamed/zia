@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from typing import List, Optional
 from pydantic import BaseModel
 
-from gateway.auth.jwt_handler import get_current_user_id
+from gateway.auth.dependencies import get_current_user
 from gateway.services.suggestions import generate_suggestions, get_suggestion_for_mode
 
 
@@ -35,7 +35,7 @@ class SuggestionsListResponse(BaseModel):
 
 @router.get("", response_model=SuggestionsListResponse)
 async def get_suggestions(
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     timezone: Optional[str] = Query(None, description="User's timezone (e.g., America/New_York)"),
     limit: int = Query(3, ge=1, le=5, description="Maximum number of suggestions"),
 ):
@@ -64,7 +64,7 @@ async def get_suggestions(
 @router.get("/for-mode", response_model=Optional[SuggestionResponse])
 async def get_suggestion_by_mode(
     mode: str = Query(..., description="Mode to get suggestion for (meals, routines, chores, groceries)"),
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     timezone: Optional[str] = Query(None, description="User's timezone"),
 ):
     """
