@@ -104,7 +104,7 @@ struct ChatView: View {
 
     // Save state for artifact cards
     @State private var isSaving = false
-    @State private var saveSuccessMessage: String?
+    @State private var savedArtifactIds: Set<String> = []
 
     // Feedback state
     @State private var showFeedbackSheet = false
@@ -133,13 +133,6 @@ struct ChatView: View {
                 .padding(.top, DS.Spacing.sm)
             }
 
-            // Success banner
-            if let success = saveSuccessMessage {
-                DSSuccessBannerView(message: success)
-                    .padding(.horizontal, DS.Spacing.lg)
-                    .padding(.top, DS.Spacing.sm)
-            }
-
             // Chat Messages
             ScrollViewReader { proxy in
                 ScrollView {
@@ -160,13 +153,16 @@ struct ChatView: View {
 
                                 // Show artifact card if present
                                 if let artifact = message.artifactSummary {
+                                    let artifactId = "\(message.id)-\(artifact.type)"
                                     ArtifactSummaryCard(
                                         artifact: artifact,
+                                        isSaved: savedArtifactIds.contains(artifactId),
+                                        isSaving: isSaving,
                                         onOpen: {
                                             handleArtifactOpen(artifact)
                                         },
                                         onSave: {
-                                            handleArtifactSave(artifact)
+                                            handleArtifactSave(artifact, artifactId: artifactId)
                                         }
                                     )
                                     .padding(.horizontal, DS.Spacing.sm)
@@ -630,12 +626,11 @@ struct ChatView: View {
         }
     }
 
-    private func handleArtifactSave(_ artifact: ArtifactSummary) {
+    private func handleArtifactSave(_ artifact: ArtifactSummary, artifactId: String) {
         guard !isSaving else { return }
 
         isSaving = true
         errorMessage = nil
-        saveSuccessMessage = nil
 
         // Generate title with date
         let formatter = DateFormatter()
@@ -662,12 +657,7 @@ struct ChatView: View {
                     payload: payload
                 )
                 isSaving = false
-                saveSuccessMessage = "\(artifact.title) saved!"
-
-                // Clear success message after 3 seconds
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    saveSuccessMessage = nil
-                }
+                savedArtifactIds.insert(artifactId)
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save: \(error.localizedDescription)"
@@ -744,6 +734,8 @@ struct ChatView: View {
 
 struct ArtifactSummaryCard: View {
     let artifact: ArtifactSummary
+    let isSaved: Bool
+    let isSaving: Bool
     let onOpen: () -> Void
     let onSave: () -> Void
 
@@ -791,20 +783,29 @@ struct ArtifactSummaryCard: View {
 
                 Button(action: onSave) {
                     HStack(spacing: DS.Spacing.xs) {
-                        Image(systemName: "square.and.arrow.down")
-                        Text("Save")
+                        if isSaving {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                        } else if isSaved {
+                            Image(systemName: "checkmark")
+                            Text("Saved")
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                            Text("Save")
+                        }
                     }
                     .font(DS.Typography.labelMedium)
-                    .foregroundColor(DS.Colors.textSecondary)
+                    .foregroundColor(isSaved ? DS.Colors.success : DS.Colors.textSecondary)
                     .padding(.horizontal, DS.Spacing.md)
                     .padding(.vertical, DS.Spacing.xs)
-                    .background(DS.Colors.surface)
+                    .background(isSaved ? DS.Colors.success.opacity(0.1) : DS.Colors.surface)
                     .cornerRadius(DS.Radius.sm)
                     .overlay(
                         RoundedRectangle(cornerRadius: DS.Radius.sm)
-                            .stroke(DS.Colors.border, lineWidth: 1)
+                            .stroke(isSaved ? DS.Colors.success.opacity(0.3) : DS.Colors.border, lineWidth: 1)
                     )
                 }
+                .disabled(isSaved || isSaving)
             }
         }
         .padding(DS.Spacing.md)
