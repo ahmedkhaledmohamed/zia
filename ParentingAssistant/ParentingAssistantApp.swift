@@ -214,31 +214,25 @@ struct AuthenticatedRootView: View {
 // MARK: - Splash Screen
 
 struct SplashScreenView: View {
-    @State private var isAnimating = false
-
     var body: some View {
         ZStack {
             // Background - matches launch screen
             Color("LaunchBackground")
                 .ignoresSafeArea()
 
-            // Logo - centered with -40 offset to match launch screen exactly
-            Image("AppIconImage")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 240, height: 240)
-                .offset(y: -40)
-                .opacity(isAnimating ? 1 : 0.5)
-                .scaleEffect(isAnimating ? 1 : 0.9)
-
-            // Text and loading indicator below
-            VStack {
+            VStack(spacing: DS.Spacing.md) {
                 Spacer()
 
+                // Logo - centered with -40 offset to match launch screen
+                Image("AppIconImage")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 240, height: 240)
+
+                // Text below logo
                 Text("Zia")
                     .font(.system(size: 42, weight: .bold, design: .rounded))
                     .foregroundColor(DS.Colors.textPrimary)
-                    .padding(.top, 160)
 
                 Text("Your Parenting Assistant")
                     .font(DS.Typography.body.font)
@@ -251,11 +245,7 @@ struct SplashScreenView: View {
                     .tint(DS.Colors.primary)
                     .padding(.bottom, 60)
             }
-        }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.6)) {
-                isAnimating = true
-            }
+            .offset(y: -40)
         }
     }
 }
