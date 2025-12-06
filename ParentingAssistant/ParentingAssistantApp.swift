@@ -229,7 +229,7 @@ struct SplashScreenView: View {
                 Image("AppIconImage")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 120, height: 120)
+                    .frame(width: 240, height: 240)
                     .opacity(isAnimating ? 1 : 0.5)
                     .scaleEffect(isAnimating ? 1 : 0.9)
 
