@@ -38,7 +38,7 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
@@ -90,7 +90,7 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
@@ -142,7 +142,7 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String, [String: Any]?) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
@@ -193,7 +193,7 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String, [String: Any]?) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
@@ -247,7 +247,7 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?, missingGrocery: GroceryList?), Error>) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
@@ -351,7 +351,7 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, steps: [RoutineStep], runModeSteps: [RoutineRunStep]), Error>) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
@@ -433,7 +433,7 @@ final class AssistClient: ObservableObject {
         onProgress: @escaping (String) -> Void,
         completion: @escaping (Result<(planText: String, days: [ChoreScheduleDay], summary: String?), Error>) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
             return
         }
@@ -534,7 +534,7 @@ final class AssistClient: ObservableObject {
         onFinal: @escaping (String, [String: Any]?, Int?) -> Void,
         onError: @escaping (String) -> Void
     ) {
-        guard let userId = userId else {
+        guard userId != nil else {
             onError("Not authenticated")
             return
         }
