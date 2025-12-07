@@ -234,7 +234,7 @@ struct SplashScreenView: View {
                     .font(.system(size: 42, weight: .bold, design: .rounded))
                     .foregroundColor(DS.Colors.textPrimary)
 
-                Text("Your Parenting Assistant")
+                Text("Your Family Assistant")
                     .font(DS.Typography.body.font)
                     .foregroundColor(DS.Colors.textSecondary)
 

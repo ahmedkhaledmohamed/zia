@@ -106,7 +106,7 @@ struct WelcomeStepView: View {
                     .foregroundColor(DS.Colors.textPrimary)
                     .multilineTextAlignment(.center)
 
-                Text("Your AI-powered parenting partner for meal planning, bedtime routines, and household organization - personalized for your family.")
+                Text("Your AI-powered family assistant for meal planning, bedtime routines, and household organization - personalized for your family.")
                     .font(DS.Typography.body.font)
                     .foregroundColor(DS.Colors.textSecondary)
                     .multilineTextAlignment(.center)
