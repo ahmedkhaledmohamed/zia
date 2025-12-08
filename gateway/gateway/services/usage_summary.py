@@ -20,10 +20,10 @@ logger = get_logger(__name__)
 # Usage tiers configuration (informational only, not enforced)
 USAGE_TIERS = {
     "free": {
-        "display_name": "Free Beta",
+        "display_name": "Free",
         "max_requests": 200,
         "max_cost_cents": 500,
-        "description": "Free tier with generous limits during beta"
+        "description": "Free tier with generous limits"
     },
     "founder": {
         "display_name": "Founder",
@@ -31,15 +31,9 @@ USAGE_TIERS = {
         "max_cost_cents": 999999,
         "description": "Unlimited usage for early supporters"
     },
-    "premium": {
-        "display_name": "Premium",
-        "max_requests": 1000,
-        "max_cost_cents": 2500,
-        "description": "Premium tier with higher limits"
-    }
 }
 
-# Default tier for all users (during beta)
+# Default tier for all users
 DEFAULT_TIER = "free"
 
 
@@ -58,7 +52,6 @@ def get_user_tier(user_id: int, db: Session = None) -> str:
         Tier name (e.g., "free", "founder")
     """
     # TODO: In future, check user profile for tier preference
-    # For now, everyone gets the same tier during beta
     return DEFAULT_TIER
 
 
