@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from gateway.deps import get_db
-from gateway.auth.jwt_handler import get_current_user_id
+from gateway.auth.dependencies import get_current_user
 from gateway.services.account_deletion import delete_user_account
 import logging
 
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/account", tags=["account"])
 
 @router.delete("/delete")
 async def delete_account(
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -53,7 +53,7 @@ async def delete_account(
 
 @router.get("/data-summary")
 async def get_data_summary(
-    user_id: int = Depends(get_current_user_id),
+    user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """

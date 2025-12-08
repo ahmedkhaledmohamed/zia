@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 
-from gateway.auth.jwt import get_current_user_id
+from gateway.auth.dependencies import get_current_user
 from gateway.model_router.enhanced_router import get_enhanced_router
 from gateway.model_router.routing_config import get_routing_config
 from gateway.observability.logging import get_logger
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/v1/admin", tags=["Admin"])
 ADMIN_USER_IDS = {1, 2}  # Replace with actual admin IDs
 
 
-def require_admin(user_id: int = Depends(get_current_user_id)) -> int:
+def require_admin(user_id: int = Depends(get_current_user)) -> int:
     """Require admin access for endpoints."""
     if user_id not in ADMIN_USER_IDS:
         raise HTTPException(status_code=403, detail="Admin access required")
