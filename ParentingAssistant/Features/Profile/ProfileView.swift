@@ -4,11 +4,18 @@ import SwiftUI
 struct ProfileView: View {
     @StateObject private var session = AppSession.shared
     @StateObject private var onboardingState = OnboardingStateManager.shared
+    @StateObject private var accountClient = AccountClient()
     @State private var showSignOutAlert = false
     @State private var showOnboarding = false
     @State private var aiOn = FeatureFlags.aiAssistEnabled
     @State private var apiHost: String = AppConfig.baseURL.absoluteString
     @State private var showSaved = false
+
+    // Account deletion state
+    @State private var showDeleteConfirmation = false
+    @State private var showDeleteFinalConfirmation = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
 
     var body: some View {
         NavigationStack {
@@ -275,6 +282,39 @@ struct ProfileView: View {
                         showSignOutAlert = true
                     }
                     .padding(.top, DS.Spacing.md)
+
+                    // MARK: - Danger Zone (Account Deletion)
+                    DSCard(title: "Danger Zone") {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Text("Permanently delete your account and all data. This action cannot be undone.")
+                                .font(DS.Typography.bodySmall)
+                                .foregroundColor(DS.Colors.textSecondary)
+
+                            Button {
+                                showDeleteConfirmation = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "trash")
+                                        .foregroundColor(.red)
+                                    Text("Delete Account")
+                                        .foregroundColor(.red)
+                                    Spacer()
+                                    if isDeleting {
+                                        ProgressView()
+                                    }
+                                }
+                                .padding(.vertical, DS.Spacing.xs)
+                            }
+                            .disabled(isDeleting)
+
+                            if let error = deleteError {
+                                Text(error)
+                                    .font(DS.Typography.labelSmall)
+                                    .foregroundColor(.red)
+                            }
+                        }
+                    }
+                    .padding(.top, DS.Spacing.md)
                 }
                 .padding(DS.Spacing.md)
             }
@@ -293,6 +333,41 @@ struct ProfileView: View {
                 OnboardingFlowView(isPresented: $showOnboarding) { _ in
                     onboardingState.markOnboardingComplete()
                 }
+            }
+            // First confirmation alert
+            .alert("Delete Account?", isPresented: $showDeleteConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Continue", role: .destructive) {
+                    showDeleteFinalConfirmation = true
+                }
+            } message: {
+                Text("This will permanently delete your account and all your data including saved meal plans, routines, and preferences. This cannot be undone.")
+            }
+            // Final confirmation alert
+            .alert("Are you absolutely sure?", isPresented: $showDeleteFinalConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete Everything", role: .destructive) {
+                    performAccountDeletion()
+                }
+            } message: {
+                Text("Your account and all data will be permanently deleted. You will be signed out immediately.")
+            }
+        }
+    }
+
+    // MARK: - Account Deletion
+
+    private func performAccountDeletion() {
+        isDeleting = true
+        deleteError = nil
+
+        Task {
+            do {
+                try await accountClient.deleteAccount()
+                // Account deleted - signOut is called by AccountClient
+            } catch {
+                deleteError = error.localizedDescription
+                isDeleting = false
             }
         }
     }
