@@ -4,7 +4,7 @@ Account management endpoints including account deletion for App Store compliance
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from gateway.db.connection import get_db
+from gateway.deps import get_db
 from gateway.auth.jwt_handler import get_current_user_id
 from gateway.services.account_deletion import delete_user_account
 import logging
