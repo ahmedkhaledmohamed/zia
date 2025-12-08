@@ -50,6 +50,7 @@
 		FA2D03252EE269C700248272 /* SiriSnippetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03232EE269C700248272 /* SiriSnippetViews.swift */; };
 		FA2D03262EE269C700248272 /* ParentingShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03222EE269C700248272 /* ParentingShortcuts.swift */; };
 		FA2D03272EE269C700248272 /* ParentingIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03212EE269C700248272 /* ParentingIntents.swift */; };
+		FA4AF2D12EE78A230034116A /* AccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA4AF2D02EE78A230034116A /* AccountClient.swift */; };
 		FA8222AE2EBA51EB00B15D19 /* ChoresView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */; };
 		FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */; };
 		FA8222B32EBA51FD00B15D19 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8222B12EBA51FD00B15D19 /* Notifications.swift */; };
@@ -120,6 +121,7 @@
 		FA2D03212EE269C700248272 /* ParentingIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingIntents.swift; sourceTree = "<group>"; };
 		FA2D03222EE269C700248272 /* ParentingShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingShortcuts.swift; sourceTree = "<group>"; };
 		FA2D03232EE269C700248272 /* SiriSnippetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriSnippetViews.swift; sourceTree = "<group>"; };
+		FA4AF2D02EE78A230034116A /* AccountClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountClient.swift; sourceTree = "<group>"; };
 		FA8222AA2EBA51EB00B15D19 /* ChoresView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoresView.swift; sourceTree = "<group>"; };
 		FA8222B02EBA51FD00B15D19 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		FA8222B12EBA51FD00B15D19 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				FA4AF2D02EE78A230034116A /* AccountClient.swift */,
 				FA2D031B2EE22A8C00248272 /* ConversationClient.swift */,
 				FA2D03172EDA7E0100248272 /* UsageClient.swift */,
 				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */,
@@ -500,6 +503,7 @@
 				FA2D03262EE269C700248272 /* ParentingShortcuts.swift in Sources */,
 				FA2D03272EE269C700248272 /* ParentingIntents.swift in Sources */,
 				AA0001000000000000000007 /* UserModels.swift in Sources */,
+				FA4AF2D12EE78A230034116A /* AccountClient.swift in Sources */,
 				FA8331A32ECAB6DF00560F8C /* DesignSystemComponents.swift in Sources */,
 				FA8331A42ECAB6DF00560F8C /* DesignSystem.swift in Sources */,
 				FA8331A52ECAB6DF00560F8C /* RootView.swift in Sources */,
