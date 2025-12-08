@@ -161,7 +161,7 @@ async def get_tier_info(
             "current_tier": current_tier,
             "current_tier_info": current_tier_info,
             "available_tiers": available_tiers,
-            "note": "All users are currently on the free beta tier. Premium tiers coming soon!"
+            "note": ""
         }
 
     except Exception as e:
