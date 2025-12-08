@@ -387,13 +387,15 @@ struct TierDetailsView: View {
                         tierCard(tier, isCurrent: tierName == tierInfo.currentTier)
                     }
 
-                    // Beta Note
-                    Text(tierInfo.note)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .padding()
-                        .background(Color.yellow.opacity(0.1))
-                        .cornerRadius(DS.Radius.md)
+                    // Note (only shown if not empty)
+                    if !tierInfo.note.isEmpty {
+                        Text(tierInfo.note)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .padding()
+                            .background(Color.yellow.opacity(0.1))
+                            .cornerRadius(DS.Radius.md)
+                    }
                 }
                 .padding()
             }

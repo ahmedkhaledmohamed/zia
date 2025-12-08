@@ -1,6 +1,8 @@
-# Parenting Assistant iOS
+# Zia (Parenting Assistant) iOS
 
-Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuring Sign in with Apple authentication, Server-Sent Events (SSE) streaming, and real-time meal planning with grocery lists.
+Native iOS app for the Zia family planning platform (formerly Parenting Assistant). Built with SwiftUI, featuring Sign in with Apple authentication, Server-Sent Events (SSE) streaming, and real-time meal planning with grocery lists.
+
+**iPhone Only** - Optimized for iPhone (iOS 17+)
 
 ## Features
 
@@ -110,6 +112,24 @@ Native iOS app for the Parenting Assistant platform. Built with SwiftUI, featuri
 - **Pantry Sync** - Checked items auto-added to pantry on completion
 - **Resume Shopping** - Home screen card to continue active session
 - **Auto-Abandon** - Existing sessions auto-abandoned on new start
+
+### 🔔 Push Notifications
+- **APNs Integration**: Receive push notifications for reminders and updates
+- **NotificationSettingsView**: Configure notification preferences in Profile
+- **Token Registration**: Automatic device token registration with backend
+- **Permission Handling**: Clean UX for requesting notification permissions
+
+### 💬 Multi-Turn Conversation Memory
+- **Conversation Persistence**: Chat history saved and resumed across sessions
+- **ConversationClient**: API client for conversation management
+- **Message History**: View previous messages when returning to chat
+- **Context Continuity**: AI remembers previous messages in conversation
+
+### 🗑️ Account Deletion (App Store Guideline 5.1.1)
+- **Danger Zone Section**: Clear UI in Profile for account deletion
+- **Two-Step Confirmation**: Requires confirmation before deletion
+- **Full Data Removal**: Deletes all user data from backend
+- **AccountClient**: API client for deletion operations
 
 ### 🚀 Guided Onboarding (Step 40)
 - **4-Step Wizard** - Collects family info on first launch:
@@ -623,6 +643,24 @@ In `Info.plist` (if needed):
   - [x] ArtifactsClient integration for saving from chat
   - [x] Success/error banners for save operations
   - [x] Token streaming in MealPlannerView, ChoresView, BedtimeRoutineView
+- [x] **Push Notifications**
+  - [x] APNs integration with device token registration
+  - [x] NotificationSettingsView for preference management
+  - [x] Push token sync with backend
+- [x] **Multi-Turn Conversation Memory**
+  - [x] ConversationClient for API integration
+  - [x] Conversation persistence across sessions
+  - [x] Message history loading in ChatView
+- [x] **Account Deletion (App Store Guideline 5.1.1)**
+  - [x] AccountClient for deletion API
+  - [x] Danger Zone section in ProfileView
+  - [x] Two-step confirmation dialog
+  - [x] Full data deletion with sign-out
+- [x] **Zia Rebrand**
+  - [x] App renamed to "Zia"
+  - [x] Updated URL scheme
+  - [x] New splash screen with Zia logo
+  - [x] Updated Siri intents and shortcuts
 - [ ] Error handling and retry logic
 
 ## Contributing
