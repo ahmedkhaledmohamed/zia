@@ -288,6 +288,38 @@ An AI-powered parenting assistant that helps families with meal planning, chore 
 - **Session Handling**: Only one active session per user, returns existing session info on conflict
 - **Production Ready**: ✅ Deployed and tested on DigitalOcean App Platform
 
+### 🔔 Push Notifications (iOS)
+- **APNs Integration**: Backend supports Apple Push Notification service
+- **Push Token Management**: Store and manage device tokens per user
+- **Notification Preferences**: User-configurable notification types
+- **Secure Token Storage**: Push tokens stored with user association
+
+### 💬 Multi-Turn Conversation Memory
+- **Conversation Persistence**: Save and resume conversations across sessions
+- **Message History**: Store assistant and user messages with timestamps
+- **Conversation Context**: Maintain context window for follow-up questions
+- **Auto-Expiry**: Conversations expire after inactivity (configurable TTL)
+- **API Endpoints**:
+  - `GET /v1/conversations/active` - Get or create active conversation
+  - `GET /v1/conversations/{id}/messages` - Get conversation history
+  - Conversation ID passed to assist endpoints for context
+
+### 📄 App Store Compliance Pages
+- **Support Page**: `/support` - User support information and contact
+- **Privacy Policy**: `/privacy` - Privacy policy for App Store submission
+- **HTML Responses**: Clean, styled pages served directly from FastAPI
+
+### 🗑️ Account Deletion (App Store Guideline 5.1.1)
+- **Full Data Deletion**: Permanently delete all user data on request
+- **Cascading Deletes**: Removes all related data in correct order:
+  - User memories, AI artifacts, conversations
+  - Routine runs, grocery sessions, agent runs
+  - Feedback, user profiles, households, push tokens
+  - Finally the user account itself
+- **API Endpoints**:
+  - `DELETE /v1/account/delete` - Permanently delete account
+  - `GET /v1/account/data-summary` - Preview data to be deleted
+
 ### 🛡️ Secrets Management & Deployment Safety
 - **Automated Backup System**: `.do/backup-secrets.sh` script for encrypted secret backups
 - **AES-256 Encryption**: GPG-encrypted backups with passphrase protection
@@ -1080,7 +1112,11 @@ METRICS_BEARER_TOKEN=...                     # Protect /v1/metrics endpoint
 - [x] Step 42: Run Mode - Routine Run Tracking (routine execution API, streak calculation, progress tracking, completion stats)
 - [x] Step 43: Grocery Checklist - Shopping Sessions (session management API, item check/skip, pantry sync on completion)
 - [x] Step 44: Chat v2 - Streaming + Agent Cards (token streaming in all agents, artifact cards, mission chips, save from chat)
-- [ ] Step 32+: Advanced features (chat history, multi-turn conversations, etc.)
+- [x] Multi-Turn Conversation Memory (conversation persistence, message history, context window)
+- [x] Push Notifications Support (APNs integration, token management, preferences)
+- [x] App Store Compliance Pages (support page, privacy policy)
+- [x] Account Deletion (Guideline 5.1.1 - full data deletion with cascading deletes)
+- [ ] Step 32+: Advanced features (etc.)
 
 ## Contributing
 
