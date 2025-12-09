@@ -33,7 +33,7 @@ public enum DS {
 
         // Primary UI color - Charcoal/Dark gray (neutral, not feature-specific)
         public static let primary = dynamicColor(light: "#374151", dark: "#E5E7EB")
-        public static let primarySoft = dynamicColor(light: "#F3F4F6", dark: "#374151")
+        public static let primarySoft = dynamicColor(light: "#F3F4F6", dark: "#4B5563")
 
         // Feature-specific colors (distinct for each feature)
         public static let featureMeals = Color(hex: "#10B981")      // Green - meals/food
