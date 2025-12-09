@@ -31,26 +31,28 @@ struct DSButton: View {
             HStack(spacing: DS.Spacing.xs) {
                 if let icon = icon {
                     Image(systemName: icon)
+                        .foregroundColor(foregroundColor)
                 }
                 Text(title)
                     .font(DS.Typography.labelLarge)
+                    .foregroundColor(foregroundColor)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, DS.Spacing.md)
             .padding(.vertical, DS.Spacing.sm)
             .background(backgroundColor)
-            .foregroundColor(foregroundColor)
             .cornerRadius(DS.Radius.md)
             .overlay(
                 RoundedRectangle(cornerRadius: DS.Radius.md)
                     .stroke(borderColor, lineWidth: style == .secondary ? 1.5 : 0)
             )
         }
+        .buttonStyle(.plain)
     }
 
     private var backgroundColor: Color {
         switch style {
-        case .primary: return DS.Colors.primary
+        case .primary: return DS.Colors.primaryButton
         case .secondary: return DS.Colors.surface
         case .ghost: return Color.clear
         }
@@ -59,15 +61,15 @@ struct DSButton: View {
     private var foregroundColor: Color {
         switch style {
         case .primary: return .white
-        case .secondary: return DS.Colors.primary
-        case .ghost: return DS.Colors.primary
+        case .secondary: return DS.Colors.primaryButton
+        case .ghost: return DS.Colors.primaryButton
         }
     }
 
     private var borderColor: Color {
         switch style {
         case .primary, .ghost: return Color.clear
-        case .secondary: return DS.Colors.primary
+        case .secondary: return DS.Colors.primaryButton
         }
     }
 }
@@ -478,11 +480,11 @@ struct PresetChip: View {
                 .foregroundColor(isSelected ? .white : DS.Colors.textPrimary)
                 .padding(.horizontal, DS.Spacing.md)
                 .padding(.vertical, DS.Spacing.sm)
-                .background(isSelected ? DS.Colors.primary : DS.Colors.surface)
+                .background(isSelected ? DS.Colors.primaryButton : DS.Colors.surface)
                 .cornerRadius(DS.Radius.pill)
                 .overlay(
                     RoundedRectangle(cornerRadius: DS.Radius.pill)
-                        .stroke(isSelected ? DS.Colors.primary : DS.Colors.border, lineWidth: 1)
+                        .stroke(isSelected ? DS.Colors.primaryButton : DS.Colors.border, lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)
@@ -1071,11 +1073,11 @@ private struct ReasonTagButton: View {
                 .foregroundColor(isSelected ? .white : DS.Colors.textPrimary)
                 .padding(.horizontal, DS.Spacing.sm)
                 .padding(.vertical, DS.Spacing.xs)
-                .background(isSelected ? DS.Colors.primary : DS.Colors.surface)
+                .background(isSelected ? DS.Colors.primaryButton : DS.Colors.surface)
                 .cornerRadius(DS.Radius.pill)
                 .overlay(
                     RoundedRectangle(cornerRadius: DS.Radius.pill)
-                        .stroke(isSelected ? DS.Colors.primary : DS.Colors.border, lineWidth: 1)
+                        .stroke(isSelected ? DS.Colors.primaryButton : DS.Colors.border, lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)

@@ -339,12 +339,12 @@ struct AllergyChip: View {
                 .font(DS.Typography.bodySmall)
                 .padding(.horizontal, DS.Spacing.md)
                 .padding(.vertical, DS.Spacing.sm)
-                .background(isSelected ? DS.Colors.primary : DS.Colors.surface)
+                .background(isSelected ? DS.Colors.primaryButton : DS.Colors.surface)
                 .foregroundColor(isSelected ? .white : DS.Colors.textPrimary)
                 .cornerRadius(DS.Radius.pill)
                 .overlay(
                     RoundedRectangle(cornerRadius: DS.Radius.pill)
-                        .stroke(isSelected ? DS.Colors.primary : DS.Colors.border, lineWidth: 1)
+                        .stroke(isSelected ? DS.Colors.primaryButton : DS.Colors.border, lineWidth: 1)
                 )
         }
     }
