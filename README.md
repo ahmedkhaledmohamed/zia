@@ -1,5 +1,11 @@
 # Parenting Assistant Platform
 
+## 🎉 Zia is Live on the App Store!
+
+The iOS app **Zia** is now officially available on the Apple App Store! This backend powers the full-stack AI platform that helps families with meal planning, chore scheduling, and daily routines.
+
+---
+
 An AI-powered parenting assistant that helps families with meal planning, chore scheduling, and daily routines. Built with FastAPI, PostgreSQL (pgvector), and multi-provider LLM support (Anthropic Claude, OpenAI GPT).
 
 ## Features
