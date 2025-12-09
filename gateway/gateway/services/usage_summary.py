@@ -18,17 +18,21 @@ from gateway.observability.logging import get_logger
 logger = get_logger(__name__)
 
 # Usage tiers configuration (informational only, not enforced)
+# Note: max_tokens is the primary limit shown to users (200k tokens)
+# max_cost_cents is kept for admin dashboard only
 USAGE_TIERS = {
     "free": {
         "display_name": "Free",
-        "max_requests": 200,
-        "max_cost_cents": 500,
-        "description": "Free tier with generous limits"
+        "max_requests": 500,
+        "max_tokens": 200000,  # 200k tokens
+        "max_cost_cents": 1000,  # Admin only - not shown to users
+        "description": "200,000 tokens per month"
     },
     "founder": {
         "display_name": "Founder",
         "max_requests": 999999,
-        "max_cost_cents": 999999,
+        "max_tokens": 999999999,  # Effectively unlimited
+        "max_cost_cents": 999999,  # Admin only
         "description": "Unlimited usage for early supporters"
     },
 }
@@ -175,13 +179,15 @@ def get_user_usage_summary(
         tier = get_user_tier(user_id, db)
         tier_info = USAGE_TIERS.get(tier, USAGE_TIERS[DEFAULT_TIER])
 
-        # Calculate remaining allowances
+        # Calculate remaining allowances (tokens-based for users)
         remaining_requests = max(0, tier_info["max_requests"] - total_requests)
-        remaining_cost_cents = max(0, tier_info["max_cost_cents"] - total_cost_cents)
+        remaining_tokens = max(0, tier_info["max_tokens"] - total_tokens)
+        remaining_cost_cents = max(0, tier_info["max_cost_cents"] - total_cost_cents)  # Admin only
 
-        # Calculate usage percentages
+        # Calculate usage percentages (token-based for users, cost for admin)
         request_usage_percent = min(100, (total_requests / tier_info["max_requests"] * 100)) if tier_info["max_requests"] > 0 else 0
-        cost_usage_percent = min(100, (total_cost_cents / tier_info["max_cost_cents"] * 100)) if tier_info["max_cost_cents"] > 0 else 0
+        token_usage_percent = min(100, (total_tokens / tier_info["max_tokens"] * 100)) if tier_info["max_tokens"] > 0 else 0
+        cost_usage_percent = min(100, (total_cost_cents / tier_info["max_cost_cents"] * 100)) if tier_info["max_cost_cents"] > 0 else 0  # Admin only
 
         # Build response
         response = {
@@ -191,20 +197,23 @@ def get_user_usage_summary(
             "period_end": end_date.isoformat(),
             "total_requests": total_requests,
             "total_tokens": total_tokens,
-            "total_cost_cents": total_cost_cents,
+            "total_cost_cents": total_cost_cents,  # Admin only - not shown in app
             "by_intent": by_intent,
             "tier": tier,
             "tier_info": {
                 "name": tier,
                 "display_name": tier_info["display_name"],
                 "max_requests": tier_info["max_requests"],
-                "max_cost_cents": tier_info["max_cost_cents"],
+                "max_tokens": tier_info["max_tokens"],
+                "max_cost_cents": tier_info["max_cost_cents"],  # Admin only
                 "description": tier_info["description"]
             },
             "remaining_requests": remaining_requests,
-            "remaining_cost_cents": remaining_cost_cents,
+            "remaining_tokens": remaining_tokens,
+            "remaining_cost_cents": remaining_cost_cents,  # Admin only
             "request_usage_percent": round(request_usage_percent, 1),
-            "cost_usage_percent": round(cost_usage_percent, 1),
+            "token_usage_percent": round(token_usage_percent, 1),
+            "cost_usage_percent": round(cost_usage_percent, 1),  # Admin only
             "first_seen": first_seen.isoformat() if first_seen else None,
             "last_seen": last_seen.isoformat() if last_seen else None
         }
@@ -214,6 +223,7 @@ def get_user_usage_summary(
     except Exception as e:
         logger.error(f"Error getting usage summary for user {user_id}: {e}")
         # Return empty stats on error
+        default_tier = USAGE_TIERS[DEFAULT_TIER]
         return {
             "user_id": user_id,
             "period_days": period_days,
@@ -222,10 +232,19 @@ def get_user_usage_summary(
             "total_cost_cents": 0,
             "by_intent": {},
             "tier": DEFAULT_TIER,
-            "tier_info": USAGE_TIERS[DEFAULT_TIER],
-            "remaining_requests": USAGE_TIERS[DEFAULT_TIER]["max_requests"],
-            "remaining_cost_cents": USAGE_TIERS[DEFAULT_TIER]["max_cost_cents"],
+            "tier_info": {
+                "name": DEFAULT_TIER,
+                "display_name": default_tier["display_name"],
+                "max_requests": default_tier["max_requests"],
+                "max_tokens": default_tier["max_tokens"],
+                "max_cost_cents": default_tier["max_cost_cents"],
+                "description": default_tier["description"]
+            },
+            "remaining_requests": default_tier["max_requests"],
+            "remaining_tokens": default_tier["max_tokens"],
+            "remaining_cost_cents": default_tier["max_cost_cents"],
             "request_usage_percent": 0,
+            "token_usage_percent": 0,
             "cost_usage_percent": 0,
             "first_seen": None,
             "last_seen": None,
