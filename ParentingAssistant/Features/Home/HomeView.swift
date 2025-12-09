@@ -749,6 +749,11 @@ struct HomeView: View {
     private func loadStreakStats() async {
         do {
             try await routineRunClient.fetchStats()
+
+            // Check for streak milestones and prompt for review
+            if let stats = routineRunClient.stats {
+                ReviewManager.shared.recordStreakMilestone(days: stats.currentStreak)
+            }
         } catch {
             // Silently fail - streak is optional enhancement
             print("Failed to load streak stats: \(error)")

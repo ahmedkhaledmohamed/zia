@@ -306,6 +306,9 @@ struct GroceryChecklistView: View {
             do {
                 pantryItemsAdded = try await sessionClient.completeSession(sessionId: sessionId)
                 showCompletionSheet = true
+
+                // Track for App Store review prompt
+                ReviewManager.shared.recordGroceryTripCompleted()
             } catch {
                 errorMessage = "Failed to complete session"
             }

@@ -535,6 +535,9 @@ struct MealPlannerView: View {
                 isSaving = false
                 saveSuccessMessage = "Meal plan saved successfully!"
 
+                // Track for App Store review prompt
+                ReviewManager.shared.recordMealPlanSaved()
+
                 // Clear success message after 3 seconds
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     saveSuccessMessage = nil
