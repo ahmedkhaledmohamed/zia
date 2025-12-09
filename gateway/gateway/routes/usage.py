@@ -473,7 +473,7 @@ async def admin_dashboard():
     <script>
         async function loadStats() {
             const days = document.getElementById('periodSelect').value;
-            const response = await fetch(`/v1/admin/stats?days=${days}`);
+            const response = await fetch(`/v1/usage/admin/stats?days=${days}`);
             const data = await response.json();
 
             // Update metrics
@@ -509,7 +509,7 @@ async def admin_dashboard():
 
         async function loadHealth() {
             try {
-                const response = await fetch('/v1/admin/dashboard/health');
+                const response = await fetch('/v1/usage/admin/dashboard/health');
                 const data = await response.json();
 
                 // Update health indicators
@@ -531,7 +531,7 @@ async def admin_dashboard():
 
         async function loadExperiments() {
             try {
-                const response = await fetch('/v1/admin/dashboard/experiments');
+                const response = await fetch('/v1/usage/admin/dashboard/experiments');
                 const data = await response.json();
 
                 document.getElementById('evalSamplePct').textContent = (data.online_eval_sample_pct * 100).toFixed(1);
@@ -544,7 +544,7 @@ async def admin_dashboard():
 
         async function loadDailyCosts() {
             try {
-                const response = await fetch('/v1/admin/dashboard/costs?days=14');
+                const response = await fetch('/v1/usage/admin/dashboard/costs?days=14');
                 const data = await response.json();
 
                 // Update table

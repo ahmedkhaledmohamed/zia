@@ -598,10 +598,10 @@ GET /v1/admin/stats?days=30
 
 ```bash
 # Web-based admin dashboard
-GET /v1/admin/dashboard
+GET /v1/usage/admin/dashboard
 ```
 
-Access the admin dashboard at `http://localhost:8000/v1/admin/dashboard` to view:
+Access the admin dashboard at `http://localhost:8000/v1/usage/admin/dashboard` to view:
 - Real-time platform metrics (users, requests, tokens, costs)
 - Top users by token usage
 - Model usage breakdown
