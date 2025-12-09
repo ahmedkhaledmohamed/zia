@@ -182,7 +182,7 @@ struct ProfileView: View {
                                 .background(DS.Colors.divider)
 
                             // Version
-                            DSSettingsRow(icon: "info.circle", title: "Version 0.6.0") {
+                            DSSettingsRow(icon: "info.circle", title: "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")") {
                                 EmptyView()
                             }
 

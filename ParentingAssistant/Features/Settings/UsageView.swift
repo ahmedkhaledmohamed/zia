@@ -393,7 +393,7 @@ struct TierDetailsView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .padding()
-                            .background(Color.yellow.opacity(0.1))
+                            .background(Color.gray.opacity(0.1))
                             .cornerRadius(DS.Radius.md)
                     }
                 }
