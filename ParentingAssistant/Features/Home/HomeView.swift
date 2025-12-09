@@ -16,6 +16,7 @@ struct HomeView: View {
     @Binding var navigateToMeals: Bool
     @Binding var navigateToRoutines: Bool
     @Binding var navigateToChores: Bool
+    @Binding var showBriefingFromNotification: Bool
 
     // Dashboard client
     @StateObject private var dashboardClient = DashboardClient()
@@ -39,10 +40,12 @@ struct HomeView: View {
     // Default initializer for standalone use
     init(navigateToMeals: Binding<Bool> = .constant(false),
          navigateToRoutines: Binding<Bool> = .constant(false),
-         navigateToChores: Binding<Bool> = .constant(false)) {
+         navigateToChores: Binding<Bool> = .constant(false),
+         showBriefingFromNotification: Binding<Bool> = .constant(false)) {
         self._navigateToMeals = navigateToMeals
         self._navigateToRoutines = navigateToRoutines
         self._navigateToChores = navigateToChores
+        self._showBriefingFromNotification = showBriefingFromNotification
     }
 
     var body: some View {
@@ -90,6 +93,21 @@ struct HomeView: View {
             }
             .refreshable {
                 await refreshDashboard()
+            }
+            .onChange(of: showBriefingFromNotification) { _, shouldShow in
+                if shouldShow {
+                    // Load and show briefing when triggered by notification
+                    Task {
+                        await loadBriefingAndShow()
+                    }
+                    showBriefingFromNotification = false
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ShowMorningBriefing"))) { _ in
+                // Handle notification posted from NotificationManager
+                Task {
+                    await loadBriefingAndShow()
+                }
             }
             .navigationDestination(isPresented: $navigateToMeals) {
                 MealPlannerView()
@@ -743,6 +761,17 @@ struct HomeView: View {
         } catch {
             // Silently fail - briefing is optional enhancement
             print("Failed to load briefing: \(error)")
+        }
+    }
+
+    /// Load briefing and show the detail sheet (for notification deep link)
+    private func loadBriefingAndShow() async {
+        do {
+            _ = try await briefingClient.fetchDailyBriefing()
+            // Show the briefing detail sheet after loading
+            showBriefingDetail = true
+        } catch {
+            print("Failed to load briefing from notification: \(error)")
         }
     }
 
