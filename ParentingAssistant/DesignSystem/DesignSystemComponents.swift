@@ -31,21 +31,23 @@ struct DSButton: View {
             HStack(spacing: DS.Spacing.xs) {
                 if let icon = icon {
                     Image(systemName: icon)
+                        .foregroundColor(foregroundColor)
                 }
                 Text(title)
                     .font(DS.Typography.labelLarge)
+                    .foregroundColor(foregroundColor)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, DS.Spacing.md)
             .padding(.vertical, DS.Spacing.sm)
             .background(backgroundColor)
-            .foregroundColor(foregroundColor)
             .cornerRadius(DS.Radius.md)
             .overlay(
                 RoundedRectangle(cornerRadius: DS.Radius.md)
                     .stroke(borderColor, lineWidth: style == .secondary ? 1.5 : 0)
             )
         }
+        .buttonStyle(.plain)
     }
 
     private var backgroundColor: Color {
