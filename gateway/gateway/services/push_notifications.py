@@ -198,7 +198,7 @@ def generate_scheduled_notifications(
                 "scheduled_time": _next_occurrence(briefing_time, user_tz),
                 "title": "Good morning! ☀️",
                 "body": "Here's your family's day at a glance",
-                "deep_link": "parenting://home?section=briefing",
+                "deep_link": "zia://briefing",
                 "priority": NotificationPriority.NORMAL,
                 "data": {"type": "morning_briefing"},
             })
@@ -225,7 +225,7 @@ def generate_scheduled_notifications(
                 "scheduled_time": _next_occurrence(dinner_time, user_tz),
                 "title": "Dinner time approaching 🍽️",
                 "body": body,
-                "deep_link": "parenting://meals" if has_meal_plan else "parenting://chat?prompt=Quick%20dinner%20ideas",
+                "deep_link": "zia://meals" if has_meal_plan else "zia://chat?question=Quick%20dinner%20ideas",
                 "priority": NotificationPriority.NORMAL,
                 "data": {"type": "dinner_reminder", "has_meal_plan": has_meal_plan},
             })
@@ -257,7 +257,7 @@ def generate_scheduled_notifications(
                     "scheduled_time": _next_occurrence(reminder_time, user_tz),
                     "title": "Bedtime routine time 🌙",
                     "body": f"{wind_down} minutes until bedtime. Time to wind down!",
-                    "deep_link": "parenting://routines/run" if has_routine else "parenting://routines",
+                    "deep_link": "zia://bedtime",
                     "priority": NotificationPriority.HIGH,
                     "data": {"type": "bedtime_reminder", "has_routine": has_routine},
                 })
@@ -275,7 +275,7 @@ def generate_scheduled_notifications(
                 "scheduled_time": _next_occurrence(summary_time, user_tz),
                 "title": "Today's wrap-up 📝",
                 "body": "Quick look at what got done and what's ahead",
-                "deep_link": "parenting://home?section=summary",
+                "deep_link": "zia://briefing",
                 "priority": NotificationPriority.LOW,
                 "data": {"type": "evening_summary"},
             })
@@ -290,7 +290,7 @@ def generate_scheduled_notifications(
                     "scheduled_time": _next_occurrence(planning_time, user_tz),
                     "title": "Plan the week ahead 📅",
                     "body": "Set up meals, routines, and chores for a smooth week",
-                    "deep_link": "parenting://chat?prompt=Help%20me%20plan%20the%20week",
+                    "deep_link": "zia://chat?question=Help%20me%20plan%20the%20week",
                     "priority": NotificationPriority.NORMAL,
                     "data": {"type": "weekly_planning"},
                 })
@@ -324,17 +324,17 @@ def generate_instant_notification(
         NotificationType.GROCERY_REMINDER: {
             "title": "Don't forget your groceries! 🛒",
             "body": "You have items on your shopping list",
-            "deep_link": "parenting://grocery",
+            "deep_link": "zia://grocery",
         },
         NotificationType.CHORE_REMINDER: {
             "title": "Chore time! ✨",
             "body": custom_data.get("chore_name", "Time to tackle a task") if custom_data else "Time to tackle a task",
-            "deep_link": "parenting://chores",
+            "deep_link": "zia://chores",
         },
         NotificationType.PROACTIVE_TIP: {
             "title": custom_data.get("title", "Tip for you") if custom_data else "Tip for you",
             "body": custom_data.get("body", "Check out this helpful suggestion") if custom_data else "Check out this helpful suggestion",
-            "deep_link": custom_data.get("deep_link", "parenting://home") if custom_data else "parenting://home",
+            "deep_link": custom_data.get("deep_link", "zia://home") if custom_data else "zia://home",
         },
     }
 
