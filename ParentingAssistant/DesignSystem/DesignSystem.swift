@@ -35,6 +35,9 @@ public enum DS {
         public static let primary = dynamicColor(light: "#374151", dark: "#E5E7EB")
         public static let primarySoft = dynamicColor(light: "#F3F4F6", dark: "#4B5563")
 
+        // Button background - always dark for white text contrast
+        public static let primaryButton = Color(hex: "#374151")
+
         // Feature-specific colors (distinct for each feature)
         public static let featureMeals = Color(hex: "#10B981")      // Green - meals/food
         public static let featureRoutines = Color(hex: "#8B5CF6")   // Purple - bedtime/routines
