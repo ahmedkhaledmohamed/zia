@@ -1,5 +1,9 @@
 # Zia (Parenting Assistant) iOS
 
+## 🎉 Live on the App Store!
+
+**Zia is officially available on the Apple App Store!**
+
 Native iOS app for the Zia family planning platform (formerly Parenting Assistant). Built with SwiftUI, featuring Sign in with Apple authentication, Server-Sent Events (SSE) streaming, and real-time meal planning with grocery lists.
 
 **iPhone Only** - Optimized for iPhone (iOS 17+)
@@ -661,6 +665,11 @@ In `Info.plist` (if needed):
   - [x] Updated URL scheme
   - [x] New splash screen with Zia logo
   - [x] Updated Siri intents and shortcuts
+- [x] **App Store Launch**
+  - [x] App Store compliance (privacy policy, account deletion)
+  - [x] Removed beta labels
+  - [x] Version 1.1 release
+  - [x] Successfully approved by App Review
 - [ ] Error handling and retry logic
 
 ## Contributing
