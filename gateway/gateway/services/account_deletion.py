@@ -3,25 +3,36 @@ Account deletion service for GDPR/App Store compliance.
 """
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
 import logging
 
 logger = logging.getLogger(__name__)
 
 
-def safe_delete(db: Session, table: str, user_id: int) -> int:
-    """Delete from table, returning 0 if table doesn't exist."""
-    try:
-        result = db.execute(
-            text(f"DELETE FROM {table} WHERE user_id = :uid"),
-            {"uid": user_id}
-        )
-        return result.rowcount
-    except ProgrammingError as e:
-        if "does not exist" in str(e):
-            logger.warning(f"Table {table} does not exist, skipping")
-            return 0
-        raise
+def table_exists(db: Session, table: str) -> bool:
+    """Check if a table exists in the database."""
+    result = db.execute(
+        text("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables
+                WHERE table_name = :table_name
+            )
+        """),
+        {"table_name": table}
+    )
+    return result.scalar()
+
+
+def safe_delete(db: Session, table: str, user_id: int, id_column: str = "user_id") -> int:
+    """Delete from table if it exists, returning 0 if table doesn't exist."""
+    if not table_exists(db, table):
+        logger.warning(f"Table {table} does not exist, skipping")
+        return 0
+
+    result = db.execute(
+        text(f"DELETE FROM {table} WHERE {id_column} = :uid"),
+        {"uid": user_id}
+    )
+    return result.rowcount
 
 
 def delete_user_account(user_id: int, db: Session) -> dict:
@@ -59,19 +70,8 @@ def delete_user_account(user_id: int, db: Session) -> dict:
         deleted_counts["households"] = safe_delete(db, "households", user_id)
         deleted_counts["push_tokens"] = safe_delete(db, "push_tokens", user_id)
 
-        # Finally delete the user (different column name)
-        try:
-            result = db.execute(
-                text("DELETE FROM users WHERE id = :uid"),
-                {"uid": user_id}
-            )
-            deleted_counts["user"] = result.rowcount
-        except ProgrammingError as e:
-            if "does not exist" in str(e):
-                logger.warning("Table users does not exist, skipping")
-                deleted_counts["user"] = 0
-            else:
-                raise
+        # Finally delete the user (different column name: id instead of user_id)
+        deleted_counts["user"] = safe_delete(db, "users", user_id, id_column="id")
 
         db.commit()
 
