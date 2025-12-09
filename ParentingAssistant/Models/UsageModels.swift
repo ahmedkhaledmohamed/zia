@@ -16,14 +16,13 @@ struct UsageSummary: Codable {
     let periodEnd: String
     let totalRequests: Int
     let totalTokens: Int
-    let totalCostCents: Int
     let byIntent: [String: IntentUsage]
     let tier: String
     let tierInfo: TierInfo
     let remainingRequests: Int
-    let remainingCostCents: Int
+    let remainingTokens: Int
     let requestUsagePercent: Double
-    let costUsagePercent: Double
+    let tokenUsagePercent: Double
     let firstSeen: String?
     let lastSeen: String?
 
@@ -34,24 +33,34 @@ struct UsageSummary: Codable {
         case periodEnd = "period_end"
         case totalRequests = "total_requests"
         case totalTokens = "total_tokens"
-        case totalCostCents = "total_cost_cents"
         case byIntent = "by_intent"
         case tier
         case tierInfo = "tier_info"
         case remainingRequests = "remaining_requests"
-        case remainingCostCents = "remaining_cost_cents"
+        case remainingTokens = "remaining_tokens"
         case requestUsagePercent = "request_usage_percent"
-        case costUsagePercent = "cost_usage_percent"
+        case tokenUsagePercent = "token_usage_percent"
         case firstSeen = "first_seen"
         case lastSeen = "last_seen"
     }
 
-    var totalCostDollars: Double {
-        Double(totalCostCents) / 100.0
+    /// Format tokens for display (e.g., "150K" or "1.2M")
+    var formattedTotalTokens: String {
+        formatTokenCount(totalTokens)
     }
 
-    var remainingCostDollars: Double {
-        Double(remainingCostCents) / 100.0
+    var formattedRemainingTokens: String {
+        formatTokenCount(remainingTokens)
+    }
+
+    private func formatTokenCount(_ count: Int) -> String {
+        if count >= 1_000_000 {
+            return String(format: "%.1fM", Double(count) / 1_000_000.0)
+        } else if count >= 1000 {
+            return String(format: "%.0fK", Double(count) / 1000.0)
+        } else {
+            return "\(count)"
+        }
     }
 
     var firstSeenDate: Date? {
@@ -68,16 +77,19 @@ struct UsageSummary: Codable {
 struct IntentUsage: Codable {
     let requests: Int
     let tokens: Int
-    let costCents: Int
 
     enum CodingKeys: String, CodingKey {
         case requests
         case tokens
-        case costCents = "cost_cents"
     }
 
-    var costDollars: Double {
-        Double(costCents) / 100.0
+    /// Format tokens for display
+    var formattedTokens: String {
+        if tokens >= 1000 {
+            return String(format: "%.0fK", Double(tokens) / 1000.0)
+        } else {
+            return "\(tokens)"
+        }
     }
 }
 
@@ -87,19 +99,26 @@ struct TierInfo: Codable {
     let name: String
     let displayName: String
     let maxRequests: Int
-    let maxCostCents: Int
+    let maxTokens: Int
     let description: String
 
     enum CodingKeys: String, CodingKey {
         case name
         case displayName = "display_name"
         case maxRequests = "max_requests"
-        case maxCostCents = "max_cost_cents"
+        case maxTokens = "max_tokens"
         case description
     }
 
-    var maxCostDollars: Double {
-        Double(maxCostCents) / 100.0
+    /// Format max tokens for display (e.g., "200K")
+    var formattedMaxTokens: String {
+        if maxTokens >= 1_000_000 {
+            return String(format: "%.0fM", Double(maxTokens) / 1_000_000.0)
+        } else if maxTokens >= 1000 {
+            return String(format: "%.0fK", Double(maxTokens) / 1000.0)
+        } else {
+            return "\(maxTokens)"
+        }
     }
 }
 
@@ -137,17 +156,11 @@ struct TrendDataPoint: Codable {
     let date: String
     let requests: Int
     let tokens: Int
-    let costCents: Int
 
     enum CodingKeys: String, CodingKey {
         case date
         case requests
         case tokens
-        case costCents = "cost_cents"
-    }
-
-    var costDollars: Double {
-        Double(costCents) / 100.0
     }
 
     var dateValue: Date? {
@@ -164,9 +177,9 @@ extension UsageSummary {
     var formattedSummary: String {
         """
         Total Requests: \(totalRequests)
-        Total Cost: $\(String(format: "%.2f", totalCostDollars))
+        Total Tokens: \(formattedTotalTokens)
         Tier: \(tierInfo.displayName)
-        Usage: \(Int(requestUsagePercent))% of requests, \(Int(costUsagePercent))% of budget
+        Usage: \(Int(tokenUsagePercent))% of tokens
         """
     }
 
@@ -183,11 +196,11 @@ extension UsageSummary {
 
     /// Check if approaching limits
     var isApproachingLimits: Bool {
-        requestUsagePercent >= 80 || costUsagePercent >= 80
+        tokenUsagePercent >= 80
     }
 
     var hasReachedLimits: Bool {
-        requestUsagePercent >= 100 || costUsagePercent >= 100
+        tokenUsagePercent >= 100
     }
 }
 

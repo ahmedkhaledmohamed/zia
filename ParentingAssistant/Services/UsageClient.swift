@@ -197,12 +197,11 @@ extension UsageClient {
             let summary = try await getUsageSummary(periodDays: 30)
 
             if summary.hasReachedLimits {
-                return (true, "You've reached your monthly usage limit. Please wait until next month or consider upgrading.")
+                return (true, "You've reached your monthly token limit. Please wait until next month or consider upgrading.")
             }
 
             if summary.isApproachingLimits {
-                let percentUsed = max(summary.requestUsagePercent, summary.costUsagePercent)
-                return (false, "You've used \(Int(percentUsed))% of your monthly allowance.")
+                return (false, "You've used \(Int(summary.tokenUsagePercent))% of your monthly tokens.")
             }
 
             return (false, nil)
@@ -217,14 +216,10 @@ extension UsageClient {
     func getUsageMessage() async -> String {
         do {
             let summary = try await getUsageSummary(periodDays: 30)
-            let requestsUsed = summary.totalRequests
-            let requestsLimit = summary.tierInfo.maxRequests
-            let costUsed = summary.totalCostDollars
-            let costLimit = summary.tierInfo.maxCostDollars
+            let tokensUsed = summary.formattedTotalTokens
+            let tokensLimit = summary.tierInfo.formattedMaxTokens
 
-            return """
-            \(requestsUsed)/\(requestsLimit) requests • $\(String(format: "%.2f", costUsed))/$\(String(format: "%.2f", costLimit)) used
-            """
+            return "\(tokensUsed) / \(tokensLimit) tokens used"
         } catch {
             return "Unable to load usage data"
         }

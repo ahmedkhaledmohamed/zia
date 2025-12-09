@@ -112,25 +112,25 @@ struct UsageView: View {
 
                 HStack(spacing: DS.Spacing.xl) {
                     VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                        Text("Tokens Used")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Text(summary.formattedTotalTokens)
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                        Text("of \(summary.tierInfo.formattedMaxTokens)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("Requests")
                             .font(.caption)
                             .foregroundColor(.secondary)
                         Text("\(summary.totalRequests)")
                             .font(.title2)
                             .fontWeight(.semibold)
-                        Text("of \(summary.tierInfo.maxRequests)")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        Text("Cost")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        Text("$\(String(format: "%.2f", summary.totalCostDollars))")
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                        Text("of $\(String(format: "%.2f", summary.tierInfo.maxCostDollars))")
+                        Text("this period")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -155,32 +155,22 @@ struct UsageView: View {
 
             DSCard {
                 VStack(spacing: DS.Spacing.md) {
-                    // Request Progress
+                    // Token Progress
                     VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         HStack {
-                            Text("Requests")
+                            Text("Tokens")
                                 .font(.subheadline)
                             Spacer()
-                            Text("\(Int(summary.requestUsagePercent))%")
+                            Text("\(Int(summary.tokenUsagePercent))%")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
-                        ProgressView(value: summary.requestUsagePercent, total: 100)
-                            .tint(progressColor(for: summary.requestUsagePercent))
-                    }
+                        ProgressView(value: summary.tokenUsagePercent, total: 100)
+                            .tint(progressColor(for: summary.tokenUsagePercent))
 
-                    // Cost Progress
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        HStack {
-                            Text("Budget")
-                                .font(.subheadline)
-                            Spacer()
-                            Text("\(Int(summary.costUsagePercent))%")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        ProgressView(value: summary.costUsagePercent, total: 100)
-                            .tint(progressColor(for: summary.costUsagePercent))
+                        Text("\(summary.formattedRemainingTokens) remaining")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
                 }
                 .padding(DS.Spacing.md)
@@ -195,7 +185,7 @@ struct UsageView: View {
 
             DSCard {
                 VStack(spacing: 0) {
-                    ForEach(Array(summary.byIntent.sorted(by: { $0.value.requests > $1.value.requests })), id: \.key) { intent, usage in
+                    ForEach(Array(summary.byIntent.sorted(by: { $0.value.tokens > $1.value.tokens })), id: \.key) { intent, usage in
                         HStack {
                             Image(systemName: iconForIntent(intent))
                                 .foregroundColor(colorForIntent(intent))
@@ -207,16 +197,16 @@ struct UsageView: View {
                             Spacer()
 
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(usage.requests) requests")
+                                Text("\(usage.formattedTokens) tokens")
                                     .font(.caption)
-                                Text("$\(String(format: "%.2f", usage.costDollars))")
+                                Text("\(usage.requests) requests")
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             }
                         }
                         .padding(.vertical, DS.Spacing.sm)
 
-                        if intent != summary.byIntent.sorted(by: { $0.value.requests > $1.value.requests }).last?.key {
+                        if intent != summary.byIntent.sorted(by: { $0.value.tokens > $1.value.tokens }).last?.key {
                             Divider()
                         }
                     }
@@ -479,19 +469,19 @@ struct TierDetailsView: View {
 
                 HStack(spacing: DS.Spacing.xl) {
                     VStack(alignment: .leading) {
-                        Text("\(tier.maxRequests)")
+                        Text(tier.formattedMaxTokens)
                             .font(.title3)
                             .fontWeight(.semibold)
-                        Text("requests/mo")
+                        Text("tokens/mo")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
 
                     VStack(alignment: .leading) {
-                        Text("$\(String(format: "%.0f", tier.maxCostDollars))")
+                        Text("\(tier.maxRequests)")
                             .font(.title3)
                             .fontWeight(.semibold)
-                        Text("budget/mo")
+                        Text("requests/mo")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
