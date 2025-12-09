@@ -4,6 +4,7 @@ import SwiftUI
 /// Contains 3 tabs: Home, Chat, and Profile
 struct RootView: View {
     @State private var selectedTab = 0  // Start on Home tab
+    @State private var showBriefingFromNotification = false  // Trigger for briefing deep link
     @EnvironmentObject var deepLinkManager: DeepLinkManager
 
     // Navigation bindings from onboarding handoff and Siri
@@ -28,7 +29,8 @@ struct RootView: View {
             HomeView(
                 navigateToMeals: $navigateToMeals,
                 navigateToRoutines: $navigateToRoutines,
-                navigateToChores: $navigateToChores
+                navigateToChores: $navigateToChores,
+                showBriefingFromNotification: $showBriefingFromNotification
             )
                 .tabItem {
                     Label("Home", systemImage: "house.fill")
@@ -79,10 +81,17 @@ struct RootView: View {
             // Navigate to home then open grocery list
             selectedTab = 0
             navigateToMeals = true
+        case .briefing:
+            // Navigate to home and show briefing detail
+            selectedTab = 0
+            showBriefingFromNotification = true
         default:
             // Other destinations are handled by AuthenticatedRootView
             break
         }
+
+        // Clear the destination after handling
+        deepLinkManager.pendingDestination = nil
     }
 }
 

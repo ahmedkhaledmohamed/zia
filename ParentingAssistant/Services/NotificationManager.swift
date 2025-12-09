@@ -231,6 +231,11 @@ class NotificationManager: NSObject, ObservableObject {
         content.body = body
         content.sound = .default
         content.categoryIdentifier = NotificationCategory.morningBriefing.rawValue
+        // Include deep link and notification type for handling
+        content.userInfo = [
+            "deep_link": "zia://briefing",
+            "data": ["type": "morning_briefing"]
+        ]
 
         var dateComponents = DateComponents()
         dateComponents.hour = hour
@@ -270,6 +275,11 @@ class NotificationManager: NSObject, ObservableObject {
         content.body = body
         content.sound = .default
         content.categoryIdentifier = NotificationCategory.eveningReminder.rawValue
+        // Include deep link for evening briefing
+        content.userInfo = [
+            "deep_link": "zia://briefing",
+            "data": ["type": "evening_reminder"]
+        ]
 
         var dateComponents = DateComponents()
         dateComponents.hour = hour
@@ -472,8 +482,9 @@ class NotificationManager: NSObject, ObservableObject {
     /// Handle specific notification types
     private func handleNotificationType(_ type: String, data: [String: Any]) {
         switch type {
-        case "morning_briefing":
-            // Navigate to home with briefing section expanded
+        case "morning_briefing", "evening_reminder":
+            // Navigate to home with briefing detail shown
+            DeepLinkManager.shared.pendingDestination = .briefing
             NotificationCenter.default.post(
                 name: Notification.Name("ShowMorningBriefing"),
                 object: nil
@@ -481,6 +492,7 @@ class NotificationManager: NSObject, ObservableObject {
 
         case "dinner_reminder":
             // Navigate to meal planner
+            DeepLinkManager.shared.pendingDestination = .mealPlanner
             NotificationCenter.default.post(
                 name: Notification.Name("NavigateToMeals"),
                 object: nil
@@ -489,6 +501,7 @@ class NotificationManager: NSObject, ObservableObject {
         case "bedtime_reminder":
             // Navigate to routines with run mode if has routine
             let hasRoutine = data["has_routine"] as? Bool ?? false
+            DeepLinkManager.shared.pendingDestination = .bedtimeRoutine
             NotificationCenter.default.post(
                 name: Notification.Name("NavigateToRoutines"),
                 object: nil,
@@ -497,6 +510,7 @@ class NotificationManager: NSObject, ObservableObject {
 
         case "grocery_reminder":
             // Navigate to grocery list
+            DeepLinkManager.shared.pendingDestination = .groceryList
             NotificationCenter.default.post(
                 name: Notification.Name("NavigateToGrocery"),
                 object: nil
@@ -504,6 +518,7 @@ class NotificationManager: NSObject, ObservableObject {
 
         case "weekly_planning":
             // Open chat with planning prompt
+            DeepLinkManager.shared.pendingDestination = .chat(question: "Help me plan the week")
             NotificationCenter.default.post(
                 name: Notification.Name("OpenChatWithPrompt"),
                 object: nil,

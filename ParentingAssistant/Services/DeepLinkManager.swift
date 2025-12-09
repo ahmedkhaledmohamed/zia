@@ -12,6 +12,7 @@ enum DeepLinkDestination: Equatable {
     case chores
     case groceryList
     case profile
+    case briefing  // Morning/evening briefing
 
     static func == (lhs: DeepLinkDestination, rhs: DeepLinkDestination) -> Bool {
         switch (lhs, rhs) {
@@ -22,6 +23,7 @@ enum DeepLinkDestination: Equatable {
         case (.chores, .chores): return true
         case (.groceryList, .groceryList): return true
         case (.profile, .profile): return true
+        case (.briefing, .briefing): return true
         default: return false
         }
     }
@@ -75,6 +77,9 @@ final class DeepLinkManager: ObservableObject {
 
         case "profile":
             pendingDestination = .profile
+
+        case "briefing", "morning-briefing":
+            pendingDestination = .briefing
 
         default:
             return false
@@ -140,6 +145,9 @@ extension DeepLinkManager {
 
         case .profile:
             components.host = "profile"
+
+        case .briefing:
+            components.host = "briefing"
         }
 
         return components.url
