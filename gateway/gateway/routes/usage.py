@@ -139,7 +139,6 @@ async def get_tier_info(
     Get tier information for the authenticated user (Step 39).
 
     Returns the user's current tier and available tiers.
-    Note: During beta, all users are on the free tier.
     """
     try:
         current_tier = get_user_tier(user_id, db)
