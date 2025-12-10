@@ -4,6 +4,7 @@ import SwiftUI
 struct BriefingDetailView: View {
     let briefing: DailyBriefingResponse
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var deepLinkManager: DeepLinkManager
 
     var body: some View {
         NavigationStack {
@@ -18,17 +19,15 @@ struct BriefingDetailView: View {
                         .foregroundColor(DS.Colors.textPrimary)
                         .lineSpacing(4)
 
-                    // What's included section
-                    if briefing.hasMealPlan || briefing.hasRoutine || briefing.hasChores {
-                        includedSection
-                    }
+                    // Quick actions section
+                    quickActionsSection
 
                     Spacer(minLength: DS.Spacing.xl)
                 }
                 .padding(DS.Spacing.lg)
             }
             .background(DS.Colors.background)
-            .navigationTitle(briefing.briefingType == "morning" ? "Morning Briefing" : "Evening Plan")
+            .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -41,23 +40,37 @@ struct BriefingDetailView: View {
         }
     }
 
+    /// Navigation title based on briefing type
+    private var navigationTitle: String {
+        switch briefing.briefingType {
+        case "morning":
+            return "Morning Briefing"
+        case "afternoon":
+            return "Afternoon Update"
+        case "evening":
+            return "Evening Briefing"
+        default:
+            return "Daily Briefing"
+        }
+    }
+
     // MARK: - Header Section
 
     private var headerSection: some View {
         HStack(spacing: DS.Spacing.md) {
-            // Icon
+            // Icon based on briefing type
             ZStack {
                 Circle()
                     .fill(DS.Colors.primary.opacity(0.15))
                     .frame(width: 56, height: 56)
 
-                Image(systemName: briefing.briefingType == "morning" ? "sun.max.fill" : "moon.stars.fill")
+                Image(systemName: headerIcon)
                     .font(.system(size: 24))
                     .foregroundColor(DS.Colors.primary)
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(briefing.notification.title)
+                Text(headerGreeting)
                     .font(DS.Typography.title.font)
                     .foregroundColor(DS.Colors.textPrimary)
 
@@ -71,30 +84,78 @@ struct BriefingDetailView: View {
         .padding(.bottom, DS.Spacing.sm)
     }
 
+    /// Icon for header based on briefing type
+    private var headerIcon: String {
+        switch briefing.briefingType {
+        case "morning":
+            return "sun.max.fill"
+        case "afternoon":
+            return "sun.haze.fill"
+        case "evening":
+            return "moon.stars.fill"
+        default:
+            return "calendar"
+        }
+    }
+
+    /// Greeting for header based on briefing type
+    private var headerGreeting: String {
+        switch briefing.briefingType {
+        case "morning":
+            return "Good Morning"
+        case "afternoon":
+            return "Good Afternoon"
+        case "evening":
+            return "Good Evening"
+        default:
+            return briefing.notification.title
+        }
+    }
+
     private var formattedDate: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "EEEE, MMMM d"
         return formatter.string(from: Date())
     }
 
-    // MARK: - Included Section
+    // MARK: - Quick Actions Section
 
-    private var includedSection: some View {
+    private var quickActionsSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Today's Plans")
+            Text("Quick Actions")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
                 .padding(.top, DS.Spacing.md)
 
             VStack(spacing: DS.Spacing.xs) {
-                if briefing.hasMealPlan {
-                    includedRow(icon: "fork.knife", iconColor: DS.Colors.featureMeals, text: "Meal plan ready")
+                // Meal plan action
+                actionButton(
+                    icon: "fork.knife",
+                    iconColor: DS.Colors.featureMeals,
+                    title: briefing.hasMealPlan ? "View Dinner Plan" : "Plan Tonight's Dinner",
+                    hasContent: briefing.hasMealPlan
+                ) {
+                    navigateTo(.mealPlanner)
                 }
-                if briefing.hasRoutine {
-                    includedRow(icon: "moon.fill", iconColor: DS.Colors.featureRoutines, text: "Bedtime routine set")
+
+                // Routine action
+                actionButton(
+                    icon: "moon.fill",
+                    iconColor: DS.Colors.featureRoutines,
+                    title: briefing.hasRoutine ? "Start Bedtime Routine" : "Create Bedtime Routine",
+                    hasContent: briefing.hasRoutine
+                ) {
+                    navigateTo(.bedtimeRoutine)
                 }
-                if briefing.hasChores {
-                    includedRow(icon: "checklist", iconColor: DS.Colors.featureChores, text: "Chores scheduled")
+
+                // Chores action
+                actionButton(
+                    icon: "checklist",
+                    iconColor: DS.Colors.featureChores,
+                    title: briefing.hasChores ? "View Today's Chores" : "Plan Household Chores",
+                    hasContent: briefing.hasChores
+                ) {
+                    navigateTo(.chores)
                 }
             }
             .padding(DS.Spacing.md)
@@ -103,23 +164,53 @@ struct BriefingDetailView: View {
         }
     }
 
-    private func includedRow(icon: String, iconColor: Color, text: String) -> some View {
-        HStack(spacing: DS.Spacing.sm) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundColor(iconColor)
-                .frame(width: 24)
+    private func actionButton(
+        icon: String,
+        iconColor: Color,
+        title: String,
+        hasContent: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.sm) {
+                // Icon
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 36, height: 36)
 
-            Text(text)
-                .font(DS.Typography.body.font)
-                .foregroundColor(DS.Colors.textPrimary)
+                    Image(systemName: icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(iconColor)
+                }
 
-            Spacer()
+                // Title
+                Text(title)
+                    .font(DS.Typography.body.font)
+                    .foregroundColor(DS.Colors.textPrimary)
 
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 16))
-                .foregroundColor(DS.Colors.success)
+                Spacer()
+
+                // Status indicator or chevron
+                if hasContent {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(DS.Colors.success)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(DS.Colors.textTertiary)
+            }
+            .padding(.vertical, DS.Spacing.xs)
         }
+        .buttonStyle(.plain)
+    }
+
+    /// Navigate to a destination by setting deep link and dismissing
+    private func navigateTo(_ destination: DeepLinkDestination) {
+        deepLinkManager.pendingDestination = destination
+        dismiss()
     }
 }
 
@@ -137,4 +228,5 @@ struct BriefingDetailView: View {
             )
         )
     )
+    .environmentObject(DeepLinkManager.shared)
 }
