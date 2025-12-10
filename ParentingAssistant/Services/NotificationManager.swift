@@ -77,8 +77,8 @@ class NotificationManager: NSObject, ObservableObject {
     func scheduleBedtimeReminder(
         hour: Int,
         minute: Int,
-        title: String = "Time for Bedtime Routine",
-        body: String = "Start winding down for a peaceful bedtime.",
+        title: String = "Wind Down Time",
+        body: String = "Time to start winding down for bed.",
         weekdaysOnly: Bool = false
     ) {
         let content = UNMutableNotificationContent()
@@ -139,8 +139,8 @@ class NotificationManager: NSObject, ObservableObject {
     func scheduleMealReminder(
         hour: Int,
         minute: Int,
-        title: String = "Start Dinner Prep",
-        body: String = "Time to start preparing tonight's dinner."
+        title: String = "Dinner Time",
+        body: String = "Time to start cooking."
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -184,8 +184,8 @@ class NotificationManager: NSObject, ObservableObject {
     func scheduleChoreReminder(
         hour: Int,
         minute: Int,
-        title: String = "Chore Check-In",
-        body: String = "Quick reminder about today's household tasks."
+        title: String = "Chore Time",
+        body: String = "Time to tackle today's tasks."
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -223,8 +223,8 @@ class NotificationManager: NSObject, ObservableObject {
     func scheduleMorningBriefing(
         hour: Int = 7,
         minute: Int = 0,
-        title: String = "Good Morning!",
-        body: String = "Here's your family's plan for today."
+        title: String = "Good Morning",
+        body: String = "Ready to plan today?"
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -267,8 +267,8 @@ class NotificationManager: NSObject, ObservableObject {
     func scheduleEveningReminder(
         hour: Int = 18,
         minute: Int = 0,
-        title: String = "Evening Check-In",
-        body: String = "Review tonight's bedtime routine and tomorrow's prep."
+        title: String = "Good Evening",
+        body: String = "Time to start winding down."
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
