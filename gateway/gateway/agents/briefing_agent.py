@@ -99,7 +99,7 @@ class DailyBriefingAgent(BaseAgent):
         sections = {}
         today = date.today()
 
-        # 1. Get today's meal plan (most recent meal_plan artifact)
+        # 1. Get current week's meal plan (created within last 7 days)
         try:
             meal_artifacts = list_artifacts(
                 user_id=user_id,
@@ -108,15 +108,34 @@ class DailyBriefingAgent(BaseAgent):
             )
             if meal_artifacts:
                 latest_meal = meal_artifacts[0]
-                sections["meals"] = {
-                    "title": latest_meal.get("title", ""),
-                    "plan_text": latest_meal.get("payload", {}).get("plan_text", "")[:500],
-                    "created_at": latest_meal.get("created_at"),
-                }
+                # Check if meal plan is still relevant (created within last 7 days)
+                created_at = latest_meal.get("created_at")
+                is_current = False
+                if created_at:
+                    if isinstance(created_at, str):
+                        try:
+                            created_date = datetime.fromisoformat(created_at.replace("Z", "+00:00")).date()
+                        except ValueError:
+                            created_date = None
+                    elif isinstance(created_at, datetime):
+                        created_date = created_at.date()
+                    else:
+                        created_date = None
+
+                    if created_date:
+                        days_old = (today - created_date).days
+                        is_current = days_old <= 7  # Meal plans valid for 7 days
+
+                if is_current:
+                    sections["meals"] = {
+                        "title": latest_meal.get("title", ""),
+                        "plan_text": latest_meal.get("payload", {}).get("plan_text", "")[:500],
+                        "created_at": latest_meal.get("created_at"),
+                    }
         except Exception:
             pass
 
-        # 2. Get tonight's routine (if evening briefing or any recent routine)
+        # 2. Get bedtime routine (routines are reusable, so any saved routine is valid)
         try:
             routine_artifacts = list_artifacts(
                 user_id=user_id,
