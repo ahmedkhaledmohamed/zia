@@ -3,6 +3,7 @@
 //  ParentingAssistant
 //
 //  Created for Step 45: Proactive Suggestions Engine
+//  Enhanced for Step 3: Dismiss/Accept functionality
 //
 
 import Foundation
@@ -11,6 +12,7 @@ import Foundation
 
 /// A proactive suggestion from the backend
 struct Suggestion: Codable, Identifiable {
+    let id: String  // Now comes from backend (format: type_YYYYMMDD)
     let type: String
     let title: String
     let description: String
@@ -21,10 +23,8 @@ struct Suggestion: Codable, Identifiable {
     let priority: Int
     let context: [String: AnyCodable]
 
-    var id: String { type }
-
     enum CodingKeys: String, CodingKey {
-        case type, title, description, icon, color, priority, context
+        case id, type, title, description, icon, color, priority, context
         case actionLabel = "action_label"
         case deepLink = "deep_link"
     }
@@ -33,6 +33,7 @@ struct Suggestion: Codable, Identifiable {
 /// Response wrapper for suggestions list
 struct SuggestionsResponse: Codable {
     let suggestions: [Suggestion]
+    let count: Int
 }
 
 // MARK: - Suggestions Client
@@ -135,6 +136,82 @@ class SuggestionsClient: ObservableObject {
     func clearCache() {
         suggestions = []
         lastFetchTime = nil
+    }
+
+    // MARK: - Dismiss/Accept (Step 3)
+
+    /// Dismiss a suggestion so it won't be shown again for 7 days
+    func dismiss(suggestionId: String) async throws {
+        guard AppSession.shared.userId != nil else {
+            throw NSError(domain: "SuggestionsClient", code: 401,
+                         userInfo: [NSLocalizedDescriptionKey: "User not authenticated"])
+        }
+
+        let jwt = AppSession.shared.jwt
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/suggestions/dismiss")
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.addValue("application/json", forHTTPHeaderField: "Accept")
+        if let jwt = jwt {
+            request.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        }
+
+        let body = ["suggestion_id": suggestionId]
+        request.httpBody = try JSONEncoder().encode(body)
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NSError(domain: "SuggestionsClient", code: 500,
+                         userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
+        }
+
+        if httpResponse.statusCode >= 400 {
+            throw NSError(domain: "SuggestionsClient", code: httpResponse.statusCode,
+                         userInfo: [NSLocalizedDescriptionKey: "HTTP \(httpResponse.statusCode)"])
+        }
+
+        // Remove from local list with animation
+        suggestions.removeAll { $0.id == suggestionId }
+    }
+
+    /// Accept a suggestion (for analytics tracking)
+    func accept(suggestionId: String) async throws {
+        guard AppSession.shared.userId != nil else {
+            throw NSError(domain: "SuggestionsClient", code: 401,
+                         userInfo: [NSLocalizedDescriptionKey: "User not authenticated"])
+        }
+
+        let jwt = AppSession.shared.jwt
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/suggestions/\(suggestionId)/accept")
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.addValue("application/json", forHTTPHeaderField: "Accept")
+        if let jwt = jwt {
+            request.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        }
+
+        // Empty body for accept
+        request.httpBody = "{}".data(using: .utf8)
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NSError(domain: "SuggestionsClient", code: 500,
+                         userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
+        }
+
+        if httpResponse.statusCode >= 400 {
+            throw NSError(domain: "SuggestionsClient", code: httpResponse.statusCode,
+                         userInfo: [NSLocalizedDescriptionKey: "HTTP \(httpResponse.statusCode)"])
+        }
+
+        // Remove from local list after acceptance
+        suggestions.removeAll { $0.id == suggestionId }
     }
 }
 

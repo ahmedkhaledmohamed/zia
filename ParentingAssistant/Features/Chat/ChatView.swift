@@ -79,6 +79,9 @@ struct ChatView: View {
     // Optional Siri question to process
     let siriQuestion: String?
 
+    // Optional initial prompt from suggestions (Step 3)
+    let initialPrompt: String?
+
     @State private var messageText = ""
     @State private var messages: [ChatMessage] = [
         ChatMessage(
@@ -93,6 +96,7 @@ struct ChatView: View {
     @State private var showQuickActions = true
     @State private var hasProcessedInitialMission = false
     @State private var hasProcessedSiriQuestion = false
+    @State private var hasProcessedInitialPrompt = false  // Step 3: Suggestion prompts
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
     @StateObject private var feedbackClient = FeedbackClient()
@@ -117,9 +121,10 @@ struct ChatView: View {
     @State private var navigateToChores = false
     @State private var selectedArtifactPayload: [String: Any]?
 
-    init(initialMission: Mission? = nil, siriQuestion: String? = nil) {
+    init(initialMission: Mission? = nil, siriQuestion: String? = nil, initialPrompt: String? = nil) {
         self.initialMission = initialMission
         self.siriQuestion = siriQuestion
+        self.initialPrompt = initialPrompt
     }
 
     var body: some View {
@@ -266,6 +271,15 @@ struct ChatView: View {
                 // Small delay to ensure view is fully loaded
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     sendSiriQuestion(question)
+                }
+            }
+
+            // Process suggestion prompt if present (Step 3)
+            if let prompt = initialPrompt, !hasProcessedInitialPrompt {
+                hasProcessedInitialPrompt = true
+                // Small delay to ensure view is fully loaded
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    sendSuggestionPrompt(prompt)
                 }
             }
         }
@@ -436,6 +450,25 @@ struct ChatView: View {
 
         // Start streaming with generic mode (let intent classifier route)
         streamWithMode(goal: question, mode: nil)
+    }
+
+    // MARK: - Suggestion Prompt (Step 3)
+
+    private func sendSuggestionPrompt(_ prompt: String) {
+        guard !isLoading else { return }
+
+        showQuickActions = false
+
+        // Add user message with suggestion prompt
+        let userMessage = ChatMessage(
+            text: prompt,
+            role: .user,
+            timestamp: Date()
+        )
+        messages.append(userMessage)
+
+        // Start streaming with generic mode (let intent classifier route based on prompt content)
+        streamWithMode(goal: prompt, mode: nil)
     }
 
     // MARK: - Stream with Mode

@@ -23,6 +23,7 @@ struct HomeView: View {
     @StateObject private var briefingClient = BriefingClient()
     @StateObject private var routineRunClient = RoutineRunClient()  // Step 42: Streak tracking
     @StateObject private var grocerySessionClient = GrocerySessionClient()  // Step 43: Active session
+    @StateObject private var suggestionsClient = SuggestionsClient()  // Step 3: Proactive suggestions
 
     // View state
     @State private var viewState: HomeViewState = .loading
@@ -36,6 +37,7 @@ struct HomeView: View {
     @State private var navigateToGrocerySession = false  // Step 43: Resume shopping
     @State private var selectedMission: Mission?
     @State private var selectedArtifactId: Int?
+    @State private var suggestionPrompt: String?  // Step 3: Prompt from accepted suggestion
 
     // Default initializer for standalone use
     init(navigateToMeals: Binding<Bool> = .constant(false),
@@ -63,6 +65,9 @@ struct HomeView: View {
 
                     // Active Grocery Session Card (Step 43)
                     activeGrocerySessionCard
+
+                    // Proactive Suggestions Section (Step 3)
+                    suggestionsSection
 
                     // Quick Actions - AI workflow shortcuts
                     quickActionsSection
@@ -128,7 +133,7 @@ struct HomeView: View {
                 BedtimeRoutineView()
             }
             .navigationDestination(isPresented: $navigateToChat) {
-                ChatView(initialMission: selectedMission)
+                ChatView(initialMission: selectedMission, initialPrompt: suggestionPrompt)
             }
             .fullScreenCover(isPresented: $navigateToGrocerySession) {
                 if let session = grocerySessionClient.activeSession {
@@ -396,6 +401,57 @@ struct HomeView: View {
                 .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - Proactive Suggestions Section (Step 3)
+
+    @ViewBuilder
+    private var suggestionsSection: some View {
+        if !suggestionsClient.suggestions.isEmpty {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                ForEach(suggestionsClient.suggestions) { suggestion in
+                    DSSuggestionCard(
+                        suggestion: suggestion,
+                        onAccept: {
+                            handleSuggestionAccept(suggestion)
+                        },
+                        onDismiss: {
+                            handleSuggestionDismiss(suggestion)
+                        }
+                    )
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .move(edge: .top)),
+                        removal: .opacity.combined(with: .move(edge: .trailing))
+                    ))
+                }
+            }
+            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: suggestionsClient.suggestions.count)
+        }
+    }
+
+    private func handleSuggestionAccept(_ suggestion: Suggestion) {
+        Task {
+            // Track acceptance (fire and forget)
+            try? await suggestionsClient.accept(suggestionId: suggestion.id)
+
+            // Get the prompt from context or use action label
+            let prompt = suggestion.prompt ?? "Help me with \(suggestion.title.lowercased())"
+
+            // Navigate to chat with the suggestion's prompt
+            await MainActor.run {
+                selectedMission = nil  // Clear any existing mission
+                suggestionPrompt = prompt
+                navigateToChat = true
+            }
+        }
+    }
+
+    private func handleSuggestionDismiss(_ suggestion: Suggestion) {
+        Task {
+            withAnimation {
+                try? await suggestionsClient.dismiss(suggestionId: suggestion.id)
+            }
         }
     }
 
@@ -709,10 +765,11 @@ struct HomeView: View {
         Task {
             viewState = .loading
 
-            // Load briefing, streak stats, and active grocery session in parallel with dashboard
+            // Load briefing, streak stats, grocery session, and suggestions in parallel with dashboard
             async let briefingTask: () = loadBriefing()
             async let streakTask: () = loadStreakStats()
             async let groceryTask: () = loadActiveGrocerySession()
+            async let suggestionsTask: () = loadSuggestions()  // Step 3
 
             do {
                 let summary = try await dashboardClient.fetchTodaySummary()
@@ -730,11 +787,17 @@ struct HomeView: View {
                 }
             }
 
-            // Wait for briefing, streak, and grocery to complete (don't block dashboard)
+            // Wait for all parallel tasks to complete (don't block dashboard)
             await briefingTask
             await streakTask
             await groceryTask
+            await suggestionsTask
         }
+    }
+
+    private func loadSuggestions() async {
+        // Step 3: Load proactive suggestions
+        await suggestionsClient.fetchSuggestions(limit: 2)
     }
 
     private func loadActiveGrocerySession() async {
