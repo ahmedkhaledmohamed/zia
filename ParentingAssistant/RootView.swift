@@ -77,17 +77,26 @@ struct RootView: View {
             selectedTab = 1
         case .profile:
             selectedTab = 2
+        case .mealPlanner:
+            // Navigate to home and trigger meal planner navigation
+            selectedTab = 0
+            navigateToMeals = true
+        case .bedtimeRoutine:
+            // Navigate to home and trigger bedtime routine navigation
+            selectedTab = 0
+            navigateToRoutines = true
+        case .chores:
+            // Navigate to home and trigger chores navigation
+            selectedTab = 0
+            navigateToChores = true
         case .groceryList:
-            // Navigate to home then open grocery list
+            // Navigate to home then open grocery list (via meals)
             selectedTab = 0
             navigateToMeals = true
         case .briefing:
             // Navigate to home and show briefing detail
             selectedTab = 0
             showBriefingFromNotification = true
-        default:
-            // Other destinations are handled by AuthenticatedRootView
-            break
         }
 
         // Clear the destination after handling
