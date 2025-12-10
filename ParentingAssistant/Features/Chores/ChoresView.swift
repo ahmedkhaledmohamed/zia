@@ -466,6 +466,9 @@ struct ChoresView: View {
                 isSaving = false
                 saveSuccessMessage = "Schedule saved successfully!"
 
+                // Track for App Store review prompt
+                ReviewManager.shared.recordChoreScheduleSaved()
+
                 // Clear success message after 3 seconds
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     saveSuccessMessage = nil

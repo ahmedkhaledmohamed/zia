@@ -228,6 +228,37 @@ struct ProfileView: View {
                             Divider()
                                 .background(DS.Colors.divider)
 
+                            // Debug: Reset Review Prompt (DEBUG only)
+                            Button(action: {
+                                ReviewManager.shared.resetForTesting()
+                            }) {
+                                DSSettingsRow(icon: "star.slash", title: "Reset Review Prompt") {
+                                    Image(systemName: "arrow.right.circle")
+                                        .font(.system(size: 14))
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                }
+                            }
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Debug: Force Review Prompt (DEBUG only)
+                            Button(action: {
+                                // Simulate 3 meal plans saved to trigger review
+                                for _ in 0..<3 {
+                                    ReviewManager.shared.recordMealPlanSaved()
+                                }
+                            }) {
+                                DSSettingsRow(icon: "star.fill", title: "Force Review Prompt") {
+                                    Image(systemName: "arrow.right.circle")
+                                        .font(.system(size: 14))
+                                        .foregroundColor(DS.Colors.textTertiary)
+                                }
+                            }
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
                             // API Host (DEBUG only)
                             VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("Debug API Host")

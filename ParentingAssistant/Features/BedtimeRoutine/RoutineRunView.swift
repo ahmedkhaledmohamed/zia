@@ -194,6 +194,10 @@ struct RoutineRunView: View {
                 }
             }
         }
+
+        // Track for App Store review prompt
+        ReviewManager.shared.recordRoutineCompleted()
+
         showCompletionSheet = false
         onComplete()
         dismiss()
