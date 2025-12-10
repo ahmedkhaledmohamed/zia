@@ -6,6 +6,11 @@ struct BriefingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var deepLinkManager: DeepLinkManager
 
+    // State for presenting saved artifacts
+    @State private var showSavedMealPlans = false
+    @State private var showSavedRoutines = false
+    @State private var showSavedChores = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -35,6 +40,22 @@ struct BriefingDetailView: View {
                         dismiss()
                     }
                     .foregroundColor(DS.Colors.primary)
+                }
+            }
+            // Sheets for viewing saved artifacts
+            .sheet(isPresented: $showSavedMealPlans) {
+                NavigationStack {
+                    FilteredArtifactsView(filter: .mealPlan)
+                }
+            }
+            .sheet(isPresented: $showSavedRoutines) {
+                NavigationStack {
+                    FilteredArtifactsView(filter: .bedtimeRoutine)
+                }
+            }
+            .sheet(isPresented: $showSavedChores) {
+                NavigationStack {
+                    FilteredArtifactsView(filter: .choreSchedule)
                 }
             }
         }
@@ -132,30 +153,42 @@ struct BriefingDetailView: View {
                 actionButton(
                     icon: "fork.knife",
                     iconColor: DS.Colors.featureMeals,
-                    title: briefing.hasMealPlan ? "View Dinner Plan" : "Plan Tonight's Dinner",
+                    title: briefing.hasMealPlan ? "View Saved Meal Plan" : "Plan Tonight's Dinner",
                     hasContent: briefing.hasMealPlan
                 ) {
-                    navigateTo(.mealPlanner)
+                    if briefing.hasMealPlan {
+                        showSavedMealPlans = true
+                    } else {
+                        navigateTo(.mealPlanner)
+                    }
                 }
 
                 // Routine action
                 actionButton(
                     icon: "moon.fill",
                     iconColor: DS.Colors.featureRoutines,
-                    title: briefing.hasRoutine ? "Start Bedtime Routine" : "Create Bedtime Routine",
+                    title: briefing.hasRoutine ? "View Bedtime Routine" : "Create Bedtime Routine",
                     hasContent: briefing.hasRoutine
                 ) {
-                    navigateTo(.bedtimeRoutine)
+                    if briefing.hasRoutine {
+                        showSavedRoutines = true
+                    } else {
+                        navigateTo(.bedtimeRoutine)
+                    }
                 }
 
                 // Chores action
                 actionButton(
                     icon: "checklist",
                     iconColor: DS.Colors.featureChores,
-                    title: briefing.hasChores ? "View Today's Chores" : "Plan Household Chores",
+                    title: briefing.hasChores ? "View Chore Schedule" : "Plan Household Chores",
                     hasContent: briefing.hasChores
                 ) {
-                    navigateTo(.chores)
+                    if briefing.hasChores {
+                        showSavedChores = true
+                    } else {
+                        navigateTo(.chores)
+                    }
                 }
             }
             .padding(DS.Spacing.md)
@@ -211,6 +244,87 @@ struct BriefingDetailView: View {
     private func navigateTo(_ destination: DeepLinkDestination) {
         deepLinkManager.pendingDestination = destination
         dismiss()
+    }
+}
+
+// MARK: - Filtered Artifacts View
+
+/// A simplified view showing artifacts filtered by type
+/// Used when viewing saved content from the briefing
+struct FilteredArtifactsView: View {
+    let filter: ArtifactType
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var artifactsClient = ArtifactsClient()
+    @State private var artifacts: [Artifact] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    private var title: String {
+        switch filter {
+        case .mealPlan:
+            return "Saved Meal Plans"
+        case .bedtimeRoutine:
+            return "Saved Routines"
+        case .choreSchedule:
+            return "Saved Chore Schedules"
+        }
+    }
+
+    var body: some View {
+        Group {
+            if isLoading {
+                DSLoadingView(message: "Loading...")
+            } else if artifacts.isEmpty {
+                DSEmptyStateView(
+                    icon: "tray",
+                    title: "Nothing saved yet",
+                    message: "Your saved \(filter == .mealPlan ? "meal plans" : filter == .bedtimeRoutine ? "routines" : "chore schedules") will appear here."
+                )
+            } else {
+                List {
+                    ForEach(artifacts) { artifact in
+                        NavigationLink(destination: ArtifactDetailView(artifact: artifact)) {
+                            ArtifactCardContent(artifact: artifact)
+                        }
+                        .listRowInsets(EdgeInsets(top: DS.Spacing.sm, leading: DS.Spacing.lg, bottom: DS.Spacing.sm, trailing: DS.Spacing.lg))
+                        .listRowBackground(DS.Colors.background)
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+        }
+        .background(DS.Colors.background)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button("Done") {
+                    dismiss()
+                }
+                .foregroundColor(DS.Colors.primary)
+            }
+        }
+        .onAppear {
+            loadArtifacts()
+        }
+    }
+
+    private func loadArtifacts() {
+        Task {
+            do {
+                let result = try await artifactsClient.listArtifacts(type: filter, limit: 10)
+                await MainActor.run {
+                    self.artifacts = result
+                    self.isLoading = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.isLoading = false
+                    self.errorMessage = "Failed to load saved items"
+                }
+            }
+        }
     }
 }
 
