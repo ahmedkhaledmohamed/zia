@@ -108,23 +108,8 @@ class DailyBriefingAgent(BaseAgent):
             )
             if meal_artifacts:
                 latest_meal = meal_artifacts[0]
-                # Check if meal plan is still relevant (created within last 7 days)
                 created_at = latest_meal.get("created_at")
-                is_current = False
-                if created_at:
-                    if isinstance(created_at, str):
-                        try:
-                            created_date = datetime.fromisoformat(created_at.replace("Z", "+00:00")).date()
-                        except ValueError:
-                            created_date = None
-                    elif isinstance(created_at, datetime):
-                        created_date = created_at.date()
-                    else:
-                        created_date = None
-
-                    if created_date:
-                        days_old = (today - created_date).days
-                        is_current = days_old <= 7  # Meal plans valid for 7 days
+                is_current = self._is_artifact_current(created_at, today, max_days=7)
 
                 if is_current:
                     sections["meals"] = {
@@ -135,7 +120,7 @@ class DailyBriefingAgent(BaseAgent):
         except Exception:
             pass
 
-        # 2. Get bedtime routine (routines are reusable, so any saved routine is valid)
+        # 2. Get bedtime routine (expires weekly to encourage variety)
         try:
             routine_artifacts = list_artifacts(
                 user_id=user_id,
@@ -144,14 +129,19 @@ class DailyBriefingAgent(BaseAgent):
             )
             if routine_artifacts:
                 latest_routine = routine_artifacts[0]
-                sections["routine"] = {
-                    "title": latest_routine.get("title", ""),
-                    "plan_text": latest_routine.get("payload", {}).get("plan_text", "")[:300],
-                }
+                # Check if routine is still current (created within last 7 days)
+                created_at = latest_routine.get("created_at")
+                is_current = self._is_artifact_current(created_at, today, max_days=7)
+
+                if is_current:
+                    sections["routine"] = {
+                        "title": latest_routine.get("title", ""),
+                        "plan_text": latest_routine.get("payload", {}).get("plan_text", "")[:300],
+                    }
         except Exception:
             pass
 
-        # 3. Get today's chores
+        # 3. Get today's chores (schedule expires weekly + must have tasks for today)
         try:
             chore_artifacts = list_artifacts(
                 user_id=user_id,
@@ -160,22 +150,27 @@ class DailyBriefingAgent(BaseAgent):
             )
             if chore_artifacts:
                 latest_chores = chore_artifacts[0]
-                payload = latest_chores.get("payload", {})
-                days = payload.get("days", [])
+                # Check if chore schedule is still current (created within last 7 days)
+                created_at = latest_chores.get("created_at")
+                is_current = self._is_artifact_current(created_at, today, max_days=7)
 
-                # Find today's day (match by day name)
-                day_name = today.strftime("%A")  # "Monday", "Tuesday", etc.
-                today_chores = None
-                for d in days:
-                    if day_name.lower() in d.get("label", "").lower():
-                        today_chores = d
-                        break
+                if is_current:
+                    payload = latest_chores.get("payload", {})
+                    days = payload.get("days", [])
 
-                if today_chores:
-                    sections["chores"] = {
-                        "day": today_chores.get("label"),
-                        "tasks": today_chores.get("tasks", []),
-                    }
+                    # Find today's day (match by day name)
+                    day_name = today.strftime("%A")  # "Monday", "Tuesday", etc.
+                    today_chores = None
+                    for d in days:
+                        if day_name.lower() in d.get("label", "").lower():
+                            today_chores = d
+                            break
+
+                    if today_chores:
+                        sections["chores"] = {
+                            "day": today_chores.get("label"),
+                            "tasks": today_chores.get("tasks", []),
+                        }
         except Exception:
             pass
 
@@ -198,6 +193,41 @@ class DailyBriefingAgent(BaseAgent):
                 sections["bedtime_target"] = target_bedtime
 
         return sections
+
+    def _is_artifact_current(
+        self,
+        created_at: Any,
+        today: date,
+        max_days: int = 7,
+    ) -> bool:
+        """
+        Check if an artifact is still current based on creation date.
+
+        Args:
+            created_at: Creation timestamp (string or datetime)
+            today: Today's date
+            max_days: Maximum age in days to consider current
+
+        Returns:
+            True if artifact was created within max_days
+        """
+        if not created_at:
+            return False
+
+        try:
+            if isinstance(created_at, str):
+                created_date = datetime.fromisoformat(
+                    created_at.replace("Z", "+00:00")
+                ).date()
+            elif isinstance(created_at, datetime):
+                created_date = created_at.date()
+            else:
+                return False
+
+            days_old = (today - created_date).days
+            return days_old <= max_days
+        except (ValueError, TypeError):
+            return False
 
     def _synthesize_briefing(
         self,
