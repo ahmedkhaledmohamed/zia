@@ -252,13 +252,15 @@ Write a brief, warm summary of their day ahead (or evening ahead if evening brie
         """
         Generate short notification text from briefing data.
         Returns title and body suitable for push notification.
+
+        Note: Text should sound like a reminder, not imply content was generated.
         """
         if briefing_type == "morning":
-            title = "Good morning!"
+            title = "Good Morning"
 
             parts = []
             if sections.get("meals"):
-                parts.append("Dinner planned")
+                parts.append("Check today's dinner plan")
             if sections.get("chores"):
                 task_count = len(sections["chores"].get("tasks", []))
                 if task_count > 0:
@@ -267,17 +269,18 @@ Write a brief, warm summary of their day ahead (or evening ahead if evening brie
             body = " · ".join(parts) if parts else "Ready to plan your day?"
 
         elif briefing_type == "evening":
-            title = "Getting ready for bedtime"
+            title = "Good Evening"
 
             if sections.get("bedtime_target"):
-                body = f"Target bedtime: {sections['bedtime_target']}"
+                body = f"Bedtime at {sections['bedtime_target']}"
             elif sections.get("routine"):
-                body = "Your bedtime routine is ready"
+                body = "Time to start winding down"
             else:
                 body = "Time to wind down for the night"
 
         else:
-            title = "Your family assistant"
-            body = "Check in on today's plans"
+            # Afternoon
+            title = "Afternoon Check-in"
+            body = "How's the day going?"
 
         return {"title": title, "body": body}
