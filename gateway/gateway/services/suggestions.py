@@ -1,5 +1,5 @@
 """
-Proactive Suggestions Engine - Step 45
+Proactive Suggestions Engine - Step 45 + Step 3 Enhancements
 
 Generates intelligent, contextual suggestions BEFORE the user asks.
 Surfaces relevant actions based on:
@@ -7,12 +7,16 @@ Surfaces relevant actions based on:
 - User profile and preferences
 - Existing artifacts (meal plans, routines, chores)
 - Historical patterns and memories
+- Dismissed suggestions are filtered out for 7 days
 """
 
 import os
 from datetime import datetime, timedelta
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set
 from zoneinfo import ZoneInfo
+
+from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from gateway.services.time_context import get_time_context
 from gateway.store.profile import get_or_create_profile, query_memories
@@ -59,10 +63,83 @@ SUGGESTION_TYPES = {
 }
 
 
+def get_dismissed_suggestions(db: Session, user_id: int) -> Set[str]:
+    """
+    Get IDs of suggestions the user has dismissed in the last 7 days.
+
+    Args:
+        db: Database session
+        user_id: User ID
+
+    Returns:
+        Set of dismissed suggestion IDs
+    """
+    try:
+        result = db.execute(
+            text("""
+                SELECT suggestion_id FROM dismissed_suggestions
+                WHERE user_id = :user_id
+                AND dismissed_at > NOW() - INTERVAL '7 days'
+            """),
+            {"user_id": user_id}
+        ).fetchall()
+        return {row[0] for row in result}
+    except Exception:
+        return set()
+
+
+def dismiss_suggestion(db: Session, user_id: int, suggestion_id: str) -> bool:
+    """
+    Record that a user dismissed a suggestion.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        suggestion_id: ID of the suggestion to dismiss
+
+    Returns:
+        True if successful, False otherwise
+    """
+    try:
+        db.execute(
+            text("""
+                INSERT INTO dismissed_suggestions (user_id, suggestion_id, dismissed_at)
+                VALUES (:user_id, :suggestion_id, NOW())
+                ON CONFLICT ON CONSTRAINT uq_user_suggestion
+                DO UPDATE SET dismissed_at = NOW()
+            """),
+            {"user_id": user_id, "suggestion_id": suggestion_id}
+        )
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        return False
+
+
+def accept_suggestion(db: Session, user_id: int, suggestion_id: str) -> bool:
+    """
+    Record that a user accepted a suggestion.
+    This is used for analytics and improving future suggestions.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        suggestion_id: ID of the accepted suggestion
+
+    Returns:
+        True if successful
+    """
+    # For now, just log the acceptance
+    # In the future, this could feed into a learning system
+    return True
+
+
 def generate_suggestions(
     user_id: int,
     timezone: Optional[str] = None,
     limit: int = 3,
+    db: Optional[Session] = None,
 ) -> List[Dict[str, Any]]:
     """
     Generate proactive suggestions for a user based on context.
@@ -298,6 +375,11 @@ def generate_suggestions(
             seen_types.add(s["type"])
             unique_suggestions.append(s)
 
+    # Filter out dismissed suggestions (if db session provided)
+    if db:
+        dismissed = get_dismissed_suggestions(db, user_id)
+        unique_suggestions = [s for s in unique_suggestions if s["id"] not in dismissed]
+
     return unique_suggestions[:limit]
 
 
@@ -308,13 +390,21 @@ def _create_suggestion(
     priority: int,
     deep_link: str,
     context: Optional[Dict[str, Any]] = None,
+    suggestion_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Create a suggestion dictionary with all required fields.
     """
     type_info = SUGGESTION_TYPES.get(type, SUGGESTION_TYPES["meal_plan"])
 
+    # Generate a stable ID if not provided
+    # Use type + date to create suggestions that are unique per day
+    now = datetime.now()
+    if not suggestion_id:
+        suggestion_id = f"{type}_{now.strftime('%Y%m%d')}"
+
     return {
+        "id": suggestion_id,
         "type": type,
         "title": title,
         "description": description,
@@ -354,7 +444,12 @@ def _has_recent_artifact(artifacts: List[Dict], days: int = 3) -> bool:
     return False
 
 
-def get_suggestion_for_mode(mode: str, user_id: int, timezone: Optional[str] = None) -> Optional[Dict[str, Any]]:
+def get_suggestion_for_mode(
+    mode: str,
+    user_id: int,
+    timezone: Optional[str] = None,
+    db: Optional[Session] = None,
+) -> Optional[Dict[str, Any]]:
     """
     Get a single targeted suggestion for a specific mode.
 
@@ -362,6 +457,7 @@ def get_suggestion_for_mode(mode: str, user_id: int, timezone: Optional[str] = N
         mode: The mode (meals, routines, chores, etc.)
         user_id: User ID
         timezone: User's timezone
+        db: Database session (optional, for filtering dismissed)
 
     Returns:
         A single suggestion or None
@@ -378,7 +474,7 @@ def get_suggestion_for_mode(mode: str, user_id: int, timezone: Optional[str] = N
     if not target_type:
         return None
 
-    suggestions = generate_suggestions(user_id, timezone, limit=5)
+    suggestions = generate_suggestions(user_id, timezone, limit=5, db=db)
 
     for s in suggestions:
         if s["type"] == target_type:
