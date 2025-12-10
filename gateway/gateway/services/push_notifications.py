@@ -196,8 +196,8 @@ def generate_scheduled_notifications(
             notifications.append({
                 "type": NotificationType.MORNING_BRIEFING,
                 "scheduled_time": _next_occurrence(briefing_time, user_tz),
-                "title": "Good morning! ☀️",
-                "body": "Here's your family's day at a glance",
+                "title": "Good Morning",
+                "body": "Ready to plan today?",
                 "deep_link": "zia://briefing",
                 "priority": NotificationPriority.NORMAL,
                 "data": {"type": "morning_briefing"},
@@ -215,17 +215,12 @@ def generate_scheduled_notifications(
             artifacts = list_artifacts(db, user_id, artifact_type="meal_plan", limit=1)
             has_meal_plan = len(artifacts) > 0
 
-            if has_meal_plan:
-                body = "Time to start dinner prep! Check today's meal."
-            else:
-                body = "No dinner plan yet. Want quick ideas?"
-
             notifications.append({
                 "type": NotificationType.DINNER_REMINDER,
                 "scheduled_time": _next_occurrence(dinner_time, user_tz),
-                "title": "Dinner time approaching 🍽️",
-                "body": body,
-                "deep_link": "zia://meals" if has_meal_plan else "zia://chat?question=Quick%20dinner%20ideas",
+                "title": "Dinner Time",
+                "body": "Time to start cooking.",
+                "deep_link": "zia://meals",
                 "priority": NotificationPriority.NORMAL,
                 "data": {"type": "dinner_reminder", "has_meal_plan": has_meal_plan},
             })
@@ -255,8 +250,8 @@ def generate_scheduled_notifications(
                 notifications.append({
                     "type": NotificationType.BEDTIME_REMINDER,
                     "scheduled_time": _next_occurrence(reminder_time, user_tz),
-                    "title": "Bedtime routine time 🌙",
-                    "body": f"{wind_down} minutes until bedtime. Time to wind down!",
+                    "title": "Wind Down Time",
+                    "body": "Time to start winding down for bed.",
                     "deep_link": "zia://bedtime",
                     "priority": NotificationPriority.HIGH,
                     "data": {"type": "bedtime_reminder", "has_routine": has_routine},
@@ -273,8 +268,8 @@ def generate_scheduled_notifications(
             notifications.append({
                 "type": NotificationType.EVENING_SUMMARY,
                 "scheduled_time": _next_occurrence(summary_time, user_tz),
-                "title": "Today's wrap-up 📝",
-                "body": "Quick look at what got done and what's ahead",
+                "title": "Good Evening",
+                "body": "Time to start winding down.",
                 "deep_link": "zia://briefing",
                 "priority": NotificationPriority.LOW,
                 "data": {"type": "evening_summary"},
@@ -288,8 +283,8 @@ def generate_scheduled_notifications(
                 notifications.append({
                     "type": NotificationType.WEEKLY_PLANNING,
                     "scheduled_time": _next_occurrence(planning_time, user_tz),
-                    "title": "Plan the week ahead 📅",
-                    "body": "Set up meals, routines, and chores for a smooth week",
+                    "title": "Plan Your Week",
+                    "body": "Good time to plan the week ahead.",
                     "deep_link": "zia://chat?question=Help%20me%20plan%20the%20week",
                     "priority": NotificationPriority.NORMAL,
                     "data": {"type": "weekly_planning"},
@@ -322,13 +317,13 @@ def generate_instant_notification(
     """
     templates = {
         NotificationType.GROCERY_REMINDER: {
-            "title": "Don't forget your groceries! 🛒",
-            "body": "You have items on your shopping list",
+            "title": "Shopping List",
+            "body": "Don't forget your grocery list.",
             "deep_link": "zia://grocery",
         },
         NotificationType.CHORE_REMINDER: {
-            "title": "Chore time! ✨",
-            "body": custom_data.get("chore_name", "Time to tackle a task") if custom_data else "Time to tackle a task",
+            "title": "Chore Time",
+            "body": custom_data.get("chore_name", "Time to tackle today's tasks.") if custom_data else "Time to tackle today's tasks.",
             "deep_link": "zia://chores",
         },
         NotificationType.PROACTIVE_TIP: {
