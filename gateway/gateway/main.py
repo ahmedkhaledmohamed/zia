@@ -7,7 +7,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, conversations, suggestions, push, pages, account
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, conversations, suggestions, push, pages, account, weekly_review
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -122,5 +122,6 @@ app.include_router(conversations.router, prefix="/v1")  # Multi-turn conversatio
 app.include_router(suggestions.router, prefix="/v1")  # Step 45: Proactive suggestions
 app.include_router(push.router, prefix="/v1")  # Push notifications
 app.include_router(account.router, prefix="/v1")  # Account management (deletion for App Store 5.1.1)
+app.include_router(weekly_review.router, prefix="/v1")  # Step 4: Weekly family review
 app.include_router(admin_router.router, prefix="/v1/admin")  # Step 15: Admin & ops
 app.include_router(pages.router)  # App Store pages (support, privacy) - no prefix
