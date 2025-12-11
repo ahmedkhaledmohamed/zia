@@ -10,7 +10,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from gateway.auth.dependencies import get_current_user
-from gateway.deps import get_db, DBSession
+from gateway.deps import DBSession
 from gateway.services.suggestions import (
     generate_suggestions,
     get_suggestion_for_mode,
@@ -49,8 +49,8 @@ class DismissRequest(BaseModel):
 
 @router.get("", response_model=SuggestionsListResponse)
 async def get_suggestions(
+    db: DBSession,
     user_id: int = Depends(get_current_user),
-    db: DBSession = Depends(get_db),
     timezone: Optional[str] = Query(None, description="User's timezone (e.g., America/New_York)"),
     limit: int = Query(3, ge=1, le=5, description="Maximum number of suggestions"),
 ):
@@ -81,9 +81,9 @@ async def get_suggestions(
 
 @router.get("/for-mode", response_model=Optional[SuggestionResponse])
 async def get_suggestion_by_mode(
+    db: DBSession,
     mode: str = Query(..., description="Mode to get suggestion for (meals, routines, chores, groceries)"),
     user_id: int = Depends(get_current_user),
-    db: DBSession = Depends(get_db),
     timezone: Optional[str] = Query(None, description="User's timezone"),
 ):
     """
@@ -106,8 +106,8 @@ async def get_suggestion_by_mode(
 @router.post("/dismiss")
 async def dismiss_suggestion_endpoint(
     request: DismissRequest,
+    db: DBSession,
     user_id: int = Depends(get_current_user),
-    db: DBSession = Depends(get_db),
 ):
     """
     Dismiss a suggestion so it won't be shown again.
@@ -125,8 +125,8 @@ async def dismiss_suggestion_endpoint(
 @router.post("/{suggestion_id}/accept")
 async def accept_suggestion_endpoint(
     suggestion_id: str,
+    db: DBSession,
     user_id: int = Depends(get_current_user),
-    db: DBSession = Depends(get_db),
 ):
     """
     Mark a suggestion as accepted.
