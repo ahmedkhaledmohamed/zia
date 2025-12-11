@@ -202,7 +202,7 @@ struct AuthenticatedRootView: View {
             navigateToChores = true
         case .chat(let question):
             siriQuestion = question
-        case .home, .groceryList, .profile, .briefing, .savedArtifacts:
+        case .home, .groceryList, .profile, .briefing, .weeklyReview, .savedArtifacts:
             // These are handled by tab selection in RootView
             break
         }

@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @State private var selectedTab = 0  // Start on Home tab
     @State private var showBriefingFromNotification = false  // Trigger for briefing deep link
+    @State private var showWeeklyReviewFromDeepLink = false  // Trigger for weekly review deep link
     @EnvironmentObject var deepLinkManager: DeepLinkManager
 
     // Navigation bindings from onboarding handoff and Siri
@@ -65,6 +66,9 @@ struct RootView: View {
                 handleTabDeepLink(destination)
             }
         }
+        .sheet(isPresented: $showWeeklyReviewFromDeepLink) {
+            WeeklyReviewView()
+        }
     }
 
     private func handleTabDeepLink(_ destination: DeepLinkDestination?) {
@@ -97,6 +101,10 @@ struct RootView: View {
             // Navigate to home and show briefing detail
             selectedTab = 0
             showBriefingFromNotification = true
+        case .weeklyReview:
+            // Navigate to home and show weekly review
+            selectedTab = 0
+            showWeeklyReviewFromDeepLink = true
         case .savedArtifacts:
             // Navigate to home (saved artifacts accessed from profile)
             selectedTab = 0

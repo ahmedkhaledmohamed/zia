@@ -13,6 +13,7 @@ enum DeepLinkDestination: Equatable {
     case groceryList
     case profile
     case briefing  // Morning/evening briefing
+    case weeklyReview  // Weekly family review
     case savedArtifacts(filter: ArtifactType?)  // View saved content with optional filter
 
     static func == (lhs: DeepLinkDestination, rhs: DeepLinkDestination) -> Bool {
@@ -25,6 +26,7 @@ enum DeepLinkDestination: Equatable {
         case (.groceryList, .groceryList): return true
         case (.profile, .profile): return true
         case (.briefing, .briefing): return true
+        case (.weeklyReview, .weeklyReview): return true
         case (.savedArtifacts(let f1), .savedArtifacts(let f2)): return f1 == f2
         default: return false
         }
@@ -82,6 +84,9 @@ final class DeepLinkManager: ObservableObject {
 
         case "briefing", "morning-briefing":
             pendingDestination = .briefing
+
+        case "review", "weekly-review":
+            pendingDestination = .weeklyReview
 
         default:
             return false
@@ -150,6 +155,9 @@ extension DeepLinkManager {
 
         case .briefing:
             components.host = "briefing"
+
+        case .weeklyReview:
+            components.host = "review"
 
         case .savedArtifacts(let filter):
             components.host = "saved"

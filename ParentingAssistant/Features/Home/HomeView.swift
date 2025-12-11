@@ -35,6 +35,7 @@ struct HomeView: View {
     @State private var navigateToPantry = false
     @State private var navigateToChat = false
     @State private var navigateToGrocerySession = false  // Step 43: Resume shopping
+    @State private var showWeeklyReview = false  // Step 4: Weekly review
     @State private var selectedMission: Mission?
     @State private var selectedArtifactId: Int?
     @State private var suggestionPrompt: String?  // Step 3: Prompt from accepted suggestion
@@ -62,6 +63,9 @@ struct HomeView: View {
 
                     // Streak Card (Step 42: Run Mode)
                     streakCard
+
+                    // Weekly Review Card (Step 4) - show on Sunday/Monday
+                    weeklyReviewCard
 
                     // Active Grocery Session Card (Step 43)
                     activeGrocerySessionCard
@@ -346,6 +350,57 @@ struct HomeView: View {
             return "Two weeks strong!"
         default:
             return "You're a routine champion!"
+        }
+    }
+
+    // MARK: - Weekly Review Card (Step 4)
+
+    @ViewBuilder
+    private var weeklyReviewCard: some View {
+        // Only show on Sunday or Monday
+        let dayOfWeek = Calendar.current.component(.weekday, from: Date())
+        let isReviewDay = dayOfWeek == 1 || dayOfWeek == 2 // Sunday or Monday
+
+        if isReviewDay {
+            Button {
+                showWeeklyReview = true
+            } label: {
+                HStack(spacing: DS.Spacing.md) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.purple.opacity(0.15))
+                            .frame(width: 44, height: 44)
+
+                        Image(systemName: "chart.bar.doc.horizontal")
+                            .font(.system(size: 20))
+                            .foregroundColor(.purple)
+                    }
+
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        Text("Weekly Review Ready")
+                            .font(DS.Typography.labelLarge)
+                            .foregroundColor(DS.Colors.textPrimary)
+
+                        Text("See how your family did this week")
+                            .font(DS.Typography.caption.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
+                }
+                .padding(DS.Spacing.md)
+                .background(DS.Colors.surface)
+                .cornerRadius(DS.Radius.md)
+                .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showWeeklyReview) {
+                WeeklyReviewView()
+            }
         }
     }
 

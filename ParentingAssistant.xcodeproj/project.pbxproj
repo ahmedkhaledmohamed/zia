@@ -9,11 +9,13 @@
 /* Begin PBXBuildFile section */
 		0F8EA8E76AD1146987AD63ED /* RoutineTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */; };
 		1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */; };
+		1BF90F7E327494C3375461D3 /* WeeklyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15958E1153BE52FAACE01E3B /* WeeklyReviewView.swift */; };
 		2B84FDF5E71F83F970E1C229 /* DeepLinkManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7DA9E7803A042D3551C9FEE /* DeepLinkManager.swift */; };
 		2DC4EE8EB3272A07E5668A48 /* DashboardClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */; };
 		308032647F077DA44EDFA41F /* BriefingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B05E2E377498BA875F29EFE4 /* BriefingClient.swift */; };
 		60CCE5F58A0EFF6C28D9938F /* GrocerySessionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F87E5C41AC5AC46F4A83B1 /* GrocerySessionClient.swift */; };
 		631B6B5407E0D0C0D22C069D /* SuggestionsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70BBBB7113221852E6FF67ED /* SuggestionsClient.swift */; };
+		758F0F03651C6D693F9CE9DC /* WeeklyReviewClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C78B4560E12A5929E824DD5 /* WeeklyReviewClient.swift */; };
 		835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */; };
 		92F5A9176A444D55CE5FB49B /* GroceryChecklistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10C8BBD0F7ACFA63486DFA43 /* GroceryChecklistView.swift */; };
 		989397B01134E0A079820E34 /* NotificationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */; };
@@ -78,10 +80,12 @@
 		0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
 		10C8BBD0F7ACFA63486DFA43 /* GroceryChecklistView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GroceryChecklistView.swift; sourceTree = "<group>"; };
 		1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingDetailView.swift; sourceTree = "<group>"; };
+		15958E1153BE52FAACE01E3B /* WeeklyReviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeeklyReviewView.swift; sourceTree = "<group>"; };
 		34DB955FB0195D3027C90E18 /* RoutineRunClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutineRunClient.swift; sourceTree = "<group>"; };
 		3FDAD99F06CA0D5277B13FAB /* SiriSnippetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SiriSnippetViews.swift; sourceTree = "<group>"; };
 		410BA4AD417D97E38B50C1F7 /* ParentingIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParentingIntents.swift; sourceTree = "<group>"; };
 		5ACCAFDAC429395927317DA6 /* NotificationSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationSettingsView.swift; sourceTree = "<group>"; };
+		5C78B4560E12A5929E824DD5 /* WeeklyReviewClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeeklyReviewClient.swift; sourceTree = "<group>"; };
 		70BBBB7113221852E6FF67ED /* SuggestionsClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SuggestionsClient.swift; sourceTree = "<group>"; };
 		73F87E5C41AC5AC46F4A83B1 /* GrocerySessionClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GrocerySessionClient.swift; sourceTree = "<group>"; };
 		7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeedbackClient.swift; sourceTree = "<group>"; };
@@ -236,6 +240,7 @@
 				73F87E5C41AC5AC46F4A83B1 /* GrocerySessionClient.swift */,
 				F7DA9E7803A042D3551C9FEE /* DeepLinkManager.swift */,
 				70BBBB7113221852E6FF67ED /* SuggestionsClient.swift */,
+				5C78B4560E12A5929E824DD5 /* WeeklyReviewClient.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -272,6 +277,7 @@
 				FA8222AB2EBA51EB00B15D19 /* Chores */,
 				AA0005000000000000000009 /* Auth */,
 				819BCEE523006A57604427DA /* Onboarding */,
+				DC29DD9FE784C40169B3DE8D /* WeeklyReview */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -300,6 +306,15 @@
 				8F3A67B00A79F11E03D4C60A /* ParentingShortcuts.swift */,
 			);
 			path = Intents;
+			sourceTree = "<group>";
+		};
+		DC29DD9FE784C40169B3DE8D /* WeeklyReview */ = {
+			isa = PBXGroup;
+			children = (
+				15958E1153BE52FAACE01E3B /* WeeklyReviewView.swift */,
+			);
+			name = WeeklyReview;
+			path = WeeklyReview;
 			sourceTree = "<group>";
 		};
 		FA2D03112ED8EDC600248272 /* Pantry */ = {
@@ -533,6 +548,8 @@
 				2B84FDF5E71F83F970E1C229 /* DeepLinkManager.swift in Sources */,
 				C90F6A117D8C5E38B5A0BD34 /* SiriTipsView.swift in Sources */,
 				631B6B5407E0D0C0D22C069D /* SuggestionsClient.swift in Sources */,
+				758F0F03651C6D693F9CE9DC /* WeeklyReviewClient.swift in Sources */,
+				1BF90F7E327494C3375461D3 /* WeeklyReviewView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
