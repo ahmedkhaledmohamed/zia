@@ -150,6 +150,12 @@ extension DeepLinkManager {
 
         case .briefing:
             components.host = "briefing"
+
+        case .savedArtifacts(let filter):
+            components.host = "saved"
+            if let filter = filter {
+                components.queryItems = [URLQueryItem(name: "filter", value: filter.rawValue)]
+            }
         }
 
         return components.url
