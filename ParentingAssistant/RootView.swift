@@ -97,6 +97,9 @@ struct RootView: View {
             // Navigate to home and show briefing detail
             selectedTab = 0
             showBriefingFromNotification = true
+        case .savedArtifacts:
+            // Navigate to home (saved artifacts accessed from profile)
+            selectedTab = 0
         }
 
         // Clear the destination after handling
