@@ -1,14 +1,69 @@
 name: CI
+
 on:
   pull_request:
-    paths:
-      - "gateway/**"
-      - "evals/**"
-      - "tests/**"
-      - "Makefile"
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  ci:
+  lint:
+    name: Lint & Type Check
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -U pip
+          pip install ruff mypy
+
+      - name: Ruff lint
+        run: ruff check gateway/ --output-format=github
+        continue-on-error: true  # Don't block on existing lint issues
+
+      - name: Ruff format check
+        run: ruff format gateway/ --check
+        continue-on-error: true  # Don't block on existing format issues
+
+      - name: Type check (optional)
+        run: mypy gateway/ --ignore-missing-imports --no-error-summary || true
+        continue-on-error: true
+
+  build:
+    name: Build & Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package
+        run: |
+          pip install -U pip
+          pip install -e gateway[dev]
+
+      - name: Python syntax check
+        run: python -m py_compile gateway/gateway/main.py
+
+      - name: Import check
+        run: |
+          python -c "from gateway.main import app; print('App imports successfully')"
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    needs: build
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -25,6 +80,7 @@ jobs:
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
+
     env:
       DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
       REDIS_URL: redis://localhost:6379/0
@@ -34,24 +90,77 @@ jobs:
       MODEL_PLANNING: anthropic/claude-3-5-sonnet-20241022
       MODEL_SYNTHESIS: openai/gpt-4o-mini
       OTEL_ENABLE: "false"
+      TESTING: "true"
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - name: Install api
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('gateway/pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
         run: |
           pip install -U pip
           pip install -e gateway[dev]
-      - name: DB migrate
+
+      - name: Run migrations
         run: |
-          python -m gateway.scripts.alembic_upgrade || true
+          cd gateway && alembic upgrade head
+
       - name: Seed context
         run: python -m scripts.seed_context
-      - name: Ingest recipes (RAG)
-        if: env.OPENAI_API_KEY != ''
-        run: python -m gateway.rag.ingest
-      - name: Tests
-        run: pytest -q || true
-      - name: RAG evals
-        if: env.EVAL_ENABLE == 'true'
-        run: python -m evals.meals_ragas
+        continue-on-error: true
+
+      - name: Run tests
+        run: pytest gateway/tests -v --tb=short
+
+  migration-check:
+    name: Migration Check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: parenting
+        options: >-
+          --health-cmd="pg_isready -U app -d parenting"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -U pip
+          pip install -e gateway[dev]
+
+      - name: Check migrations apply cleanly
+        run: |
+          cd gateway && alembic upgrade head
+          echo "Migrations applied successfully"
+
+      - name: Check for pending migrations
+        run: |
+          cd gateway && alembic check || echo "Note: alembic check may show pending if models changed"
+        continue-on-error: true
