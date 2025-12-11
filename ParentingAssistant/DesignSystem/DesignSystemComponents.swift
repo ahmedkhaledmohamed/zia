@@ -1508,3 +1508,113 @@ struct DSSuggestionPill: View {
     .padding()
     .background(DS.Colors.background)
 }
+
+// MARK: - DSSuggestionCard (Step 3: Proactive Suggestions)
+
+/// A card displaying a proactive suggestion with accept/dismiss actions
+struct DSSuggestionCard: View {
+    let suggestion: Suggestion
+    let onAccept: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            // Header with icon and title
+            HStack(spacing: DS.Spacing.sm) {
+                // Icon
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 40, height: 40)
+
+                    Image(systemName: suggestion.icon)
+                        .font(.system(size: 18))
+                        .foregroundColor(iconColor)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(suggestion.title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "lightbulb.fill")
+                            .font(.system(size: 10))
+                        Text("Suggestion")
+                            .font(DS.Typography.labelSmall)
+                    }
+                    .foregroundColor(DS.Colors.textTertiary)
+                }
+
+                Spacer()
+
+                // Dismiss button
+                Button {
+                    onDismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
+                        .padding(DS.Spacing.xs)
+                }
+            }
+
+            // Body text
+            Text(suggestion.description)
+                .font(DS.Typography.body.font)
+                .foregroundColor(DS.Colors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Action buttons
+            HStack(spacing: DS.Spacing.sm) {
+                // Primary action
+                Button {
+                    onAccept()
+                } label: {
+                    Text(suggestion.actionLabel)
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.vertical, DS.Spacing.sm)
+                        .background(iconColor)
+                        .cornerRadius(DS.Radius.pill)
+                }
+
+                // Dismiss text action
+                Button {
+                    onDismiss()
+                } label: {
+                    Text("Not now")
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(DS.Colors.textSecondary)
+                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.vertical, DS.Spacing.sm)
+                }
+
+                Spacer()
+            }
+        }
+        .padding(DS.Spacing.md)
+        .background(DS.Colors.surface)
+        .cornerRadius(DS.Radius.md)
+        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.Radius.md)
+                .stroke(iconColor.opacity(0.2), lineWidth: 1)
+        )
+    }
+
+    private var iconColor: Color {
+        // Map suggestion type to feature colors
+        switch suggestion.type {
+        case "meal_plan", "grocery_list", "pantry_check":
+            return DS.Colors.featureMeals
+        case "bedtime_routine", "morning_routine":
+            return DS.Colors.featureRoutines
+        case "chores", "weekly_reset":
+            return DS.Colors.featureChores
+        default:
+            return DS.Colors.primary
+        }
+    }
+}
