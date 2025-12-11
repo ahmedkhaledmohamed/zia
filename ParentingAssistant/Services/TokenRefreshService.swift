@@ -28,7 +28,8 @@ final class TokenRefreshService: ObservableObject {
     private func startPeriodicCheck() {
         refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+            guard let self = self else { return }
+            Task { @MainActor [weak self] in
                 self?.checkAndRefreshIfNeeded()
             }
         }
