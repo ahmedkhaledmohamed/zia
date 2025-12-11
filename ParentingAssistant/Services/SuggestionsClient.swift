@@ -173,8 +173,7 @@ class SuggestionsClient: ObservableObject {
                          userInfo: [NSLocalizedDescriptionKey: "HTTP \(httpResponse.statusCode)"])
         }
 
-        // Remove from local list with animation
-        suggestions.removeAll { $0.id == suggestionId }
+        // Note: Local removal is handled by the caller with animation
     }
 
     /// Accept a suggestion (for analytics tracking)

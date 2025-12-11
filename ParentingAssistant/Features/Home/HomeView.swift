@@ -449,10 +449,13 @@ struct HomeView: View {
     }
 
     private func handleSuggestionDismiss(_ suggestion: Suggestion) {
+        // Remove from UI immediately with animation
+        withAnimation {
+            suggestionsClient.suggestions.removeAll { $0.id == suggestion.id }
+        }
+        // Call API in background to persist dismissal
         Task {
-            withAnimation {
-                try? await suggestionsClient.dismiss(suggestionId: suggestion.id)
-            }
+            try? await suggestionsClient.dismiss(suggestionId: suggestion.id)
         }
     }
 
