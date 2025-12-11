@@ -1,15 +1,22 @@
 """
-Suggestions API Route - Step 45
+Suggestions API Route - Step 45 + Step 3 Enhancements
 
-Endpoint for fetching proactive suggestions for the home screen.
+Endpoints for fetching and managing proactive suggestions.
+Includes dismiss/accept functionality for tracking user interactions.
 """
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from typing import List, Optional
 from pydantic import BaseModel
 
 from gateway.auth.dependencies import get_current_user
-from gateway.services.suggestions import generate_suggestions, get_suggestion_for_mode
+from gateway.deps import get_db, DBSession
+from gateway.services.suggestions import (
+    generate_suggestions,
+    get_suggestion_for_mode,
+    dismiss_suggestion,
+    accept_suggestion,
+)
 
 
 router = APIRouter(prefix="/suggestions", tags=["suggestions"])
@@ -17,6 +24,7 @@ router = APIRouter(prefix="/suggestions", tags=["suggestions"])
 
 class SuggestionResponse(BaseModel):
     """Response model for a single suggestion."""
+    id: str
     type: str
     title: str
     description: str
@@ -31,11 +39,18 @@ class SuggestionResponse(BaseModel):
 class SuggestionsListResponse(BaseModel):
     """Response model for list of suggestions."""
     suggestions: List[SuggestionResponse]
+    count: int
+
+
+class DismissRequest(BaseModel):
+    """Request to dismiss a suggestion."""
+    suggestion_id: str
 
 
 @router.get("", response_model=SuggestionsListResponse)
 async def get_suggestions(
     user_id: int = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
     timezone: Optional[str] = Query(None, description="User's timezone (e.g., America/New_York)"),
     limit: int = Query(3, ge=1, le=5, description="Maximum number of suggestions"),
 ):
@@ -49,15 +64,18 @@ async def get_suggestions(
     - Historical patterns
 
     Suggestions are sorted by priority (highest first).
+    Dismissed suggestions are filtered out for 7 days.
     """
     suggestions = generate_suggestions(
         user_id=user_id,
         timezone=timezone,
         limit=limit,
+        db=db,
     )
 
     return SuggestionsListResponse(
-        suggestions=[SuggestionResponse(**s) for s in suggestions]
+        suggestions=[SuggestionResponse(**s) for s in suggestions],
+        count=len(suggestions),
     )
 
 
@@ -65,6 +83,7 @@ async def get_suggestions(
 async def get_suggestion_by_mode(
     mode: str = Query(..., description="Mode to get suggestion for (meals, routines, chores, groceries)"),
     user_id: int = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
     timezone: Optional[str] = Query(None, description="User's timezone"),
 ):
     """
@@ -76,8 +95,49 @@ async def get_suggestion_by_mode(
         mode=mode,
         user_id=user_id,
         timezone=timezone,
+        db=db,
     )
 
     if suggestion:
         return SuggestionResponse(**suggestion)
     return None
+
+
+@router.post("/dismiss")
+async def dismiss_suggestion_endpoint(
+    request: DismissRequest,
+    user_id: int = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+):
+    """
+    Dismiss a suggestion so it won't be shown again.
+
+    Dismissed suggestions are hidden for 7 days.
+    """
+    success = dismiss_suggestion(db, user_id, request.suggestion_id)
+
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to dismiss suggestion")
+
+    return {"status": "dismissed", "suggestion_id": request.suggestion_id}
+
+
+@router.post("/{suggestion_id}/accept")
+async def accept_suggestion_endpoint(
+    suggestion_id: str,
+    user_id: int = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+):
+    """
+    Mark a suggestion as accepted.
+
+    This helps improve future suggestions by learning what resonates.
+    The actual action (starting a chat, etc.) is handled by the client.
+    """
+    success = accept_suggestion(db, user_id, suggestion_id)
+
+    return {
+        "status": "accepted",
+        "suggestion_id": suggestion_id,
+        "message": "Suggestion accepted. Use the action_prompt to continue.",
+    }
