@@ -99,7 +99,7 @@ class DailyBriefingAgent(BaseAgent):
         sections = {}
         today = date.today()
 
-        # 1. Get today's meal plan (most recent meal_plan artifact)
+        # 1. Get current week's meal plan (created within last 7 days)
         try:
             meal_artifacts = list_artifacts(
                 user_id=user_id,
@@ -108,15 +108,19 @@ class DailyBriefingAgent(BaseAgent):
             )
             if meal_artifacts:
                 latest_meal = meal_artifacts[0]
-                sections["meals"] = {
-                    "title": latest_meal.get("title", ""),
-                    "plan_text": latest_meal.get("payload", {}).get("plan_text", "")[:500],
-                    "created_at": latest_meal.get("created_at"),
-                }
+                created_at = latest_meal.get("created_at")
+                is_current = self._is_artifact_current(created_at, today, max_days=7)
+
+                if is_current:
+                    sections["meals"] = {
+                        "title": latest_meal.get("title", ""),
+                        "plan_text": latest_meal.get("payload", {}).get("plan_text", "")[:500],
+                        "created_at": latest_meal.get("created_at"),
+                    }
         except Exception:
             pass
 
-        # 2. Get tonight's routine (if evening briefing or any recent routine)
+        # 2. Get bedtime routine (expires weekly to encourage variety)
         try:
             routine_artifacts = list_artifacts(
                 user_id=user_id,
@@ -125,14 +129,19 @@ class DailyBriefingAgent(BaseAgent):
             )
             if routine_artifacts:
                 latest_routine = routine_artifacts[0]
-                sections["routine"] = {
-                    "title": latest_routine.get("title", ""),
-                    "plan_text": latest_routine.get("payload", {}).get("plan_text", "")[:300],
-                }
+                # Check if routine is still current (created within last 7 days)
+                created_at = latest_routine.get("created_at")
+                is_current = self._is_artifact_current(created_at, today, max_days=7)
+
+                if is_current:
+                    sections["routine"] = {
+                        "title": latest_routine.get("title", ""),
+                        "plan_text": latest_routine.get("payload", {}).get("plan_text", "")[:300],
+                    }
         except Exception:
             pass
 
-        # 3. Get today's chores
+        # 3. Get today's chores (schedule expires weekly + must have tasks for today)
         try:
             chore_artifacts = list_artifacts(
                 user_id=user_id,
@@ -141,22 +150,27 @@ class DailyBriefingAgent(BaseAgent):
             )
             if chore_artifacts:
                 latest_chores = chore_artifacts[0]
-                payload = latest_chores.get("payload", {})
-                days = payload.get("days", [])
+                # Check if chore schedule is still current (created within last 7 days)
+                created_at = latest_chores.get("created_at")
+                is_current = self._is_artifact_current(created_at, today, max_days=7)
 
-                # Find today's day (match by day name)
-                day_name = today.strftime("%A")  # "Monday", "Tuesday", etc.
-                today_chores = None
-                for d in days:
-                    if day_name.lower() in d.get("label", "").lower():
-                        today_chores = d
-                        break
+                if is_current:
+                    payload = latest_chores.get("payload", {})
+                    days = payload.get("days", [])
 
-                if today_chores:
-                    sections["chores"] = {
-                        "day": today_chores.get("label"),
-                        "tasks": today_chores.get("tasks", []),
-                    }
+                    # Find today's day (match by day name)
+                    day_name = today.strftime("%A")  # "Monday", "Tuesday", etc.
+                    today_chores = None
+                    for d in days:
+                        if day_name.lower() in d.get("label", "").lower():
+                            today_chores = d
+                            break
+
+                    if today_chores:
+                        sections["chores"] = {
+                            "day": today_chores.get("label"),
+                            "tasks": today_chores.get("tasks", []),
+                        }
         except Exception:
             pass
 
@@ -179,6 +193,41 @@ class DailyBriefingAgent(BaseAgent):
                 sections["bedtime_target"] = target_bedtime
 
         return sections
+
+    def _is_artifact_current(
+        self,
+        created_at: Any,
+        today: date,
+        max_days: int = 7,
+    ) -> bool:
+        """
+        Check if an artifact is still current based on creation date.
+
+        Args:
+            created_at: Creation timestamp (string or datetime)
+            today: Today's date
+            max_days: Maximum age in days to consider current
+
+        Returns:
+            True if artifact was created within max_days
+        """
+        if not created_at:
+            return False
+
+        try:
+            if isinstance(created_at, str):
+                created_date = datetime.fromisoformat(
+                    created_at.replace("Z", "+00:00")
+                ).date()
+            elif isinstance(created_at, datetime):
+                created_date = created_at.date()
+            else:
+                return False
+
+            days_old = (today - created_date).days
+            return days_old <= max_days
+        except (ValueError, TypeError):
+            return False
 
     def _synthesize_briefing(
         self,
@@ -252,13 +301,15 @@ Write a brief, warm summary of their day ahead (or evening ahead if evening brie
         """
         Generate short notification text from briefing data.
         Returns title and body suitable for push notification.
+
+        Note: Text should sound like a reminder, not imply content was generated.
         """
         if briefing_type == "morning":
-            title = "Good morning!"
+            title = "Good Morning"
 
             parts = []
             if sections.get("meals"):
-                parts.append("Dinner planned")
+                parts.append("Check today's dinner plan")
             if sections.get("chores"):
                 task_count = len(sections["chores"].get("tasks", []))
                 if task_count > 0:
@@ -267,17 +318,18 @@ Write a brief, warm summary of their day ahead (or evening ahead if evening brie
             body = " · ".join(parts) if parts else "Ready to plan your day?"
 
         elif briefing_type == "evening":
-            title = "Getting ready for bedtime"
+            title = "Good Evening"
 
             if sections.get("bedtime_target"):
-                body = f"Target bedtime: {sections['bedtime_target']}"
+                body = f"Bedtime at {sections['bedtime_target']}"
             elif sections.get("routine"):
-                body = "Your bedtime routine is ready"
+                body = "Time to start winding down"
             else:
                 body = "Time to wind down for the night"
 
         else:
-            title = "Your family assistant"
-            body = "Check in on today's plans"
+            # Afternoon
+            title = "Afternoon Check-in"
+            body = "How's the day going?"
 
         return {"title": title, "body": body}
