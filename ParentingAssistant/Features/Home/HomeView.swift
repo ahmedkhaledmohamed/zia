@@ -181,17 +181,17 @@ struct HomeView: View {
                                 .fill(DS.Colors.primary.opacity(0.15))
                                 .frame(width: 40, height: 40)
 
-                            Image(systemName: briefing.briefingType == "morning" ? "sun.max.fill" : "moon.stars.fill")
+                            Image(systemName: briefingIcon(for: briefing.briefingType))
                                 .font(.system(size: 18))
                                 .foregroundColor(DS.Colors.primary)
                         }
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Daily Briefing")
+                            Text(briefingTitle(for: briefing.briefingType))
                                 .font(DS.Typography.labelLarge)
                                 .foregroundColor(DS.Colors.textPrimary)
 
-                            Text(briefingSubtitle)
+                            Text(briefingSubtitle(for: briefing.briefingType))
                                 .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }
@@ -230,6 +230,7 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .sheet(isPresented: $showBriefingDetail) {
                 BriefingDetailView(briefing: briefing)
+                    .environmentObject(DeepLinkManager.shared)
             }
         } else if briefingClient.isLoading {
             // Loading skeleton for briefing
@@ -410,15 +411,45 @@ struct HomeView: View {
         }
     }
 
-    /// Briefing subtitle that matches the current time of day
-    private var briefingSubtitle: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        if hour < 12 {
-            return "Your morning briefing"
-        } else if hour < 17 {
-            return "Your afternoon update"
-        } else {
-            return "Tonight's plan"
+    /// Briefing title based on briefing type from backend
+    private func briefingTitle(for briefingType: String) -> String {
+        switch briefingType {
+        case "morning":
+            return "Morning Briefing"
+        case "afternoon":
+            return "Afternoon Update"
+        case "evening":
+            return "Evening Briefing"
+        default:
+            return "Daily Briefing"
+        }
+    }
+
+    /// Briefing subtitle based on briefing type from backend
+    private func briefingSubtitle(for briefingType: String) -> String {
+        switch briefingType {
+        case "morning":
+            return "Start your day organized"
+        case "afternoon":
+            return "Check in on today's progress"
+        case "evening":
+            return "Wind down and prepare for tomorrow"
+        default:
+            return "Your family's plans at a glance"
+        }
+    }
+
+    /// Briefing card icon based on briefing type from backend
+    private func briefingIcon(for briefingType: String) -> String {
+        switch briefingType {
+        case "morning":
+            return "sun.max.fill"
+        case "afternoon":
+            return "sun.haze.fill"
+        case "evening":
+            return "moon.stars.fill"
+        default:
+            return "calendar"
         }
     }
 

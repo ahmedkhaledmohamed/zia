@@ -13,6 +13,7 @@ enum DeepLinkDestination: Equatable {
     case groceryList
     case profile
     case briefing  // Morning/evening briefing
+    case savedArtifacts(filter: ArtifactType?)  // View saved content with optional filter
 
     static func == (lhs: DeepLinkDestination, rhs: DeepLinkDestination) -> Bool {
         switch (lhs, rhs) {
@@ -24,6 +25,7 @@ enum DeepLinkDestination: Equatable {
         case (.groceryList, .groceryList): return true
         case (.profile, .profile): return true
         case (.briefing, .briefing): return true
+        case (.savedArtifacts(let f1), .savedArtifacts(let f2)): return f1 == f2
         default: return false
         }
     }
