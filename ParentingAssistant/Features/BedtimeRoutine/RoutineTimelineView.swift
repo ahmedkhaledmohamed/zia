@@ -187,7 +187,7 @@ struct DurationBadgeView: View {
 
 // MARK: - Previews
 
-#Preview("RoutineTimelineView") {
+#Preview {
     ScrollView {
         VStack(alignment: .leading, spacing: DS.Spacing.lg) {
             DurationBadgeView(duration: 45, isApproximate: true)
@@ -220,7 +220,7 @@ struct DurationBadgeView: View {
     .background(DS.Colors.background)
 }
 
-#Preview("Single Step") {
+#Preview {
     RoutineTimelineView(steps: [
         RoutineStep(
             timeLabel: "8:00 PM",
@@ -232,7 +232,7 @@ struct DurationBadgeView: View {
     .background(DS.Colors.background)
 }
 
-#Preview("Duration Badge") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DurationBadgeView(duration: 30, isApproximate: false)
         DurationBadgeView(duration: 45, isApproximate: true)

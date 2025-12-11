@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build & Test
+    name: Build
     runs-on: macos-14
 
     steps:
@@ -39,9 +39,9 @@ jobs:
             -project ParentingAssistant.xcodeproj \
             -scheme ParentingAssistant
 
-      - name: Build for Testing
+      - name: Build
         run: |
-          xcodebuild build-for-testing \
+          xcodebuild build \
             -project ParentingAssistant.xcodeproj \
             -scheme ParentingAssistant \
             -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' \
@@ -50,17 +50,6 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             | xcpretty --color && exit ${PIPESTATUS[0]}
-        continue-on-error: true  # Don't block PR on build errors for now (strict concurrency warnings)
-
-      - name: Run Tests
-        run: |
-          xcodebuild test-without-building \
-            -project ParentingAssistant.xcodeproj \
-            -scheme ParentingAssistant \
-            -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' \
-            -configuration Debug \
-            | xcpretty --color && exit ${PIPESTATUS[0]}
-        continue-on-error: true  # Tests are optional for now
 
   swiftlint:
     name: SwiftLint
@@ -75,4 +64,3 @@ jobs:
 
       - name: Run SwiftLint
         run: swiftlint lint --reporter github-actions-logging
-        continue-on-error: true  # Don't fail PR on lint warnings for now

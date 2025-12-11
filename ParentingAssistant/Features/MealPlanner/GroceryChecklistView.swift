@@ -481,7 +481,7 @@ struct GroceryCompletionSheet: View {
 
 // MARK: - Previews
 
-#Preview("Grocery Checklist") {
+#Preview {
     NavigationStack {
         GroceryChecklistView(
             items: [

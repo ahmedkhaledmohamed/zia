@@ -1006,11 +1006,11 @@ extension View {
 
 // MARK: - Previews
 
-#Preview("Home - Loading") {
+#Preview {
     HomeView()
 }
 
-#Preview("Home - With Content") {
+#Preview {
     // Preview with mock data would go here
     HomeView()
 }

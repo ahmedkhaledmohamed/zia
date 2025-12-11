@@ -240,13 +240,13 @@ struct SiriTipsCard: View {
     }
 }
 
-#Preview("Siri Tips View") {
+#Preview {
     NavigationStack {
         SiriTipsView()
     }
 }
 
-#Preview("Siri Tips Card") {
+#Preview {
     SiriTipsCard()
         .padding()
 }

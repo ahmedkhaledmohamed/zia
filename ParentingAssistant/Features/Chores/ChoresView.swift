@@ -721,11 +721,11 @@ struct ChoreTaskRow: View {
 
 // MARK: - Previews
 
-#Preview("Chores View - Empty") {
+#Preview {
     ChoresView()
 }
 
-#Preview("Chore Day Card") {
+#Preview {
     ChoreDayCard(day: ChoreScheduleDay(
         label: "Monday",
         date: Date(),
@@ -740,7 +740,7 @@ struct ChoreTaskRow: View {
     .background(DS.Colors.background)
 }
 
-#Preview("Chore Task Row") {
+#Preview {
     VStack(spacing: DS.Spacing.sm) {
         ChoreTaskRow(task: ChoreTask(title: "Kitchen cleanup", assignee: "Mom", durationMinutes: 15))
         ChoreTaskRow(task: ChoreTask(title: "Vacuum living room", assignee: "Dad", durationMinutes: 20))

@@ -335,19 +335,19 @@ struct AddKidView: View {
 
 // MARK: - Previews
 
-#Preview("Household Profile - Empty") {
+#Preview {
     NavigationStack {
         HouseholdProfileView()
     }
 }
 
-#Preview("Household Profile - With Kids") {
+#Preview {
     NavigationStack {
         HouseholdProfileView()
     }
 }
 
-#Preview("Add Kid Sheet") {
+#Preview {
     AddKidView { kid in
         print("Added kid: \(kid)")
     }

@@ -1122,7 +1122,7 @@ struct DSSuggestionPill: View {
 
 // MARK: - Previews
 
-#Preview("DSFeedbackButtons") {
+#Preview {
     VStack(spacing: DS.Spacing.xl) {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("No feedback yet:")
@@ -1168,7 +1168,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSFeedbackReasonSheet") {
+#Preview {
     DSFeedbackReasonSheet(
         feedbackType: .thumbsDown,
         reasonTags: ["not_relevant", "too_long", "ignored_preferences", "too_complicated"],
@@ -1177,7 +1177,7 @@ struct DSSuggestionPill: View {
     )
 }
 
-#Preview("DSEmptyStateView") {
+#Preview {
     DSEmptyStateView(
         icon: "tray",
         title: "No saved items yet",
@@ -1188,7 +1188,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSErrorBannerView") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSErrorBannerView(
             message: "Failed to load data. Please try again.",
@@ -1203,13 +1203,13 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSSuccessBannerView") {
+#Preview {
     DSSuccessBannerView(message: "Successfully saved to your items!")
         .padding()
         .background(DS.Colors.background)
 }
 
-#Preview("DSLoadingCardView") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSLoadingCardView(message: "Generating your meal plan...")
         DSLoadingCardView()
@@ -1218,7 +1218,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSFeatureHeader") {
+#Preview {
     VStack(spacing: DS.Spacing.xl) {
         DSFeatureHeader(
             title: "Meal Planner",
@@ -1239,7 +1239,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("FeatureHeaderView") {
+#Preview {
     VStack(spacing: DS.Spacing.xl) {
         FeatureHeaderView(
             icon: "fork.knife",
@@ -1259,7 +1259,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("FeatureEmptyStateView") {
+#Preview {
     FeatureEmptyStateView(
         icon: "fork.knife",
         iconColor: DS.Colors.badgeFresh,
@@ -1272,7 +1272,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("PresetChips") {
+#Preview {
     struct PreviewWrapper: View {
         @State private var selectedDays = 5
         @State private var selectedEffort = "balanced"
@@ -1302,7 +1302,7 @@ struct DSSuggestionPill: View {
     return PreviewWrapper()
 }
 
-#Preview("DSButton Styles") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSButton("Primary Button", icon: "star.fill", style: .primary) {}
         DSButton("Secondary Button", icon: "heart", style: .secondary) {}
@@ -1312,7 +1312,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSCard") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSCard(title: "Card Title", subtitle: "This is a subtitle") {
             Text("Card content goes here. This can be any SwiftUI view.")
@@ -1330,7 +1330,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSSummaryRow") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSSummaryRow(
             icon: "fork.knife",
@@ -1358,7 +1358,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSSettingsRow") {
+#Preview {
     DSCard(title: "Settings") {
         VStack(spacing: 0) {
             DSSettingsRow(icon: "bell", title: "Notifications") {
@@ -1379,7 +1379,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("ChatBubble") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         ChatBubble(
             text: "Hi! I need help planning meals for this week.",
@@ -1397,7 +1397,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSMissionChip") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSMissionChip(
             icon: "fork.knife",
@@ -1424,7 +1424,7 @@ struct DSSuggestionPill: View {
     .background(DS.Colors.background)
 }
 
-#Preview("DSCreateCard") {
+#Preview {
     VStack(spacing: DS.Spacing.md) {
         DSCreateCard(
             icon: "fork.knife",

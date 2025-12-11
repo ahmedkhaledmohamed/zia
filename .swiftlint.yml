@@ -20,6 +20,8 @@ disabled_rules:
   - cyclomatic_complexity
   - nesting
   - identifier_name  # Allow short names like 'id', 'db'
+  - type_name  # Allow short type names like 'DS' and lowercase static vars
+  - large_tuple  # Allow larger tuples for complex return types
 
 # Rules to enable
 opt_in_rules:

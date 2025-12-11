@@ -787,7 +787,7 @@ struct GroceryListSheet: View {
     MealPlannerView()
 }
 
-#Preview("Grocery Sheet - With Data") {
+#Preview {
     GroceryListSheet(groceryList: GroceryList(aisles: [
         "produce": ["Lettuce", "Tomatoes", "Onions"],
         "meat": ["Chicken breast"],
@@ -796,6 +796,6 @@ struct GroceryListSheet: View {
     ]), isPantryFiltered: false)
 }
 
-#Preview("Grocery Sheet - Empty") {
+#Preview {
     GroceryListSheet(groceryList: nil, isPantryFiltered: false)
 }

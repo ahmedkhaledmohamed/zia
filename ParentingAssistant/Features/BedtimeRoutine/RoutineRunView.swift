@@ -508,7 +508,7 @@ struct StatBadge: View {
 
 // MARK: - Preview
 
-#Preview("Routine Run View") {
+#Preview {
     RoutineRunView(
         steps: [
             RoutineRunStep(order: 0, title: "Bath Time", description: "Start with a warm, relaxing bath", icon: "drop.fill", durationMinutes: 10),

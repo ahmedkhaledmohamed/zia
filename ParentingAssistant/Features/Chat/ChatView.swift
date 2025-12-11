@@ -851,13 +851,13 @@ struct ArtifactSummaryCard: View {
     }
 }
 
-#Preview("Chat - Default") {
+#Preview {
     NavigationStack {
         ChatView()
     }
 }
 
-#Preview("Chat - With Mission") {
+#Preview {
     NavigationStack {
         ChatView(initialMission: Missions.planDinners)
     }
