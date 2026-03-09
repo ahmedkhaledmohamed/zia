@@ -16,6 +16,7 @@ from gateway.store.artifacts import (
     get_artifact,
     delete_artifact,
 )
+from gateway.services import analytics
 
 router = APIRouter()
 
@@ -76,6 +77,10 @@ def api_create_artifact(
     created = get_artifact(artifact_id, user_id)
     if not created:
         raise HTTPException(status_code=500, detail="Failed to retrieve created artifact")
+
+    analytics.capture(user_id, "artifact_saved", {
+        "artifact_type": artifact.artifact_type.value,
+    })
 
     return ArtifactOut(**created)
 
@@ -150,9 +155,15 @@ def api_delete_artifact(
     Raises:
         404: If artifact not found or user not authorized
     """
+    # Fetch type before deletion for analytics
+    existing = get_artifact(artifact_id, user_id)
     ok = delete_artifact(artifact_id=artifact_id, user_id=user_id)
     if not ok:
         raise HTTPException(
             status_code=404,
             detail="Artifact not found or access denied"
         )
+
+    analytics.capture(user_id, "artifact_deleted", {
+        "artifact_type": existing["artifact_type"] if existing else "unknown",
+    })

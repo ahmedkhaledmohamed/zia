@@ -17,6 +17,7 @@ from gateway.services.suggestions import (
     dismiss_suggestion,
     accept_suggestion,
 )
+from gateway.services import analytics
 
 
 router = APIRouter(prefix="/suggestions", tags=["suggestions"])
@@ -119,6 +120,10 @@ async def dismiss_suggestion_endpoint(
     if not success:
         raise HTTPException(status_code=500, detail="Failed to dismiss suggestion")
 
+    analytics.capture(user_id, "suggestion_dismissed", {
+        "suggestion_type": request.suggestion_id,
+    })
+
     return {"status": "dismissed", "suggestion_id": request.suggestion_id}
 
 
@@ -135,6 +140,10 @@ async def accept_suggestion_endpoint(
     The actual action (starting a chat, etc.) is handled by the client.
     """
     success = accept_suggestion(db, user_id, suggestion_id)
+
+    analytics.capture(user_id, "suggestion_accepted", {
+        "suggestion_type": suggestion_id,
+    })
 
     return {
         "status": "accepted",

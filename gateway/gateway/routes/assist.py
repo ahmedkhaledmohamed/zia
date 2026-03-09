@@ -38,6 +38,7 @@ from gateway.store.conversations import (
     add_message,
     get_context_messages,
 )
+from gateway.services import analytics
 
 router = APIRouter(tags=["assist"])
 
@@ -199,6 +200,10 @@ async def assist_stream(
     router_instance = ModelRouter()
     router_instance.model_planning = model_plan
     router_instance.model_synthesis = model_syn
+
+    analytics.capture(user_id, "ai_request_started", {
+        "mode": inp.mode or "generic",
+    })
 
     async def event_gen():
         start = time.perf_counter()
@@ -370,6 +375,14 @@ async def assist_stream(
             # Don't fail request if eval sampling fails
             import traceback
             traceback.print_exc()
+
+        analytics.capture(user_id, "ai_request_completed", {
+            "mode": mode,
+            "intent": mode,
+            "duration_ms": elapsed,
+            "model_used": ",".join(router_instance.models_used) if router_instance.models_used else "",
+            "cost_cents": cost_cents,
+        })
 
         yield json.dumps({"event":"done","elapsed_ms": elapsed, "conversation_id": conversation_id})
     return StreamingResponse(event_gen(), media_type="text/event-stream")

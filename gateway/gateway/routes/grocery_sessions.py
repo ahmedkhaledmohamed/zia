@@ -14,6 +14,7 @@ from gateway.store.grocery_sessions import (
     abandon_session,
     get_shopping_stats,
 )
+from gateway.services import analytics
 
 router = APIRouter(prefix="/grocery-sessions", tags=["grocery"])
 
@@ -176,6 +177,11 @@ async def complete_grocery_session(
 
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
+
+    analytics.capture(user_id, "grocery_session_completed", {
+        "items_checked": result.get("items_checked"),
+        "items_total": result.get("items_total"),
+    })
 
     return result
 

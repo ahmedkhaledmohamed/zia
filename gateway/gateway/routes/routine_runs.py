@@ -12,6 +12,7 @@ from gateway.store.routine_runs import (
     get_active_run,
     get_routine_stats,
 )
+from gateway.services import analytics
 
 router = APIRouter(prefix="/routine-runs", tags=["routine-runs"])
 
@@ -96,6 +97,11 @@ async def complete_run(
 
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
+
+    analytics.capture(user_id, "routine_run_completed", {
+        "steps_completed": result.get("steps_completed"),
+        "total_steps": result.get("total_steps"),
+    })
 
     return result
 

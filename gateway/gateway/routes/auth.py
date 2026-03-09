@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 import jwt as jwt_lib
@@ -8,6 +8,7 @@ from gateway.db.models import User
 from gateway.auth.apple_verify import verify_apple_identity_token
 from gateway.auth.jwt_service import mint_jwt, verify_jwt, decode_jwt_without_verification
 from gateway.rate_limit import rate_limiter
+from gateway.services import analytics
 
 router = APIRouter(tags=["auth"])
 
@@ -27,7 +28,7 @@ class AuthOut(BaseModel):
     jwt: str
 
 @router.post("/auth/apple", response_model=AuthOut, dependencies=[Depends(rate_limiter)])
-def sign_in_with_apple(inp: AppleSignInIn, db: Session = Depends(get_db)):
+def sign_in_with_apple(inp: AppleSignInIn, request: Request, db: Session = Depends(get_db)):
     """
     Sign in or sign up with Apple ID token.
 
@@ -51,7 +52,8 @@ def sign_in_with_apple(inp: AppleSignInIn, db: Session = Depends(get_db)):
 
     # Find or create user
     user = db.query(User).filter_by(apple_sub=apple_sub).first()
-    if not user:
+    is_new = user is None
+    if is_new:
         user = User(apple_sub=apple_sub)
         db.add(user)
         db.commit()
@@ -59,6 +61,16 @@ def sign_in_with_apple(inp: AppleSignInIn, db: Session = Depends(get_db)):
 
     # Mint JWT
     token = mint_jwt(user.id)
+
+    # Analytics: identify user and track auth event
+    app_version = request.headers.get("X-App-Version")
+    analytics.identify(user.id, {
+        "platform": "ios",
+        "app_version": app_version,
+    })
+    if is_new:
+        analytics.capture(user.id, "user_signed_up", {"method": "apple"})
+    analytics.capture(user.id, "user_signed_in", {"method": "apple"})
 
     return AuthOut(user_id=user.id, jwt=token)
 
