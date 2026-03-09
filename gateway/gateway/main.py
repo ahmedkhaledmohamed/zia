@@ -11,6 +11,7 @@ from .routes import health, assist, users, households, feedback, auth, metrics, 
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
+from .services import analytics
 from .observability.metrics import (
     http_requests_total,
     http_request_duration_seconds,
@@ -102,6 +103,12 @@ async def startup_event():
     redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
     r = await redis.from_url(redis_url, decode_responses=True)
     await FastAPILimiter.init(r)
+    analytics.init()
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    analytics.shutdown()
 
 # Register routers
 app.include_router(health.router, prefix="/v1")

@@ -21,6 +21,7 @@ from gateway.observability.metrics import (
     onboarding_completed_total,
 )
 from gateway.observability.logging import get_logger
+from gateway.services import analytics
 
 logger = get_logger(__name__)
 
@@ -89,6 +90,16 @@ def api_patch_profile(
         beta_cohort = new_preferences.get("beta_cohort", "unknown")
         onboarding_completed_total.labels(beta_cohort=beta_cohort).inc()
         logger.info(f"User {user_id} completed onboarding (cohort: {beta_cohort})")
+
+        # Analytics
+        kids = prof.get("household", {}).get("kids", [])
+        has_allergies = any(
+            k.get("dietary_restrictions") for k in kids
+        )
+        analytics.capture(user_id, "onboarding_completed", {
+            "kids_count": len(kids),
+            "has_allergies": has_allergies,
+        })
 
     return prof
 

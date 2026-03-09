@@ -17,6 +17,7 @@ from gateway.store.feedback import (
     get_feedback_for_artifact,
     REASON_TAGS,
 )
+from gateway.services import analytics
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
 
@@ -133,6 +134,11 @@ async def submit_user_feedback(
         reason_tags=req.reason_tags,
         context=req.context,
     )
+
+    analytics.capture(user_id, "feedback_submitted", {
+        "signal": req.feedback_type,
+        "target_type": req.target_type,
+    })
 
     return FeedbackSubmitResponse(
         feedback_id=feedback_id,
