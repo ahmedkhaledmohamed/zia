@@ -9,6 +9,7 @@ import psycopg
 import json
 from typing import List, Dict, Any, Optional
 from gateway.store.profile import conn, upsert_memory
+from gateway.store.household_members import get_household_user_ids
 
 
 def create_artifact(
@@ -58,7 +59,9 @@ def list_artifacts(
     artifact_type: Optional[str] = None,
     limit: int = 50
 ) -> List[Dict[str, Any]]:
-    """List AI artifacts for a user.
+    """List AI artifacts for a user and their household members.
+
+    M3.2: Queries by household — all members see shared artifacts.
 
     Args:
         user_id: ID of the user
@@ -68,28 +71,29 @@ def list_artifacts(
     Returns:
         List of artifact dictionaries with id, user_id, artifact_type, title, payload, created_at
     """
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         if artifact_type:
             cur.execute(
                 """
                 SELECT id, user_id, artifact_type, title, payload, created_at
                 FROM ai_artifacts
-                WHERE user_id=%s AND artifact_type=%s
+                WHERE user_id = ANY(%s) AND artifact_type=%s
                 ORDER BY created_at DESC
                 LIMIT %s
                 """,
-                (user_id, artifact_type, limit)
+                (household_ids, artifact_type, limit)
             )
         else:
             cur.execute(
                 """
                 SELECT id, user_id, artifact_type, title, payload, created_at
                 FROM ai_artifacts
-                WHERE user_id=%s
+                WHERE user_id = ANY(%s)
                 ORDER BY created_at DESC
                 LIMIT %s
                 """,
-                (user_id, limit)
+                (household_ids, limit)
             )
 
         rows = cur.fetchall()
@@ -111,6 +115,8 @@ def list_artifacts(
 def get_artifact(artifact_id: int, user_id: int) -> Optional[Dict[str, Any]]:
     """Get a specific artifact by ID.
 
+    M3.2: Allows household members to view each other's artifacts.
+
     Args:
         artifact_id: ID of the artifact
         user_id: ID of the user (for authorization check)
@@ -118,14 +124,15 @@ def get_artifact(artifact_id: int, user_id: int) -> Optional[Dict[str, Any]]:
     Returns:
         Artifact dictionary or None if not found or unauthorized
     """
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
             SELECT id, user_id, artifact_type, title, payload, created_at
             FROM ai_artifacts
-            WHERE id=%s AND user_id=%s
+            WHERE id=%s AND user_id = ANY(%s)
             """,
-            (artifact_id, user_id)
+            (artifact_id, household_ids)
         )
         row = cur.fetchone()
 

@@ -156,6 +156,32 @@ class ConversationMessage(Base):
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 
+class HouseholdMember(Base):
+    """Links users to shared households."""
+    __tablename__ = "household_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'member'"))
+    joined_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class HouseholdInvite(Base):
+    """Shareable invite codes for household joining."""
+    __tablename__ = "household_invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), nullable=False)
+    invite_code: Mapped[str] = mapped_column(String(8), nullable=False, unique=True, index=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    accepted_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'pending'"))
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    accepted_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[str] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class DeviceToken(Base):
     """Stores device push notification tokens."""
     __tablename__ = "device_tokens"
