@@ -63,6 +63,11 @@ class ChoresAgent(BaseAgent):
         time_hints = build_time_hints_for_chores(time_ctx)
         time_aware_prompt = "\n".join(time_hints) if time_hints else ""
 
+        # M1.4: Extract feedback instructions from context
+        feedback_instructions = ""
+        if context.get("feedback_instructions"):
+            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous chore plans. Please adjust accordingly:\n{context['feedback_instructions']}"
+
         # Phase 1: Planning - determine chore details and weekly structure
         planning_system = """You are a household chore planning assistant.
 Analyze the user's request and determine the chore details and weekly schedule.
@@ -151,7 +156,7 @@ Chore details:
 - Duration: ~{duration} minutes
 - Children ages: {child_ages if child_ages else "no children mentioned"}
 
-Create a helpful chore routine guide that fits their family."""
+Create a helpful chore routine guide that fits their family.{feedback_instructions}"""
 
         synthesis_result = run_synthesis_routed(
             intent="chores",
@@ -251,6 +256,11 @@ Create a helpful chore routine guide that fits their family."""
         time_hints = build_time_hints_for_chores(time_ctx)
         time_aware_prompt = "\n".join(time_hints) if time_hints else ""
 
+        # M1.4: Extract feedback instructions from context
+        feedback_instructions = ""
+        if context.get("feedback_instructions"):
+            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous chore plans. Please adjust accordingly:\n{context['feedback_instructions']}"
+
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a household chore planning assistant.
 Analyze the user's request and determine the chore details and weekly schedule.
@@ -337,7 +347,7 @@ Chore details:
 - Duration: ~{duration} minutes
 - Children ages: {child_ages if child_ages else "no children mentioned"}
 
-Create a helpful chore routine guide that fits their family."""
+Create a helpful chore routine guide that fits their family.{feedback_instructions}"""
 
         messages = [
             {"role": "system", "content": synthesis_system},
