@@ -8,7 +8,7 @@ import os
 from typing import Literal, Dict, Any, Optional
 from gateway.agents.llm_runtime import call_llm_chat
 
-Intent = Literal["meal_planning", "routines", "chores", "briefing", "activities", "generic"]
+Intent = Literal["meal_planning", "routines", "chores", "briefing", "activities", "school", "generic"]
 
 
 def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> Intent:
@@ -37,6 +37,8 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
             return "briefing"
         elif mode == "activities":
             return "activities"
+        elif mode == "school":
+            return "school"
         # Otherwise fall through to keyword matching
 
     # Check for follow-up patterns - use previous intent from conversation history
@@ -61,6 +63,15 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
     ]
     if any(kw in prompt_lower for kw in activities_keywords):
         return "activities"
+
+    # School keywords (check before meals — "lunch box" should route here, not to meals)
+    school_keywords = [
+        "school", "lunch box", "lunchbox", "pack lunch", "homework",
+        "teacher", "field trip", "backpack", "school supply",
+        "back to school", "school lunch", "packed lunch"
+    ]
+    if any(kw in prompt_lower for kw in school_keywords):
+        return "school"
 
     # Meal planning keywords
     meal_keywords = [
@@ -110,7 +121,7 @@ def _get_previous_intent(conversation_history: list) -> Optional[Intent]:
         if msg.get("role") == "assistant" and msg.get("intent"):
             intent = msg["intent"]
             # Validate intent is one of our known types
-            if intent in ("meal_planning", "routines", "chores", "briefing", "activities", "generic"):
+            if intent in ("meal_planning", "routines", "chores", "briefing", "activities", "school", "generic"):
                 return intent
     return None
 
@@ -177,6 +188,7 @@ Classify the user's request into one of these categories:
 - routines: Requests about daily routines, bedtime, morning schedules
 - chores: Requests about chores, cleaning, tidying, household tasks
 - activities: Requests about activities, play ideas, entertainment, crafts, games, things to do with kids
+- school: Requests about school lunches, lunch boxes, school supplies, teacher communication, field trips, homework
 - generic: General parenting questions, advice, tips
 
 Respond with ONLY the category name, nothing else."""
@@ -204,6 +216,8 @@ Respond with ONLY the category name, nothing else."""
             return "chores"
         elif "activit" in intent_text:
             return "activities"
+        elif "school" in intent_text:
+            return "school"
         else:
             return "generic"
 
