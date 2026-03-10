@@ -15,6 +15,7 @@ from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_s
 from gateway.safety.engine import precheck, postcheck
 from gateway.rate_limit import rate_limiter
 from gateway.usage_limits import check_user_quota
+from gateway.services.usage_summary import get_user_tier
 from gateway.auth.dependencies import get_current_user
 
 # Step 18: Agent orchestrator
@@ -79,6 +80,7 @@ class AssistIn(BaseModel):
     mode: Optional[str] = None  # "meals" | "chores" | "routines"
     budget_cents: Optional[int] = None
     conversation_id: Optional[int] = None  # Optional conversation ID for multi-turn
+    plan_duration: Optional[int] = None  # M2.3: Custom plan duration in days (premium)
     # user_id is now obtained from JWT authentication, not request body
 
 @router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
@@ -183,6 +185,34 @@ async def assist_stream(
             })
             yield json.dumps({"event":"done","elapsed_ms": 0})
         return StreamingResponse(quota_exceeded_gen(), media_type="text/event-stream")
+
+    # M2.3: Premium feature gating — leftover planner and custom plan duration
+    _LEFTOVER_KEYWORDS = ("leftover", "leftovers", "use up", "what can i make with", "remaining ingredients")
+    goal_lower = inp.goal.lower()
+    is_leftover_intent = inp.mode == "meals" and any(kw in goal_lower for kw in _LEFTOVER_KEYWORDS)
+
+    tier = get_user_tier(user_id, db)
+    is_premium = tier in ("premium", "founder")
+
+    if is_leftover_intent and not is_premium:
+        async def premium_required_gen():
+            yield json.dumps({"event": "context", "data": context})
+            yield json.dumps({"event": "premium_required", "data": {"feature": "leftover_planner", "message": "Leftover planning is a Premium feature. Upgrade to reduce food waste."}})
+            yield json.dumps({"event": "done", "elapsed_ms": 0})
+        return StreamingResponse(premium_required_gen(), media_type="text/event-stream")
+
+    if inp.plan_duration and inp.plan_duration != 7 and not is_premium:
+        async def duration_premium_gen():
+            yield json.dumps({"event": "context", "data": context})
+            yield json.dumps({"event": "premium_required", "data": {"feature": "custom_plan_duration", "message": "Custom plan duration is a Premium feature. Upgrade for flexible planning."}})
+            yield json.dumps({"event": "done", "elapsed_ms": 0})
+        return StreamingResponse(duration_premium_gen(), media_type="text/event-stream")
+
+    # Pass premium context to agents
+    context["is_premium"] = is_premium
+    context["is_leftover_intent"] = is_leftover_intent
+    if inp.plan_duration:
+        context["plan_duration"] = inp.plan_duration
 
     # Step 14: Experiment bucketing for model selection
     variant = "A"  # Default
@@ -400,3 +430,44 @@ async def assist_stream(
 
         yield json.dumps({"event":"done","elapsed_ms": elapsed, "conversation_id": conversation_id})
     return StreamingResponse(event_gen(), media_type="text/event-stream")
+
+
+# --- M2.3: Smart Substitutions (premium-only) ---
+
+class SubstitutionsIn(BaseModel):
+    ingredient: str
+    recipe_title: str
+    recipe_ingredients: list[str] = []
+
+
+@router.post("/assist/substitutions", dependencies=[Depends(rate_limiter)])
+async def get_substitutions_endpoint(
+    inp: SubstitutionsIn = Body(...),
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get smart ingredient substitutions (premium only)."""
+    from gateway.services.substitutions import get_substitutions
+    from gateway.store.profile import get_or_create_profile
+
+    tier = get_user_tier(user_id, db)
+    if tier not in ("premium", "founder"):
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=403,
+            detail="Smart substitutions are a Premium feature. Upgrade to get ingredient alternatives.",
+        )
+
+    # Get dietary restrictions from profile
+    profile = get_or_create_profile(user_id)
+    diet = (profile.get("preferences") or {}).get("diet") or {}
+    restrictions = (diet.get("allergies") or []) + (diet.get("avoid_ingredients") or [])
+
+    substitutions = get_substitutions(
+        ingredient=inp.ingredient,
+        recipe_title=inp.recipe_title,
+        recipe_ingredients=inp.recipe_ingredients,
+        dietary_restrictions=restrictions,
+    )
+
+    return {"substitutions": substitutions}

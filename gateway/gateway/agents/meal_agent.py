@@ -155,6 +155,57 @@ class MealPlannerAgent(BaseAgent):
         if context.get("feedback_instructions"):
             feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous plans. Please adjust accordingly:\n{context['feedback_instructions']}"
 
+        # M2.3: Leftover intent detection and custom plan duration
+        is_leftover = context.get("is_leftover_intent", False)
+        plan_duration = context.get("plan_duration", 7)
+
+        # M2.3: Leftover planner — skip RAG, use custom prompt
+        if is_leftover:
+            leftover_system = f"""You are a helpful meal planning assistant specializing in reducing food waste.
+The user wants to use up leftovers or specific ingredients they have on hand.
+Create a practical plan that creatively uses the stated ingredients as primary components.
+
+Include:
+- Brief encouraging intro about reducing food waste
+- 3-5 meal ideas that use the stated ingredients
+- Tips for storage and prep
+
+IMPORTANT:
+- NEVER include allergies or avoid_ingredients in suggestions
+- Consider kids' ages for portion sizes{feedback_instructions}"""
+
+            leftover_user = f"""The user wants to use up leftovers. They have: {prompt}
+
+Family context:
+- Kids ages: {ages if ages else "not specified"}
+- CRITICAL - Allergies to AVOID: {allergies if allergies else "none"}
+- Ingredients to avoid: {avoid_ingredients if avoid_ingredients else "none"}
+- Diet style: {diet_style if diet_style else "any"}
+
+Generate a creative plan to use these ingredients."""
+
+            synthesis_result = run_synthesis_routed(
+                intent="meal_planning",
+                user_prompt=leftover_user,
+                system=leftover_system,
+                user_id=user_id,
+                max_tokens=800,
+            )
+
+            return {
+                "text": synthesis_result["text"],
+                "usage": synthesis_result["usage"],
+                "cost_usd": synthesis_result["cost_usd"],
+                "meta": {
+                    "query": "leftover_planner",
+                    "filters": {},
+                    "recipes": [],
+                    "num_recipes_retrieved": 0,
+                    "leftover_intent": True,
+                    "synthesis_model": synthesis_result.get("meta", {}).get("routed_model"),
+                },
+            }
+
         # Phase 1: Planning - generate search query
         planning_system = """You are a meal planning assistant.
 Generate a concise search query to find recipes based on the user's request and household preferences.
@@ -281,8 +332,13 @@ Generate a search query that:
             else:
                 variety_emphasis = f"URGENT: Generate a RADICALLY DIFFERENT meal plan. {cuisine_suggestion}. Avoid ALL ingredients and dishes from recent plans. If recent plans featured pasta, rice, or noodles, try grain bowls or bread-based meals. If recent were hot meals, include cold/room-temp options. Maximum creativity required!"
 
+            # M2.3: Adjust plan scope based on duration
+            duration_instruction = ""
+            if plan_duration != 7:
+                duration_instruction = f"\nCreate a {plan_duration}-day meal plan (not the default 7 days)."
+
             synthesis_system = f"""You are a helpful meal planning assistant.
-Create a concise, family-friendly meal plan based on the retrieved recipes.
+Create a concise, family-friendly meal plan based on the retrieved recipes.{duration_instruction}
 Include:
 - Brief introduction
 - 3-5 meal suggestions with descriptions
@@ -335,12 +391,15 @@ IMPORTANT:
 
 Create a helpful meal plan response."""
 
+            # M2.3: Increase max_tokens for longer plans
+            synth_max_tokens = 1200 if plan_duration > 7 else 800
+
             synthesis_result = run_synthesis_routed(
                 intent="meal_planning",
                 user_prompt=synthesis_user,
                 system=synthesis_system,
                 user_id=user_id,
-                max_tokens=800,
+                max_tokens=synth_max_tokens,
             )
 
             # Check similarity with recent artifacts
@@ -486,6 +545,65 @@ Create a helpful meal plan response."""
         if context.get("feedback_instructions"):
             feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous plans. Please adjust accordingly:\n{context['feedback_instructions']}"
 
+        # M2.3: Leftover intent and custom plan duration (streaming)
+        is_leftover = context.get("is_leftover_intent", False)
+        plan_duration = context.get("plan_duration", 7)
+
+        if is_leftover:
+            leftover_system = f"""You are a helpful meal planning assistant specializing in reducing food waste.
+The user wants to use up leftovers or specific ingredients they have on hand.
+Create a practical plan that creatively uses the stated ingredients as primary components.
+
+Include:
+- Brief encouraging intro about reducing food waste
+- 3-5 meal ideas that use the stated ingredients
+- Tips for storage and prep
+
+IMPORTANT:
+- NEVER include allergies or avoid_ingredients in suggestions
+- Consider kids' ages for portion sizes{feedback_instructions}"""
+
+            leftover_user = f"""The user wants to use up leftovers. They have: {prompt}
+
+Family context:
+- Kids ages: {ages if ages else "not specified"}
+- CRITICAL - Allergies to AVOID: {allergies if allergies else "none"}
+- Ingredients to avoid: {avoid_ingredients if avoid_ingredients else "none"}
+- Diet style: {diet_style if diet_style else "any"}
+
+Generate a creative plan to use these ingredients."""
+
+            messages = [
+                {"role": "system", "content": leftover_system},
+                {"role": "user", "content": leftover_user},
+            ]
+            model = choose_model("synthesis", "meal_planning", leftover_user)
+
+            full_text = ""
+            usage_data = None
+            async for token, usage in stream_llm_chat(model, messages, max_tokens=800, temperature=0.7):
+                if token:
+                    full_text += token
+                    yield (token, None)
+                if usage:
+                    usage_data = usage
+
+            yield ("", {
+                "text": full_text,
+                "usage": usage_data or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+                "cost_usd": (usage_data or {}).get("cost_usd", 0.0),
+                "meta": {
+                    "query": "leftover_planner",
+                    "filters": {},
+                    "recipes": [],
+                    "num_recipes_retrieved": 0,
+                    "leftover_intent": True,
+                    "synthesis_model": model,
+                    "streaming": True,
+                },
+            })
+            return
+
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a meal planning assistant.
 Generate a concise search query to find recipes based on the user's request and household preferences.
@@ -572,8 +690,13 @@ Generate a search query that:
         if recent_titles:
             variety_note = f"\n\nThe user recently saved these meal plans:\n{', '.join(recent_titles)}\n\nMake this meal plan DIFFERENT and fresh - suggest new dishes, different cuisines, or varied cooking methods."
 
+        # M2.3: Adjust plan scope based on duration
+        duration_instruction = ""
+        if plan_duration != 7:
+            duration_instruction = f"\nCreate a {plan_duration}-day meal plan (not the default 7 days)."
+
         synthesis_system = f"""You are a helpful meal planning assistant.
-Create a concise, family-friendly meal plan based on the retrieved recipes.
+Create a concise, family-friendly meal plan based on the retrieved recipes.{duration_instruction}
 Include:
 - Brief introduction
 - 3-5 meal suggestions with descriptions
@@ -629,7 +752,10 @@ Create a helpful meal plan response."""
         full_text = ""
         usage_data = None
 
-        async for token, usage in stream_llm_chat(model, messages, max_tokens=800, temperature=0.7):
+        # M2.3: Increase max_tokens for longer plans
+        synth_max_tokens = 1200 if plan_duration > 7 else 800
+
+        async for token, usage in stream_llm_chat(model, messages, max_tokens=synth_max_tokens, temperature=0.7):
             if token:
                 full_text += token
                 yield (token, None)
