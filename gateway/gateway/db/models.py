@@ -6,7 +6,9 @@ from .base import Base
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
-    apple_sub: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    apple_sub: Mapped[Optional[str]] = mapped_column(String(128), unique=True, nullable=True, index=True)
+    google_id: Mapped[Optional[str]] = mapped_column(String(128), unique=True, nullable=True, index=True)
+    email: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
     created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 class Household(Base):
