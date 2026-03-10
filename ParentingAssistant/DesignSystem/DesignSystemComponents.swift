@@ -901,7 +901,11 @@ struct DSFeedbackButtons: View {
             .disabled(isSubmitting)
 
             // Thumbs down button
-            Button(action: onThumbsDown) {
+            Button(action: {
+                onThumbsDown()
+                // M0.3: Record negative feedback for review prompt suppression
+                ReviewManager.shared.recordEvent(.negativeFeedback)
+            }) {
                 HStack(spacing: DS.Spacing.xs) {
                     Image(systemName: currentFeedback == .thumbsDown ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                         .font(.system(size: 16))

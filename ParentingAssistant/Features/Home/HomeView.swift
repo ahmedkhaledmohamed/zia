@@ -100,6 +100,8 @@ struct HomeView: View {
             .onAppear {
                 Analytics.capture("screen_viewed", properties: ["screen": "home"])
                 loadDashboard()
+                // M0.3: Check for review eligibility on calm home screen
+                ReviewManager.shared.requestReviewIfEligible()
             }
             .refreshable {
                 await refreshDashboard()
