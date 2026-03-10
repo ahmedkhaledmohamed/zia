@@ -74,7 +74,9 @@ class DailyBriefingAgent(BaseAgent):
 
         # Generate natural language briefing
         synthesis_result = self._synthesize_briefing(
-            user_id, profile, briefing_type, sections
+            user_id, profile, briefing_type, sections,
+            family_knowledge=context.get("family_knowledge", ""),
+            context=context,
         )
 
         return {
@@ -236,6 +238,8 @@ class DailyBriefingAgent(BaseAgent):
         profile: Dict[str, Any],
         briefing_type: str,
         sections: Dict[str, Any],
+        family_knowledge: str = "",
+        context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Generate natural language briefing from gathered data."""
 
@@ -264,7 +268,7 @@ class DailyBriefingAgent(BaseAgent):
 
         context_str = "\n\n".join(context_parts) if context_parts else "No plans saved yet."
 
-        lang_instruction = get_language_instruction(context)
+        lang_instruction = get_language_instruction(context or {})
         system_prompt = f"""You are a warm, friendly parenting assistant providing a {briefing_type} briefing.
 
 Keep it:
@@ -277,13 +281,19 @@ If there's no data for a section, give a gentle nudge to plan.
 Do NOT include any headers or bullet points in the summary - just natural flowing text.
 End with one actionable suggestion or encouragement.{lang_instruction}"""
 
+        # M4.1: Build family knowledge note
+        kg_note = ""
+        if family_knowledge:
+            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{family_knowledge}\n"
+
         user_prompt = f"""Today is {today}.
 
 Generate a {briefing_type} briefing based on this family's plans:
 
 {context_str}
 
-Write a brief, warm summary of their day ahead (or evening ahead if evening briefing)."""
+Write a brief, warm summary of their day ahead (or evening ahead if evening briefing).
+{kg_note}"""
 
         result = run_synthesis_routed(
             intent="briefing",

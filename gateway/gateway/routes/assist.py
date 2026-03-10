@@ -40,6 +40,7 @@ from gateway.store.conversations import (
     get_context_messages,
 )
 from gateway.services import analytics
+from gateway.services.knowledge_graph import extract_and_store as kg_extract_and_store
 
 try:
     import sentry_sdk as _sentry
@@ -324,6 +325,19 @@ async def assist_stream(
                     )
                 except Exception:
                     pass  # Don't fail if message persistence fails
+
+            # M4.1: Background knowledge graph extraction (fire-and-forget)
+            if final_text and inp.goal:
+                try:
+                    profile_data = context.get("profile", {})
+                    kg_extract_and_store(
+                        user_id=user_id,
+                        user_message=inp.goal,
+                        ai_response=final_text[:800],
+                        profile=profile_data,
+                    )
+                except Exception:
+                    pass  # Don't fail if knowledge extraction fails
 
             # Update router_instance token counts for metrics tracking
             if result:
