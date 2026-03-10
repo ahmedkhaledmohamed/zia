@@ -18,6 +18,15 @@ def get_current_user(authorization: str = Header(None)) -> int:
 
     try:
         payload = verify_jwt(token)
-        return int(payload["sub"])
+        user_id = int(payload["sub"])
+
+        # M0.2: Set Sentry user context for error attribution
+        try:
+            import sentry_sdk
+            sentry_sdk.set_user({"id": str(user_id)})
+        except Exception:
+            pass  # Sentry may not be initialized
+
+        return user_id
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"Invalid token: {str(e)}")

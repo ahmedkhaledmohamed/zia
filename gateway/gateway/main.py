@@ -25,6 +25,38 @@ logger = get_logger(__name__)
 # Setup OpenTelemetry tracing
 setup_tracing()
 
+# --- Sentry Error Tracking (M0.2) ---
+_sentry_dsn = os.getenv("SENTRY_DSN")
+if _sentry_dsn:
+    import sentry_sdk
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+
+    def _before_send(event, hint):
+        """Strip sensitive data from Sentry events."""
+        if "request" in event and "headers" in event["request"]:
+            headers = event["request"]["headers"]
+            if isinstance(headers, dict):
+                headers.pop("authorization", None)
+                headers.pop("Authorization", None)
+            elif isinstance(headers, list):
+                event["request"]["headers"] = [
+                    h for h in headers if h[0].lower() != "authorization"
+                ]
+        return event
+
+    sentry_sdk.init(
+        dsn=_sentry_dsn,
+        environment=os.getenv("SENTRY_ENVIRONMENT", "development"),
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.0")),
+        release="0.6.0",
+        integrations=[FastApiIntegration(), SqlalchemyIntegration()],
+        before_send=_before_send,
+    )
+    logger.info("sentry_initialized", environment=os.getenv("SENTRY_ENVIRONMENT", "development"))
+else:
+    logger.info("sentry_skipped", reason="SENTRY_DSN not set")
+
 app = FastAPI(title="Parenting Assistant API", version="0.6.0")
 
 # CORS configuration (Step 8)

@@ -40,6 +40,11 @@ from gateway.store.conversations import (
 )
 from gateway.services import analytics
 
+try:
+    import sentry_sdk as _sentry
+except ImportError:
+    _sentry = None
+
 router = APIRouter(tags=["assist"])
 
 # Load experiments at module level
@@ -205,6 +210,10 @@ async def assist_stream(
         "mode": inp.mode or "generic",
     })
 
+    # M0.2: Sentry breadcrumb for request start
+    if _sentry:
+        _sentry.add_breadcrumb(category="assist", message="AI request started", data={"mode": inp.mode or "generic"})
+
     async def event_gen():
         start = time.perf_counter()
         yield json.dumps({"event":"context","data":context})
@@ -288,6 +297,11 @@ async def assist_stream(
             # Error handling - emit error event
             import traceback
             traceback.print_exc()
+
+            # M0.2: Capture assist errors in Sentry
+            if _sentry:
+                _sentry.capture_exception(e)
+
             yield json.dumps({
                 "event":"error",
                 "data": str(e)

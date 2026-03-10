@@ -130,6 +130,19 @@ class ModelRouter:
             error_type = type(e).__name__
             llm_errors_total.labels(provider=provider, model=model, error_type=error_type).inc()
 
+            # M0.2: Capture LLM errors in Sentry with context
+            try:
+                import sentry_sdk
+                sentry_sdk.set_context("llm_request", {
+                    "provider": provider,
+                    "model": model,
+                    "phase": phase,
+                    "error_type": error_type,
+                })
+                sentry_sdk.capture_exception(e)
+            except Exception:
+                pass
+
             logger.error(
                 "llm_generate_error",
                 provider=provider,
