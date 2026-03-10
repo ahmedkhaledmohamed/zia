@@ -91,13 +91,19 @@ Guidelines:
         # Build knowledge string outside f-string to avoid backslash issue
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
+        # M4.1: Build family knowledge note
+        kg_note = ""
+        if context.get("family_knowledge"):
+            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
+
         synthesis_user = f"""User question: {prompt}
 
 Child ages: {child_ages if child_ages else "not specified"}
 
 Relevant knowledge from our database:
 {knowledge_str}
-Provide helpful parenting advice."""
+Provide helpful parenting advice.
+{kg_note}"""
 
         synthesis_result = run_synthesis_routed(
             intent="generic",
@@ -176,13 +182,19 @@ Guidelines:
 
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 
+        # M4.1: Build family knowledge note
+        kg_note = ""
+        if context.get("family_knowledge"):
+            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
+
         synthesis_user = f"""User question: {prompt}
 
 Child ages: {child_ages if child_ages else "not specified"}
 
 Relevant knowledge from our database:
 {knowledge_str}
-Provide helpful parenting advice."""
+Provide helpful parenting advice.
+{kg_note}"""
 
         messages = [
             {"role": "system", "content": synthesis_system},

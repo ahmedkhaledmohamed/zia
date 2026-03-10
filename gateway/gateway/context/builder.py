@@ -4,6 +4,7 @@ from gateway.db import models
 from gateway.store.profile import get_or_create_profile, query_memories
 from gateway.store.feedback import get_user_feedback_stats
 from gateway.services.time_context import get_time_context, interpret_temporal_reference
+from gateway.services.knowledge_graph import get_graph_context
 
 def build_context(
     db: Session,
@@ -182,6 +183,15 @@ def build_context(
         context["language"] = lang
     except Exception:
         context["language"] = "en"
+
+    # M4.1: Inject family knowledge graph context
+    try:
+        domain = domains[0] if domains else None
+        family_knowledge = get_graph_context(user_id, domain=domain, limit=15)
+        if family_knowledge:
+            context["family_knowledge"] = family_knowledge
+    except Exception:
+        pass  # Don't fail if knowledge graph loading fails
 
     # Legacy: Load household preferences for backwards compatibility
     h = (db.query(models.Household)

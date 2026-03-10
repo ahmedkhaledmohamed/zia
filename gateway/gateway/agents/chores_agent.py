@@ -144,6 +144,11 @@ Keep it practical, specific, and family-friendly.{lang_instruction}"""
         day_type = time_ctx.get("day_type", {})
         time_of_day_ctx = time_ctx.get("time_of_day", {})
 
+        # M4.1: Build family knowledge note
+        kg_note = ""
+        if context.get("family_knowledge"):
+            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
+
         synthesis_user = f"""User request: {prompt}
 
 Current time: {time_of_day_ctx.get('label', '')} ({time_of_day_ctx.get('description', '')})
@@ -158,7 +163,8 @@ Chore details:
 - Duration: ~{duration} minutes
 - Children ages: {child_ages if child_ages else "no children mentioned"}
 
-Create a helpful chore routine guide that fits their family.{feedback_instructions}"""
+Create a helpful chore routine guide that fits their family.{feedback_instructions}
+{kg_note}"""
 
         synthesis_result = run_synthesis_routed(
             intent="chores",
@@ -336,6 +342,11 @@ Keep it practical, specific, and family-friendly.{lang_instruction}"""
         day_type = time_ctx.get("day_type", {})
         time_of_day_ctx = time_ctx.get("time_of_day", {})
 
+        # M4.1: Build family knowledge note
+        kg_note = ""
+        if context.get("family_knowledge"):
+            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
+
         synthesis_user = f"""User request: {prompt}
 
 Current time: {time_of_day_ctx.get('label', '')} ({time_of_day_ctx.get('description', '')})
@@ -350,7 +361,8 @@ Chore details:
 - Duration: ~{duration} minutes
 - Children ages: {child_ages if child_ages else "no children mentioned"}
 
-Create a helpful chore routine guide that fits their family.{feedback_instructions}"""
+Create a helpful chore routine guide that fits their family.{feedback_instructions}
+{kg_note}"""
 
         messages = [
             {"role": "system", "content": synthesis_system},

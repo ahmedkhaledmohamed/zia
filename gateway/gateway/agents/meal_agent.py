@@ -363,6 +363,11 @@ IMPORTANT: {variety_emphasis}{lang_instruction}"""
             season = time_ctx.get("season", {})
             day_type = time_ctx.get("day_type", {})
 
+            # M4.1: Build family knowledge note
+            kg_note = ""
+            if context.get("family_knowledge"):
+                kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
+
             synthesis_user = f"""Today's date: {today}
 Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
 Day type: {day_type.get('day_label', '')}
@@ -391,7 +396,7 @@ IMPORTANT:
 2. Prefer liked meals and avoid disliked meals
 3. Consider kids' ages for portion sizes and complexity
 4. Adapt suggestions based on time context (quick meals for dinner time, elaborate for weekends){variety_note}{feedback_instructions}
-
+{kg_note}
 Create a helpful meal plan response."""
 
             # M2.3: Increase max_tokens for longer plans
@@ -715,6 +720,11 @@ IMPORTANT: Make sure this meal plan is fresh and different from the user's recen
         season = time_ctx.get("season", {})
         day_type = time_ctx.get("day_type", {})
 
+        # M4.1: Build family knowledge note
+        kg_note = ""
+        if context.get("family_knowledge"):
+            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
+
         synthesis_user = f"""Today's date: {today}
 Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
 Day type: {day_type.get('day_label', '')}
@@ -743,7 +753,7 @@ IMPORTANT:
 2. Prefer liked meals and avoid disliked meals
 3. Consider kids' ages for portion sizes and complexity
 4. Adapt suggestions based on time context (quick meals for dinner time, elaborate for weekends){variety_note}{feedback_instructions}
-
+{kg_note}
 Create a helpful meal plan response."""
 
         messages = [
