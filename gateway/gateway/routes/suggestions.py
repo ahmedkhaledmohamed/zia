@@ -35,6 +35,10 @@ class SuggestionResponse(BaseModel):
     deep_link: str
     priority: int
     context: dict
+    # M4.2: New fields for Proactive AI v2
+    context_reason: str = ""
+    relevance_score: float = 0.0
+    card_variant: str = "action"
 
 
 class SuggestionsListResponse(BaseModel):
@@ -54,6 +58,8 @@ async def get_suggestions(
     user_id: int = Depends(get_current_user),
     timezone: Optional[str] = Query(None, description="User's timezone (e.g., America/New_York)"),
     limit: int = Query(3, ge=1, le=5, description="Maximum number of suggestions"),
+    calendar_context: Optional[str] = Query(None, description="M4.2: JSON array of calendar events"),
+    strategy: Optional[str] = Query(None, description="M4.2: Suggestion strategy (aggressive/conservative/control)"),
 ):
     """
     Get proactive suggestions for the authenticated user.
@@ -63,8 +69,10 @@ async def get_suggestions(
     - User's profile and preferences
     - Recent artifacts (meal plans, routines, chores)
     - Historical patterns
+    - Family knowledge graph (M4.2)
+    - Usage patterns and calendar events (M4.2)
 
-    Suggestions are sorted by priority (highest first).
+    Suggestions are ranked by relevance score (highest first).
     Dismissed suggestions are filtered out for 7 days.
     """
     suggestions = generate_suggestions(
@@ -72,7 +80,19 @@ async def get_suggestions(
         timezone=timezone,
         limit=limit,
         db=db,
+        calendar_context=calendar_context,
+        strategy=strategy,
     )
+
+    # M4.2: Track suggestion_shown events
+    for s in suggestions:
+        analytics.capture(user_id, "suggestion_shown", {
+            "suggestion_id": s.get("id"),
+            "suggestion_type": s.get("type"),
+            "relevance_score": s.get("relevance_score", 0),
+            "strategy": strategy or "default",
+            "placement": "home",
+        })
 
     return SuggestionsListResponse(
         suggestions=[SuggestionResponse(**s) for s in suggestions],

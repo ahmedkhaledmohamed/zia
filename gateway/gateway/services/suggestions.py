@@ -1,5 +1,5 @@
 """
-Proactive Suggestions Engine - Step 45 + Step 3 Enhancements
+Proactive Suggestions Engine - Step 45 + Step 3 + M4.2 Proactive AI v2
 
 Generates intelligent, contextual suggestions BEFORE the user asks.
 Surfaces relevant actions based on:
@@ -7,7 +7,18 @@ Surfaces relevant actions based on:
 - User profile and preferences
 - Existing artifacts (meal plans, routines, chores)
 - Historical patterns and memories
+- Family knowledge graph (M4.1) — preferences, schedules, patterns
+- Usage patterns — meal variety, frequency
+- Calendar context — birthdays, recurring events
 - Dismissed suggestions are filtered out for 7 days
+
+M4.2 additions:
+- RelevanceScorer for multi-signal scoring
+- Knowledge graph integration for personalized suggestions
+- Usage pattern analysis (pasta overload, etc.)
+- Calendar awareness
+- context_reason field explaining why a suggestion was chosen
+- suggestion_strategy for A/B testing
 """
 
 import os
@@ -21,6 +32,12 @@ from sqlalchemy import text
 from gateway.services.time_context import get_time_context
 from gateway.store.profile import get_or_create_profile, query_memories
 from gateway.store.artifacts import list_artifacts
+from gateway.services.relevance_scorer import (
+    RelevanceScorer,
+    analyze_meal_patterns,
+    parse_calendar_context,
+)
+from gateway.services.knowledge_graph import get_graph_context
 
 
 # Suggestion types with icons and colors
@@ -59,6 +76,27 @@ SUGGESTION_TYPES = {
         "icon": "refrigerator.fill",
         "color": "#14B8A6",  # Teal
         "action_label": "Check Pantry",
+    },
+    # M4.2: New context-aware suggestion types
+    "quick_dinner": {
+        "icon": "bolt.fill",
+        "color": "#F97316",  # Orange
+        "action_label": "Quick Dinner",
+    },
+    "variety_nudge": {
+        "icon": "arrow.triangle.2.circlepath",
+        "color": "#8B5CF6",  # Purple
+        "action_label": "Try Something New",
+    },
+    "milestone_routine": {
+        "icon": "star.fill",
+        "color": "#EAB308",  # Yellow
+        "action_label": "Update Routine",
+    },
+    "knowledge_personalized": {
+        "icon": "sparkles",
+        "color": "#EC4899",  # Pink
+        "action_label": "Try This",
     },
 }
 
@@ -140,14 +178,21 @@ def generate_suggestions(
     timezone: Optional[str] = None,
     limit: int = 3,
     db: Optional[Session] = None,
+    calendar_context: Optional[str] = None,
+    strategy: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Generate proactive suggestions for a user based on context.
+
+    M4.2: Enhanced with knowledge graph, usage patterns, calendar awareness,
+    and relevance scoring.
 
     Args:
         user_id: User ID to generate suggestions for
         timezone: User's timezone (defaults to America/New_York)
         limit: Maximum number of suggestions to return
+        calendar_context: Optional JSON string of calendar events
+        strategy: Optional suggestion strategy ("aggressive", "conservative", "control")
 
     Returns:
         List of suggestion dictionaries with:
@@ -160,6 +205,9 @@ def generate_suggestions(
         - deep_link: str (navigation path)
         - priority: int (1-10, higher = more urgent)
         - context: dict (additional data for the action)
+        - context_reason: str (why this suggestion was chosen)
+        - relevance_score: float (0-1, relevance score)
+        - card_variant: str ("action", "info", "quick_win")
     """
     suggestions = []
 
@@ -168,6 +216,9 @@ def generate_suggestions(
     household = profile.get("household") or {}
     schedule = profile.get("schedule") or {}
     preferences = profile.get("preferences") or {}
+
+    # M4.2: Read suggestion strategy from preferences or parameter
+    user_strategy = strategy or preferences.get("suggestion_strategy", "conservative")
 
     # Use profile timezone if available
     user_tz = timezone or preferences.get("timezone") or "America/New_York"
@@ -193,6 +244,26 @@ def generate_suggestions(
         memories = query_memories(user_id, limit=20)
     except Exception:
         memories = []
+
+    # M4.2: Fetch knowledge graph facts for personalization
+    kg_facts = []
+    try:
+        kg_memories = query_memories(
+            user_id,
+            kinds=["kg_preference", "kg_schedule", "kg_history", "kg_pattern"],
+            key_prefix="kg/",
+            include_expired=False,
+            limit=20,
+        )
+        kg_facts = kg_memories
+    except Exception:
+        pass
+
+    # M4.2: Analyze meal patterns for variety suggestions
+    meal_patterns = analyze_meal_patterns(recent_meals)
+
+    # M4.2: Parse calendar context
+    calendar_events = parse_calendar_context(calendar_context)
 
     # Extract kids info for age-appropriate suggestions
     kids = household.get("kids") or []
@@ -364,10 +435,114 @@ def generate_suggestions(
             context={"prompt": "Suggest meals based on our preferences"},
         ))
 
-    # Sort by priority (highest first) and limit
-    suggestions.sort(key=lambda x: x["priority"], reverse=True)
+    # ===== M4.2: KNOWLEDGE GRAPH-BASED SUGGESTIONS =====
 
-    # Remove duplicates by type, keeping highest priority
+    # Schedule-aware suggestions (e.g., "Thursday soccer → quick dinner")
+    for fact in kg_facts:
+        val = fact.get("value", {})
+        if not isinstance(val, dict) or val.get("category") != "schedule":
+            continue
+        fact_text = f"{val.get('subject', '')} {val.get('predicate', '')} {val.get('object', '')}".lower()
+        # Check if fact mentions today's day
+        if day_of_week.lower() in fact_text:
+            activity_keywords = ["soccer", "practice", "game", "class", "lesson",
+                                 "swim", "dance", "gymnastics", "karate", "baseball",
+                                 "basketball", "football", "hockey", "tennis"]
+            for kw in activity_keywords:
+                if kw in fact_text:
+                    activity_name = kw.capitalize()
+                    suggestions.append(_create_suggestion(
+                        type="quick_dinner",
+                        title=f"{day_of_week} Quick Dinner",
+                        description=f"It's {activity_name} day — here's a 20-minute dinner idea",
+                        priority=9,
+                        deep_link="meals",
+                        context={"prompt": f"Quick 20-minute dinner idea for {activity_name} night"},
+                        card_variant="action",
+                    ))
+                    break
+
+    # Preference-based personalized suggestions
+    for fact in kg_facts:
+        val = fact.get("value", {})
+        if not isinstance(val, dict) or val.get("category") != "preference":
+            continue
+        subject = val.get("subject", "")
+        obj = val.get("object", "")
+        if subject and obj and "love" in val.get("predicate", "").lower():
+            suggestions.append(_create_suggestion(
+                type="knowledge_personalized",
+                title=f"Inspired by {subject}",
+                description=f"{subject} loves {obj} — want to plan something special?",
+                priority=5,
+                deep_link="chat",
+                context={"prompt": f"Plan something fun involving {obj} for {subject}"},
+                card_variant="info",
+            ))
+            break  # Only one personalized suggestion
+
+    # ===== M4.2: USAGE PATTERN SUGGESTIONS =====
+
+    if meal_patterns:
+        max_category = max(meal_patterns, key=meal_patterns.get) if meal_patterns else None
+        max_count = meal_patterns.get(max_category, 0) if max_category else 0
+        if max_count >= 3:
+            suggestions.append(_create_suggestion(
+                type="variety_nudge",
+                title="Time for Something Different?",
+                description=f"You've had {max_category} {max_count} times this week — how about trying something new?",
+                priority=7,
+                deep_link="meals",
+                context={"prompt": f"Suggest dinner ideas that are NOT {max_category}"},
+                card_variant="action",
+            ))
+
+    # ===== M4.2: CALENDAR SUGGESTIONS =====
+
+    if calendar_events:
+        now = datetime.now()
+        for event in calendar_events:
+            event_type = event.get("type", "")
+            event_title = event.get("title", "")
+            event_date_str = event.get("date", "")
+            try:
+                event_date = datetime.fromisoformat(event_date_str.replace("Z", "+00:00")).replace(tzinfo=None)
+                days_until = (event_date - now).days
+            except (ValueError, TypeError):
+                continue
+
+            if event_type == "birthday" and 0 < days_until <= 30:
+                name = event_title.replace("'s Birthday", "").replace(" Birthday", "")
+                suggestions.append(_create_suggestion(
+                    type="milestone_routine",
+                    title=f"{name}'s Birthday Coming Up",
+                    description=f"{name} turns a year older in {days_until} days — time to update their routine?",
+                    priority=6,
+                    deep_link="routines",
+                    context={"prompt": f"Help me update routines for {name} who is about to have a birthday"},
+                    card_variant="info",
+                ))
+
+    # ===== M4.2: RELEVANCE SCORING =====
+
+    scorer = RelevanceScorer(
+        knowledge_facts=kg_facts,
+        time_ctx=time_ctx,
+        meal_patterns=meal_patterns,
+        calendar_events=calendar_events,
+    )
+
+    # Score all suggestions
+    for s in suggestions:
+        s["relevance_score"] = scorer.score(s)
+        s["context_reason"] = scorer.get_context_reason(s)
+        if "card_variant" not in s:
+            s["card_variant"] = "action"
+
+    # Sort by relevance_score (primary) then priority (secondary)
+    suggestions.sort(key=lambda x: (x.get("relevance_score", 0), x["priority"]), reverse=True)
+
+    # Remove duplicates by type, keeping highest scored
     seen_types = set()
     unique_suggestions = []
     for s in suggestions:
@@ -380,7 +555,20 @@ def generate_suggestions(
         dismissed = get_dismissed_suggestions(db, user_id)
         unique_suggestions = [s for s in unique_suggestions if s["id"] not in dismissed]
 
-    return unique_suggestions[:limit]
+    # M4.2: Apply strategy-based limit
+    effective_limit = limit
+    if user_strategy == "aggressive":
+        effective_limit = min(limit + 2, 5)
+    elif user_strategy == "control":
+        effective_limit = min(limit, 2)
+
+    # Clean up internal fields before returning
+    result = unique_suggestions[:effective_limit]
+    for s in result:
+        s.pop("_pattern_trigger", None)
+        s.pop("_calendar_trigger", None)
+
+    return result
 
 
 def _create_suggestion(
@@ -391,9 +579,12 @@ def _create_suggestion(
     deep_link: str,
     context: Optional[Dict[str, Any]] = None,
     suggestion_id: Optional[str] = None,
+    card_variant: str = "action",
 ) -> Dict[str, Any]:
     """
     Create a suggestion dictionary with all required fields.
+
+    M4.2: Added context_reason, relevance_score, and card_variant fields.
     """
     type_info = SUGGESTION_TYPES.get(type, SUGGESTION_TYPES["meal_plan"])
 
@@ -414,6 +605,10 @@ def _create_suggestion(
         "deep_link": deep_link,
         "priority": priority,
         "context": context or {},
+        # M4.2: New fields (populated by RelevanceScorer after creation)
+        "context_reason": "",
+        "relevance_score": 0.0,
+        "card_variant": card_variant,
     }
 
 
