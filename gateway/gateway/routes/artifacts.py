@@ -167,3 +167,48 @@ def api_delete_artifact(
     analytics.capture(user_id, "artifact_deleted", {
         "artifact_type": existing["artifact_type"] if existing else "unknown",
     })
+
+
+# --- M3.3: Share-formatted text for artifacts ---
+
+class ShareTextResponse(BaseModel):
+    """Formatted share text for an artifact."""
+    artifact_id: int
+    artifact_type: str
+    share_text: str
+    footer: str
+
+
+@router.get("/artifacts/{artifact_id}/share", response_model=ShareTextResponse)
+def api_get_share_text(
+    artifact_id: int,
+    user_id: int = Depends(get_current_user),
+):
+    """Get pre-formatted share text for an artifact.
+
+    Returns plain text formatted for sharing via iMessage, WhatsApp, etc.
+    Includes a 'Powered by Zia' footer with download link.
+    """
+    from gateway.services.share_formatter import format_artifact_for_share
+
+    artifact = get_artifact(artifact_id, user_id)
+    if not artifact:
+        raise HTTPException(status_code=404, detail="Artifact not found or access denied")
+
+    share_text = format_artifact_for_share(
+        artifact_type=artifact["artifact_type"],
+        title=artifact["title"],
+        payload=artifact["payload"],
+    )
+
+    analytics.capture(user_id, "share_tapped", {
+        "content_type": artifact["artifact_type"],
+        "artifact_id": artifact_id,
+    })
+
+    return ShareTextResponse(
+        artifact_id=artifact_id,
+        artifact_type=artifact["artifact_type"],
+        share_text=share_text,
+        footer="Planned with Zia — zia-app.com",
+    )
