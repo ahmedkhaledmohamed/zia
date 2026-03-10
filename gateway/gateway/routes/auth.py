@@ -6,6 +6,7 @@ import jwt as jwt_lib
 from gateway.db.session import SessionLocal
 from gateway.db.models import User
 from gateway.auth.apple_verify import verify_apple_identity_token
+from gateway.auth.google_verify import verify_google_id_token
 from gateway.auth.jwt_service import mint_jwt, verify_jwt, decode_jwt_without_verification
 from gateway.rate_limit import rate_limiter
 from gateway.services import analytics
@@ -71,6 +72,67 @@ def sign_in_with_apple(inp: AppleSignInIn, request: Request, db: Session = Depen
     if is_new:
         analytics.capture(user.id, "user_signed_up", {"method": "apple"})
     analytics.capture(user.id, "user_signed_in", {"method": "apple"})
+
+    return AuthOut(user_id=user.id, jwt=token)
+
+
+class GoogleSignInIn(BaseModel):
+    id_token: str
+
+
+@router.post("/auth/google", response_model=AuthOut, dependencies=[Depends(rate_limiter)])
+def sign_in_with_google(inp: GoogleSignInIn, request: Request, db: Session = Depends(get_db)):
+    """
+    Sign in or sign up with Google ID token.
+
+    Verifies the Google identity token, creates user if doesn't exist,
+    and returns our own JWT for subsequent API calls.
+
+    Matching logic:
+    1. Match by google_id (returning Google user)
+    2. Match by email (existing Apple user linking Google)
+    3. Create new user
+    """
+    try:
+        google_info = verify_google_id_token(inp.id_token)
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Google verification failed: {str(e)}")
+
+    google_sub = google_info["sub"]
+    email = google_info.get("email", "")
+
+    # Try to find existing user by google_id
+    user = db.query(User).filter_by(google_id=google_sub).first()
+    is_new = False
+
+    if not user and email:
+        # Try to find by email (cross-platform linking)
+        user = db.query(User).filter(User.email == email).first()
+        if user and not user.google_id:
+            # Link Google to existing account
+            user.google_id = google_sub
+            db.commit()
+
+    if not user:
+        # Create new user
+        is_new = True
+        user = User(google_id=google_sub, email=email)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    # Mint JWT
+    token = mint_jwt(user.id)
+
+    # Analytics
+    app_version = request.headers.get("X-App-Version")
+    analytics.identify(user.id, {
+        "platform": "android",
+        "app_version": app_version,
+    })
+    if is_new:
+        analytics.capture(user.id, "user_signed_up", {"method": "google"})
+    analytics.capture(user.id, "user_signed_in", {"method": "google"})
 
     return AuthOut(user_id=user.id, jwt=token)
 
