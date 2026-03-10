@@ -551,6 +551,24 @@ struct MealPlannerView: View {
                 WidgetDataStore.write(mealData, forKey: WidgetDataKey.mealData)
                 WidgetCenter.shared.reloadTimelines(ofKind: "TodaysDinner")
 
+                // M1.2: Store dinner info for content-aware notifications
+                let dinnerName = meals.first?.title ?? title
+                UserDefaults.standard.set(dinnerName, forKey: "todaysDinnerName")
+                UserDefaults.standard.set(nil, forKey: "todaysDinnerPrepTime")
+
+                // Re-schedule dinner reminder with meal name if reminder is enabled
+                if mealReminderEnabled {
+                    let calendar = Calendar.current
+                    let hour = calendar.component(.hour, from: mealReminderTime)
+                    let minute = calendar.component(.minute, from: mealReminderTime)
+                    NotificationManager.shared.scheduleDinnerReminder(
+                        hour: hour,
+                        minute: minute,
+                        mealName: dinnerName,
+                        prepTime: nil
+                    )
+                }
+
                 // Clear success message after 3 seconds
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     saveSuccessMessage = nil
@@ -582,12 +600,14 @@ struct MealPlannerView: View {
                 let hour = calendar.component(.hour, from: mealReminderTime)
                 let minute = calendar.component(.minute, from: mealReminderTime)
 
-                // Schedule meal reminder at user-selected time on weekdays
-                notificationManager.scheduleMealReminder(
+                // M1.2: Schedule content-aware dinner reminder with meal name
+                let dinnerName = UserDefaults.standard.string(forKey: "todaysDinnerName")
+                let prepTime = UserDefaults.standard.string(forKey: "todaysDinnerPrepTime")
+                notificationManager.scheduleDinnerReminder(
                     hour: hour,
                     minute: minute,
-                    title: "Start Dinner Prep",
-                    body: "Time to start preparing tonight's dinner."
+                    mealName: dinnerName,
+                    prepTime: prepTime
                 )
 
                 // Format time for display

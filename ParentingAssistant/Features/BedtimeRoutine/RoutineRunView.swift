@@ -205,6 +205,7 @@ struct RoutineRunView: View {
         ReviewManager.shared.recordRoutineCompleted()
 
         // M1.1: Update streak widget after routine completion
+        // M1.2: Schedule streak-aware notifications
         Task {
             try? await runClient.fetchStats()
             if let stats = runClient.stats {
@@ -215,6 +216,12 @@ struct RoutineRunView: View {
                 )
                 WidgetDataStore.write(streakData, forKey: WidgetDataKey.streakData)
                 WidgetCenter.shared.reloadTimelines(ofKind: "RoutineStreak")
+
+                // M1.2: Schedule streak protection for tomorrow
+                NotificationManager.shared.scheduleStreakProtection(
+                    routineTime: Date(), // Use current time as the routine time baseline
+                    currentStreak: stats.currentStreak
+                )
             }
         }
 

@@ -103,6 +103,9 @@ struct HomeView: View {
                 loadDashboard()
                 // M0.3: Check for review eligibility on calm home screen
                 ReviewManager.shared.requestReviewIfEligible()
+                // M1.2: Register notification categories and cancel streak protection (user is active)
+                NotificationManager.shared.setupCategories()
+                NotificationManager.shared.cancelStreakProtection()
             }
             .refreshable {
                 await refreshDashboard()

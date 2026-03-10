@@ -206,13 +206,14 @@ struct NotificationSettingsView: View {
                             Text("Sunday Planning Reminder")
                         }
                     }
-                    .onChange(of: weeklyPlanningEnabled) { _, _ in
+                    .onChange(of: weeklyPlanningEnabled) { _, newValue in
+                        updateWeeklyPlanning(enabled: newValue)
                         syncPreferencesToBackend()
                     }
                 } header: {
                     Text("Weekly")
                 } footer: {
-                    Text("Get a reminder on Sunday evening to plan the week ahead.")
+                    Text("Get a reminder on Sunday at 10am to plan the week's meals.")
                 }
 
                 // Push notification status section
@@ -338,6 +339,14 @@ struct NotificationSettingsView: View {
             )
         } else {
             notificationManager.cancelChoreReminder()
+        }
+    }
+
+    private func updateWeeklyPlanning(enabled: Bool) {
+        if enabled {
+            notificationManager.scheduleWeeklyPlanning(lastWeekCount: 0)
+        } else {
+            notificationManager.cancelWeeklyPlanning()
         }
     }
 
