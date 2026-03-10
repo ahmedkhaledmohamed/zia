@@ -141,9 +141,55 @@ def upsert_chunk(
         """, (doc_id, chunk_id, text, json.dumps(meta), emb))
 
 
+def _slugify(title: str) -> str:
+    """Create a stable slug from recipe title for doc_id."""
+    import re
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+
+
+def _build_embedding_text(recipe: dict) -> str:
+    """
+    Build rich embedding text from recipe fields.
+
+    Includes title, cuisine, description, times, ingredients, tags, and
+    dietary notes to give the embedding model more semantic signal.
+    """
+    parts = [recipe.get("title", "")]
+
+    cuisine = recipe.get("cuisine")
+    if cuisine:
+        parts.append(f"Cuisine: {cuisine}")
+
+    description = recipe.get("description")
+    if description:
+        parts.append(description)
+
+    prep = recipe.get("prep_time")
+    cook = recipe.get("cook_time")
+    if prep or cook:
+        parts.append(f"Prep: {prep or 'N/A'}, Cook: {cook or 'N/A'}")
+
+    ingredients = recipe.get("ingredients", [])
+    if ingredients:
+        parts.append("Ingredients:\n" + "\n".join(ingredients))
+
+    tags = recipe.get("tags", [])
+    if tags:
+        parts.append("Tags: " + ", ".join(tags))
+
+    dietary = recipe.get("dietary_notes")
+    if dietary:
+        parts.append(f"Dietary: {dietary}")
+
+    return "\n".join(parts)
+
+
 def ingest_recipes_json(conn, json_path: str) -> int:
     """
     Ingest recipes from JSON file with structured ingredient data.
+
+    Uses richer embedding text for better retrieval and slugified titles
+    for stable, idempotent doc_ids.
 
     Args:
         conn: Database connection
@@ -157,13 +203,13 @@ def ingest_recipes_json(conn, json_path: str) -> int:
 
     count = 0
     for recipe in recipes:
-        recipe_id = recipe.get("id", "unknown")
+        recipe_id = recipe.get("id", _slugify(recipe.get("title", "unknown")))
         title = recipe.get("title", "Untitled Recipe")
         ingredients = recipe.get("ingredients", [])
         tags = recipe.get("tags", [])
 
-        # Create document text (title + ingredients for embedding)
-        text = f"{title}\nIngredients: {', '.join(ingredients)}"
+        # Build rich embedding text
+        text = _build_embedding_text(recipe)
 
         # Metadata includes structured data
         meta = {
@@ -173,14 +219,20 @@ def ingest_recipes_json(conn, json_path: str) -> int:
             "tags": tags,
             "recipe_id": recipe_id,
             "source_path": json_path,
-            "version": 1
+            "version": 2
         }
+
+        # Include optional expanded fields in metadata
+        for field in ("cuisine", "description", "prep_time", "cook_time",
+                      "servings", "dietary_notes", "difficulty"):
+            if field in recipe:
+                meta[field] = recipe[field]
 
         # Embed the recipe text
         emb = embed_texts([text])[0]
 
-        # Store as single chunk with full metadata
-        doc_id = f"recipe-{recipe_id}"
+        # Store as single chunk — use slugified title for stable doc_id
+        doc_id = f"recipe-{_slugify(title)}"
         upsert_chunk(conn, doc_id, 0, text, meta, emb)
         count += 1
 
@@ -230,8 +282,10 @@ def main():
     Main ingestion entry point.
 
     Discovers files in INGEST_SRC and ingests them.
+    Supports RECIPE_SOURCE env var: "seed", "expanded", or "all" (default).
     """
     src = os.getenv("INGEST_SRC", "gateway/data/seed")
+    recipe_source = os.getenv("RECIPE_SOURCE", "all").lower()
     paths = []
 
     # Discover markdown/PDF/text files
@@ -243,15 +297,26 @@ def main():
 
     total = 0
 
-    # First, ingest recipes JSON if it exists
-    recipes_path = "gateway/data/recipes_seed.json"
-    if os.path.exists(recipes_path):
+    # Determine which recipe files to ingest
+    recipe_files = []
+    seed_path = "gateway/data/recipes_seed.json"
+    expanded_path = "gateway/data/recipes_expanded.json"
+
+    if recipe_source in ("seed", "all"):
+        if os.path.exists(seed_path):
+            recipe_files.append(seed_path)
+    if recipe_source in ("expanded", "all"):
+        if os.path.exists(expanded_path):
+            recipe_files.append(expanded_path)
+
+    # Ingest recipe files
+    for rpath in recipe_files:
         try:
-            n = ingest_recipes_json(conn, recipes_path)
-            print(f"[ingest] {recipes_path} -> {n} recipes")
+            n = ingest_recipes_json(conn, rpath)
+            print(f"[ingest] {rpath} -> {n} recipes")
             total += n
         except Exception as e:
-            print(f"[ingest][ERROR] {recipes_path}: {e}")
+            print(f"[ingest][ERROR] {rpath}: {e}")
 
     # Then ingest markdown/PDF files
     if paths:
