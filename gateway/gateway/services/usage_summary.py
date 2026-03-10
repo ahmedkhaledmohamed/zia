@@ -7,6 +7,7 @@ This module provides functions to aggregate user usage data including:
 - Time-based filtering
 - Tier information (informational only, not enforced)
 """
+import os
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
@@ -62,6 +63,35 @@ USAGE_TIERS = {
 
 # Default tier for all users
 DEFAULT_TIER = "free"
+
+
+# --- M2.4: Founder tier slot tracking ---
+
+FOUNDER_LIMIT = int(os.getenv("FOUNDER_LIMIT", "100"))
+
+
+def get_founder_count() -> int:
+    """Count users with tier = 'founder' in user_profiles."""
+    try:
+        from gateway.store.profile import conn
+        with conn().cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) FROM user_profiles WHERE preferences->>'tier' = 'founder'"
+            )
+            row = cur.fetchone()
+            return row[0] if row else 0
+    except Exception:
+        return 0
+
+
+def is_founder_available() -> bool:
+    """Return True if founder slots are still available."""
+    return get_founder_count() < FOUNDER_LIMIT
+
+
+def get_founder_slots_remaining() -> int:
+    """Return number of founder slots remaining."""
+    return max(0, FOUNDER_LIMIT - get_founder_count())
 
 
 def get_user_tier(user_id: int, db: Session = None) -> str:

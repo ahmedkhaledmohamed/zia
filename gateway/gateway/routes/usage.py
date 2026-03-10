@@ -21,7 +21,10 @@ from gateway.services.usage_summary import (
     get_all_users_usage_summary,
     get_user_tier,
     USAGE_TIERS,
-    DEFAULT_TIER
+    DEFAULT_TIER,
+    is_founder_available,
+    get_founder_slots_remaining,
+    FOUNDER_LIMIT,
 )
 from gateway.usage_limits import check_weekly_quota
 from gateway.observability.logging import get_logger
@@ -190,6 +193,25 @@ async def get_tier_info(
     except Exception as e:
         logger.error(f"Error getting tier info for user {user_id}: {e}")
         raise HTTPException(status_code=500, detail="Failed to retrieve tier information")
+
+
+@router.get("/founder-status")
+async def get_founder_status():
+    """
+    Get founder tier availability (M2.4).
+
+    No auth required — used by paywall UI and marketing pages.
+
+    Returns:
+        available: Whether founder slots are still open
+        slots_remaining: How many spots are left
+        total_slots: Total founder slots (default 100)
+    """
+    return {
+        "available": is_founder_available(),
+        "slots_remaining": get_founder_slots_remaining(),
+        "total_slots": FOUNDER_LIMIT,
+    }
 
 
 @router.get("/users/{user_id}/usage")
