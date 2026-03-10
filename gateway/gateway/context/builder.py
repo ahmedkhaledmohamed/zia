@@ -5,6 +5,7 @@ from gateway.store.profile import get_or_create_profile, query_memories
 from gateway.store.feedback import get_user_feedback_stats
 from gateway.services.time_context import get_time_context, interpret_temporal_reference
 from gateway.services.knowledge_graph import get_graph_context
+from gateway.context.cross_domain import build_cross_domain_context
 
 def build_context(
     db: Session,
@@ -192,6 +193,18 @@ def build_context(
             context["family_knowledge"] = family_knowledge
     except Exception:
         pass  # Don't fail if knowledge graph loading fails
+
+    # M4.3: Build cross-domain context for agent awareness
+    try:
+        cross_domain = build_cross_domain_context(
+            user_id=user_id,
+            profile=context.get("profile", {}),
+            time_ctx=context.get("time"),
+        )
+        if cross_domain.get("cross_domain_prompt"):
+            context["cross_domain"] = cross_domain
+    except Exception:
+        pass  # Don't fail if cross-domain context fails
 
     # Legacy: Load household preferences for backwards compatibility
     h = (db.query(models.Household)

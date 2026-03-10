@@ -532,6 +532,12 @@ IMPORTANT: {variety_emphasis}{lang_instruction}"""
             if context.get("family_knowledge"):
                 kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
 
+            # M4.3: Build cross-domain context note
+            cd_note = ""
+            cd = context.get("cross_domain", {})
+            if cd.get("cross_domain_prompt"):
+                cd_note = f"\nCROSS-DOMAIN CONTEXT (meal timing and chore data that affects routines):\n{cd['cross_domain_prompt']}\n"
+
             synthesis_user = f"""Today's date: {today}
 Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
 Day type: {day_type.get('day_label', '')}
@@ -561,7 +567,7 @@ IMPORTANT:
 3. Prefer soothing activities that have worked before
 4. AVOID known trigger activities or dislikes
 5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){variety_note}{feedback_instructions}
-{kg_note}
+{kg_note}{cd_note}
 Create a helpful routine guide."""
 
             synthesis_result = run_synthesis_routed(
@@ -773,6 +779,12 @@ Keep it age-appropriate, calm, and screen-free.{lang_instruction}"""
         if context.get("family_knowledge"):
             kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
 
+        # M4.3: Build cross-domain context note
+        _cd = ""
+        cross_domain = context.get("cross_domain", {})
+        if cross_domain.get("cross_domain_prompt"):
+            _cd = f"\nCROSS-DOMAIN CONTEXT (meal timing and chore data that affects routines):\n{cross_domain['cross_domain_prompt']}\n"
+
         synthesis_user = f"""Today's date: {today}
 Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
 Day type: {day_type.get('day_label', '')}
@@ -802,7 +814,7 @@ IMPORTANT:
 3. Prefer soothing activities that have worked before
 4. AVOID known trigger activities or dislikes
 5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){feedback_instructions}
-{kg_note}
+{kg_note}{_cd}
 Create a helpful routine guide."""
 
         messages = [
