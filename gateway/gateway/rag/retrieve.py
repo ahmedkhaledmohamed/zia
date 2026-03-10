@@ -64,10 +64,86 @@ def search_by_embedding(
     ]
 
 
+def _filter_excluded_ingredients(
+    results: list[dict],
+    exclude_ingredients: list[str] | None = None,
+) -> list[dict]:
+    """
+    Filter out recipes containing any of the excluded ingredients.
+
+    Checks both the content text and the metadata ingredients list.
+    """
+    if not exclude_ingredients:
+        return results
+
+    excluded_lower = [e.lower() for e in exclude_ingredients]
+    filtered = []
+    for r in results:
+        content_lower = r.get("content", "").lower()
+        meta_ingredients = [
+            i.lower() for i in r.get("meta", {}).get("ingredients", [])
+        ]
+        has_excluded = False
+        for exc in excluded_lower:
+            if exc in content_lower:
+                has_excluded = True
+                break
+            if any(exc in ing for ing in meta_ingredients):
+                has_excluded = True
+                break
+        if not has_excluded:
+            filtered.append(r)
+    return filtered
+
+
+def _ensure_cuisine_diversity(
+    results: list[dict],
+    max_per_cuisine: int = 2,
+) -> list[dict]:
+    """
+    Ensure no more than max_per_cuisine results from the same cuisine.
+
+    Replaces extras with the next-best result from a different cuisine.
+    """
+    cuisine_counts: dict[str, int] = {}
+    diverse: list[dict] = []
+    overflow: list[dict] = []
+
+    for r in results:
+        cuisine = r.get("meta", {}).get("cuisine", "unknown")
+        count = cuisine_counts.get(cuisine, 0)
+        if count < max_per_cuisine:
+            diverse.append(r)
+            cuisine_counts[cuisine] = count + 1
+        else:
+            overflow.append(r)
+
+    return diverse
+
+
 # Backward compatibility functions for existing code
-def search_recipes(query_emb: list[float], k: int = 5) -> list[dict]:
-    """Search for recipes using vector similarity."""
-    return search_by_embedding(query_emb, k=k, domain="meal_planning")
+def search_recipes(
+    query_emb: list[float],
+    k: int = 5,
+    exclude_ingredients: list[str] | None = None,
+) -> list[dict]:
+    """
+    Search for recipes using vector similarity.
+
+    Supports post-retrieval dietary filtering (exclude_ingredients) and
+    cuisine diversity (max 2 per cuisine).
+    """
+    # Fetch extra results to account for filtering
+    fetch_k = k * 3 if exclude_ingredients else k * 2
+    raw = search_by_embedding(query_emb, k=fetch_k, domain="meal_planning")
+
+    # Filter excluded ingredients (e.g. allergies)
+    filtered = _filter_excluded_ingredients(raw, exclude_ingredients)
+
+    # Ensure cuisine diversity
+    diverse = _ensure_cuisine_diversity(filtered, max_per_cuisine=2)
+
+    return diverse[:k]
 
 
 def search_knowledge(query_emb: list[float], k: int = 5, kind: str | None = None) -> list[dict]:
