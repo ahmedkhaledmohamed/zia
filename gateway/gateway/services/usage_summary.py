@@ -17,23 +17,46 @@ from gateway.observability.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Usage tiers configuration (informational only, not enforced)
+# Usage tiers configuration
 # Note: max_tokens is the primary limit shown to users (200k tokens)
 # max_cost_cents is kept for admin dashboard only
+# Weekly quotas are enforced for free tier (M2.1)
 USAGE_TIERS = {
     "free": {
         "display_name": "Free",
         "max_requests": 500,
         "max_tokens": 200000,  # 200k tokens
         "max_cost_cents": 1000,  # Admin only - not shown to users
-        "description": "200,000 tokens per month"
+        "description": "200,000 tokens per month",
+        "weekly_limits": {
+            "ai_plans": 5,
+            "chat_messages": 10,
+            "saved_artifacts": 5,
+        },
+    },
+    "premium": {
+        "display_name": "Premium",
+        "max_requests": 999999,
+        "max_tokens": 999999999,
+        "max_cost_cents": 999999,
+        "description": "Unlimited usage",
+        "weekly_limits": {
+            "ai_plans": -1,       # -1 = unlimited
+            "chat_messages": -1,
+            "saved_artifacts": -1,
+        },
     },
     "founder": {
         "display_name": "Founder",
         "max_requests": 999999,
         "max_tokens": 999999999,  # Effectively unlimited
         "max_cost_cents": 999999,  # Admin only
-        "description": "Unlimited usage for early supporters"
+        "description": "Unlimited usage for early supporters",
+        "weekly_limits": {
+            "ai_plans": -1,
+            "chat_messages": -1,
+            "saved_artifacts": -1,
+        },
     },
 }
 
@@ -43,19 +66,30 @@ DEFAULT_TIER = "free"
 
 def get_user_tier(user_id: int, db: Session = None) -> str:
     """
-    Get the usage tier for a user.
+    Get the usage tier for a user from their profile.
 
-    For now, returns DEFAULT_TIER for all users.
-    In the future, this could check user profiles or subscriptions.
+    Reads `preferences.tier` from user_profiles. Falls back to DEFAULT_TIER
+    if not set or on any error.
 
     Args:
         user_id: User ID
-        db: Database session (optional, for future use)
+        db: Database session (optional, unused — uses raw psycopg)
 
     Returns:
-        Tier name (e.g., "free", "founder")
+        Tier name (e.g., "free", "premium", "founder")
     """
-    # TODO: In future, check user profile for tier preference
+    try:
+        from gateway.store.profile import conn
+        with conn().cursor() as cur:
+            cur.execute(
+                "SELECT preferences->>'tier' FROM user_profiles WHERE user_id = %s",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            if row and row[0] and row[0] in USAGE_TIERS:
+                return row[0]
+    except Exception:
+        pass
     return DEFAULT_TIER
 
 

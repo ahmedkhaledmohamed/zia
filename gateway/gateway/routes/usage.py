@@ -23,6 +23,7 @@ from gateway.services.usage_summary import (
     USAGE_TIERS,
     DEFAULT_TIER
 )
+from gateway.usage_limits import check_weekly_quota
 from gateway.observability.logging import get_logger
 
 logger = get_logger(__name__)
@@ -136,13 +137,20 @@ async def get_tier_info(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """
-    Get tier information for the authenticated user (Step 39).
+    Get tier information for the authenticated user.
 
-    Returns the user's current tier and available tiers.
+    Returns:
+    - tier: "free" | "premium" | "founder"
+    - is_premium: boolean
+    - limits: weekly quotas per action type
+    - usage: current week's usage counts
+    - resets_at: next Monday 00:00 UTC
+    - available_tiers: all tier definitions
     """
     try:
         current_tier = get_user_tier(user_id, db)
         tier_data = USAGE_TIERS.get(current_tier, USAGE_TIERS[DEFAULT_TIER])
+        is_premium = current_tier in ("premium", "founder")
 
         # Build current tier info with name field for iOS compatibility
         current_tier_info = {
@@ -156,9 +164,25 @@ async def get_tier_info(
             for tier_name, tier_info in USAGE_TIERS.items()
         }
 
+        # Get weekly quota status for each action type
+        weekly_quotas = {}
+        for action in ("ai_plans", "chat_messages", "saved_artifacts"):
+            quota = check_weekly_quota(db, user_id, action)
+            weekly_quotas[action] = {
+                "limit": quota["limit"],
+                "used": quota["used"],
+                "remaining": quota["remaining"],
+                "allowed": quota["allowed"],
+            }
+
         return {
+            "tier": current_tier,
+            "is_premium": is_premium,
             "current_tier": current_tier,
             "current_tier_info": current_tier_info,
+            "limits": tier_data.get("weekly_limits", {}),
+            "usage": weekly_quotas,
+            "resets_at": check_weekly_quota(db, user_id, "ai_plans")["resets_at"],
             "available_tiers": available_tiers,
             "note": ""
         }
