@@ -149,6 +149,12 @@ Keep it practical, specific, and family-friendly.{lang_instruction}"""
         if context.get("family_knowledge"):
             kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
 
+        # M4.3: Build cross-domain context note
+        cd_note = ""
+        cross_domain = context.get("cross_domain", {})
+        if cross_domain.get("cross_domain_prompt"):
+            cd_note = f"\nCROSS-DOMAIN CONTEXT (routine and meal data that affects chore scheduling):\n{cross_domain['cross_domain_prompt']}\n"
+
         synthesis_user = f"""User request: {prompt}
 
 Current time: {time_of_day_ctx.get('label', '')} ({time_of_day_ctx.get('description', '')})
@@ -164,7 +170,7 @@ Chore details:
 - Children ages: {child_ages if child_ages else "no children mentioned"}
 
 Create a helpful chore routine guide that fits their family.{feedback_instructions}
-{kg_note}"""
+{kg_note}{cd_note}"""
 
         synthesis_result = run_synthesis_routed(
             intent="chores",
@@ -347,6 +353,12 @@ Keep it practical, specific, and family-friendly.{lang_instruction}"""
         if context.get("family_knowledge"):
             kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
 
+        # M4.3: Build cross-domain context note
+        _cd = ""
+        _cross_domain = context.get("cross_domain", {})
+        if _cross_domain.get("cross_domain_prompt"):
+            _cd = f"\nCROSS-DOMAIN CONTEXT (routine and meal data that affects chore scheduling):\n{_cross_domain['cross_domain_prompt']}\n"
+
         synthesis_user = f"""User request: {prompt}
 
 Current time: {time_of_day_ctx.get('label', '')} ({time_of_day_ctx.get('description', '')})
@@ -362,7 +374,7 @@ Chore details:
 - Children ages: {child_ages if child_ages else "no children mentioned"}
 
 Create a helpful chore routine guide that fits their family.{feedback_instructions}
-{kg_note}"""
+{kg_note}{_cd}"""
 
         messages = [
             {"role": "system", "content": synthesis_system},
