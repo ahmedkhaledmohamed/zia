@@ -7,7 +7,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, conversations, suggestions, push, pages, account, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, conversations, suggestions, push, pages, account, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -170,4 +170,5 @@ app.include_router(well_known.router)  # M3.4: Apple App Site Association (no pr
 app.include_router(app_info.router, prefix="/v1")  # M3.4: Public app info for landing page
 app.include_router(knowledge.router, prefix="/v1")  # M4.1: Family knowledge graph
 app.include_router(calendar.router, prefix="/v1")  # M4.3: Calendar sync for cross-domain intelligence
+app.include_router(magic_link.router, prefix="/v1")  # M5.2: Magic link auth for web dashboard
 app.include_router(pages.router)  # App Store pages (support, privacy) - no prefix
