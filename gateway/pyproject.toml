@@ -34,6 +34,7 @@ dependencies = [
   "numpy>=1.26.4",
   "tiktoken>=0.7.0",
   "posthog>=3.0",
+  "sentry-sdk[fastapi]>=2.0",
 ]
 
 [project.optional-dependencies]
