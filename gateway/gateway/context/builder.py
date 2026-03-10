@@ -210,4 +210,59 @@ def build_context(
         # Don't fail if feedback loading fails
         context["feedback"] = {"common_issues": [], "common_strengths": []}
 
+    # Load actionable feedback memories for prompt injection
+    try:
+        # Map domains to feedback memory key prefixes
+        domain_to_prefix = {
+            "meals": "meal_",
+            "routines": "routine_",
+            "chores": "chore_",
+        }
+        feedback_prefixes = []
+        if domains:
+            for domain in domains:
+                prefix = domain_to_prefix.get(domain)
+                if prefix:
+                    feedback_prefixes.append(prefix)
+        else:
+            feedback_prefixes = list(domain_to_prefix.values())
+
+        feedback_memories = []
+        for prefix in feedback_prefixes:
+            mems = query_memories(
+                user_id,
+                kinds=["feedback"],
+                key_prefix=prefix,
+                include_expired=False,
+                limit=5,
+            )
+            feedback_memories.extend(mems)
+
+        # Deduplicate by id and limit to 5
+        seen_ids = set()
+        unique_feedback = []
+        for m in feedback_memories:
+            if m["id"] not in seen_ids:
+                seen_ids.add(m["id"])
+                unique_feedback.append(m)
+        unique_feedback = unique_feedback[:5]
+
+        # Format as actionable instructions for agents
+        if unique_feedback:
+            instructions = []
+            for mem in unique_feedback:
+                val = mem.get("value", {})
+                if isinstance(val, dict):
+                    instruction = val.get("instruction")
+                    comment = val.get("comment")
+                    if instruction:
+                        instructions.append(f"- {instruction}")
+                    elif comment:
+                        instructions.append(f"- User comment: {comment}")
+            if instructions:
+                context["feedback_instructions"] = "\n".join(instructions)
+    except Exception:
+        # Don't fail if feedback memory loading fails
+        pass
+
     return context

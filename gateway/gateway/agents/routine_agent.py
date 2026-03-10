@@ -402,6 +402,11 @@ class RoutineAgent(BaseAgent):
         time_hints = build_time_hints_for_routines(time_ctx)
         time_aware_prompt = "\n".join(time_hints) if time_hints else ""
 
+        # M1.4: Extract feedback instructions from context
+        feedback_instructions = ""
+        if context.get("feedback_instructions"):
+            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous routines. Please adjust accordingly:\n{context['feedback_instructions']}"
+
         # Phase 1: Planning - determine routine type and requirements
         planning_system = """You are a routine planning assistant.
 Analyze the user's request and determine what type of routine they need.
@@ -548,7 +553,7 @@ IMPORTANT:
 2. Include {wind_down_minutes} minutes of wind-down activities before sleep
 3. Prefer soothing activities that have worked before
 4. AVOID known trigger activities or dislikes
-5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){variety_note}
+5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){variety_note}{feedback_instructions}
 
 Create a helpful routine guide."""
 
@@ -669,6 +674,11 @@ Create a helpful routine guide."""
         time_hints = build_time_hints_for_routines(time_ctx)
         time_aware_prompt = "\n".join(time_hints) if time_hints else ""
 
+        # M1.4: Extract feedback instructions from context
+        feedback_instructions = ""
+        if context.get("feedback_instructions"):
+            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous routines. Please adjust accordingly:\n{context['feedback_instructions']}"
+
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a routine planning assistant.
 Analyze the user's request and determine what type of routine they need.
@@ -778,7 +788,7 @@ IMPORTANT:
 2. Include {wind_down_minutes} minutes of wind-down activities before sleep
 3. Prefer soothing activities that have worked before
 4. AVOID known trigger activities or dislikes
-5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend)
+5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){feedback_instructions}
 
 Create a helpful routine guide."""
 

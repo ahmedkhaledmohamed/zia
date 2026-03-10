@@ -18,6 +18,7 @@ from gateway.store.feedback import (
     REASON_TAGS,
 )
 from gateway.services import analytics
+from gateway.services.feedback_processor import process_feedback, DOMAIN_REASON_TAGS
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
 
@@ -140,9 +141,21 @@ async def submit_user_feedback(
         "target_type": req.target_type,
     })
 
+    # Fire-and-forget: process feedback into actionable AI memories
+    try:
+        process_feedback(
+            user_id=user_id,
+            signal=req.feedback_type,
+            reason_tags=req.reason_tags,
+            target_type=req.intent,
+            comment=req.reason,
+        )
+    except Exception:
+        pass  # Don't slow down feedback response
+
     return FeedbackSubmitResponse(
         feedback_id=feedback_id,
-        message="Thank you for your feedback!"
+        message="Got it — I'll adjust next time."
     )
 
 
@@ -175,8 +188,14 @@ async def get_artifact_feedback(
 
 
 @router.get("/reason-tags")
-async def get_reason_tags():
+async def get_reason_tags(intent: Optional[str] = None):
     """
     Get available reason tags for feedback.
+
+    Query params:
+    - intent: Optional domain filter ('meal_planning', 'routines', 'chores').
+              Returns domain-specific tags if provided, generic tags otherwise.
     """
+    if intent and intent in DOMAIN_REASON_TAGS:
+        return DOMAIN_REASON_TAGS[intent]
     return REASON_TAGS

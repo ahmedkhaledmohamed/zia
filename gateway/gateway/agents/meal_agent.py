@@ -150,20 +150,10 @@ class MealPlannerAgent(BaseAgent):
         time_hints = build_time_hints_for_meals(time_ctx, temporal_ref)
         time_aware_prompt = "\n".join(time_hints) if time_hints else ""
 
-        # Extract feedback signals from context for personalization
-        feedback = context.get("feedback", {})
-        common_issues = feedback.get("common_issues", [])
+        # Extract feedback instructions from context (M1.4: feedback loop closing)
         feedback_instructions = ""
-        if "ignored_preferences" in common_issues:
-            feedback_instructions += "\n⚠️ CRITICAL: Pay extra attention to stated preferences - they've been missed before."
-        if "already_suggested" in common_issues or "repetitive" in common_issues:
-            feedback_instructions += "\n⚠️ CRITICAL: Suggest DIFFERENT meals than usual - avoid repetition."
-        if "too_long" in common_issues:
-            feedback_instructions += "\n⚠️ Keep response concise - user prefers shorter plans."
-        if "too_complicated" in common_issues:
-            feedback_instructions += "\n⚠️ Focus on SIMPLE recipes - user prefers easy cooking."
-        if "ignored_allergies" in common_issues:
-            feedback_instructions += "\n⚠️ SAFETY: Double-check ALL suggestions against allergies - this is critical!"
+        if context.get("feedback_instructions"):
+            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous plans. Please adjust accordingly:\n{context['feedback_instructions']}"
 
         # Phase 1: Planning - generate search query
         planning_system = """You are a meal planning assistant.
@@ -491,20 +481,10 @@ Create a helpful meal plan response."""
         time_hints = build_time_hints_for_meals(time_ctx, temporal_ref)
         time_aware_prompt = "\n".join(time_hints) if time_hints else ""
 
-        # Extract feedback signals for personalization
-        feedback = context.get("feedback", {})
-        common_issues = feedback.get("common_issues", [])
+        # Extract feedback instructions from context (M1.4: feedback loop closing)
         feedback_instructions = ""
-        if "ignored_preferences" in common_issues:
-            feedback_instructions += "\n⚠️ CRITICAL: Pay extra attention to stated preferences - they've been missed before."
-        if "already_suggested" in common_issues or "repetitive" in common_issues:
-            feedback_instructions += "\n⚠️ CRITICAL: Suggest DIFFERENT meals than usual - avoid repetition."
-        if "too_long" in common_issues:
-            feedback_instructions += "\n⚠️ Keep response concise - user prefers shorter plans."
-        if "too_complicated" in common_issues:
-            feedback_instructions += "\n⚠️ Focus on SIMPLE recipes - user prefers easy cooking."
-        if "ignored_allergies" in common_issues:
-            feedback_instructions += "\n⚠️ SAFETY: Double-check ALL suggestions against allergies - this is critical!"
+        if context.get("feedback_instructions"):
+            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous plans. Please adjust accordingly:\n{context['feedback_instructions']}"
 
         # Phase 1: Planning (non-streaming)
         planning_system = """You are a meal planning assistant.
