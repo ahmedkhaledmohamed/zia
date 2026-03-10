@@ -31,6 +31,7 @@ class ArtifactType(str, Enum):
     activity_plan = "activity_plan"
     lunch_plan = "lunch_plan"
     milestone_check = "milestone_check"
+    event_plan = "event_plan"
 
 
 class ArtifactCreate(BaseModel):

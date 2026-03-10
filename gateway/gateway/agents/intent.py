@@ -8,7 +8,7 @@ import os
 from typing import Literal, Dict, Any, Optional
 from gateway.agents.llm_runtime import call_llm_chat
 
-Intent = Literal["meal_planning", "routines", "chores", "briefing", "activities", "school", "health", "generic"]
+Intent = Literal["meal_planning", "routines", "chores", "briefing", "activities", "school", "health", "events", "generic"]
 
 
 def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> Intent:
@@ -41,6 +41,8 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
             return "school"
         elif mode == "health":
             return "health"
+        elif mode == "events":
+            return "events"
         # Otherwise fall through to keyword matching
 
     # Check for follow-up patterns - use previous intent from conversation history
@@ -77,6 +79,17 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
     ]
     if any(kw in prompt_lower for kw in health_keywords):
         return "health"
+
+    # Events & celebrations keywords
+    events_keywords = [
+        "birthday", "party", "celebration", "holiday", "playdate",
+        "invite", "invitation", "theme", "decorations", "gift",
+        "christmas", "halloween", "easter", "eid", "diwali",
+        "hanukkah", "thanksgiving", "valentine", "new year",
+        "baby shower", "anniversary", "gathering"
+    ]
+    if any(kw in prompt_lower for kw in events_keywords):
+        return "events"
 
     # School keywords (check before meals — "lunch box" should route here, not to meals)
     school_keywords = [
@@ -135,7 +148,7 @@ def _get_previous_intent(conversation_history: list) -> Optional[Intent]:
         if msg.get("role") == "assistant" and msg.get("intent"):
             intent = msg["intent"]
             # Validate intent is one of our known types
-            if intent in ("meal_planning", "routines", "chores", "briefing", "activities", "school", "health", "generic"):
+            if intent in ("meal_planning", "routines", "chores", "briefing", "activities", "school", "health", "events", "generic"):
                 return intent
     return None
 
@@ -204,6 +217,7 @@ Classify the user's request into one of these categories:
 - activities: Requests about activities, play ideas, entertainment, crafts, games, things to do with kids
 - school: Requests about school lunches, lunch boxes, school supplies, teacher communication, field trips, homework
 - health: Requests about child development milestones, sick-day guidance, growth concerns, fever, symptoms, pediatrician questions
+- events: Requests about birthday parties, holidays, playdates, celebrations, invitations, party planning, gatherings
 - generic: General parenting questions, advice, tips
 
 Respond with ONLY the category name, nothing else."""
@@ -235,6 +249,8 @@ Respond with ONLY the category name, nothing else."""
             return "school"
         elif "health" in intent_text:
             return "health"
+        elif "event" in intent_text:
+            return "events"
         else:
             return "generic"
 
