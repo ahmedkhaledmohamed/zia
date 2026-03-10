@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // MARK: - RoutineRunView (Step 42)
 /// Interactive step-by-step routine execution view with timer and progress tracking
@@ -202,6 +203,20 @@ struct RoutineRunView: View {
 
         // Track for App Store review prompt
         ReviewManager.shared.recordRoutineCompleted()
+
+        // M1.1: Update streak widget after routine completion
+        Task {
+            try? await runClient.fetchStats()
+            if let stats = runClient.stats {
+                let streakData = WidgetStreakData(
+                    currentStreak: stats.currentStreak,
+                    longestStreak: stats.currentStreak, // API doesn't track longest separately
+                    lastCompletedDate: Date()
+                )
+                WidgetDataStore.write(streakData, forKey: WidgetDataKey.streakData)
+                WidgetCenter.shared.reloadTimelines(ofKind: "RoutineStreak")
+            }
+        }
 
         showCompletionSheet = false
         onComplete()

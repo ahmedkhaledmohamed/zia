@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // MARK: - MealPlannerView
 
@@ -540,6 +541,15 @@ struct MealPlannerView: View {
 
                 // Track for App Store review prompt
                 ReviewManager.shared.recordMealPlanSaved()
+
+                // M1.1: Write meal data to widget
+                let mealData = WidgetMealData(
+                    mealName: title,
+                    mealDescription: String(planText.prefix(100)),
+                    planDate: Date()
+                )
+                WidgetDataStore.write(mealData, forKey: WidgetDataKey.mealData)
+                WidgetCenter.shared.reloadTimelines(ofKind: "TodaysDinner")
 
                 // Clear success message after 3 seconds
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {

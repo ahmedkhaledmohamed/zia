@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // MARK: - Home View State
 
@@ -910,6 +911,15 @@ struct HomeView: View {
             // Check for streak milestones and prompt for review
             if let stats = routineRunClient.stats {
                 ReviewManager.shared.recordStreakMilestone(days: stats.currentStreak)
+
+                // M1.1: Write streak data to widget
+                let streakData = WidgetStreakData(
+                    currentStreak: stats.currentStreak,
+                    longestStreak: stats.currentStreak,
+                    lastCompletedDate: Date()
+                )
+                WidgetDataStore.write(streakData, forKey: WidgetDataKey.streakData)
+                WidgetCenter.shared.reloadTimelines(ofKind: "RoutineStreak")
             }
         } catch {
             // Silently fail - streak is optional enhancement
@@ -920,6 +930,18 @@ struct HomeView: View {
     private func loadBriefing() async {
         do {
             _ = try await briefingClient.fetchDailyBriefing()
+
+            // M1.1: Write briefing data to widget
+            if let briefing = briefingClient.latestBriefing {
+                let briefingData = WidgetBriefingData(
+                    greeting: briefingTitle(for: briefing.briefingType),
+                    meals: briefing.hasMealPlan ? ["Meals planned for today"] : [],
+                    reminders: briefing.hasRoutine ? ["Bedtime routine tonight"] : [],
+                    streakMessage: routineRunClient.stats.map { "\($0.currentStreak) day streak" }
+                )
+                WidgetDataStore.write(briefingData, forKey: WidgetDataKey.briefingData)
+                WidgetCenter.shared.reloadTimelines(ofKind: "DailyBriefing")
+            }
         } catch {
             // Silently fail - briefing is optional enhancement
             print("Failed to load briefing: \(error)")
