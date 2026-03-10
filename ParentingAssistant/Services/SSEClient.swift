@@ -63,11 +63,13 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 {
+                ErrorTracking.addBreadcrumb(category: "sse", message: "Stream returned 401")
                 onEvent?(.unauthorized)
                 completionHandler(.cancel)
                 return
             }
             if http.statusCode >= 400 {
+                ErrorTracking.addBreadcrumb(category: "sse", message: "Stream HTTP error", data: ["status": http.statusCode])
                 onEvent?(.error("HTTP \(http.statusCode)"))
                 completionHandler(.cancel)
                 return
@@ -163,6 +165,8 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error = error, !isCancelled {
+            ErrorTracking.addBreadcrumb(category: "sse", message: "Stream connection error", data: ["error": error.localizedDescription])
+            ErrorTracking.captureError(error, context: ["source": "SSEClient"])
             onEvent?(.error(error.localizedDescription))
         }
     }

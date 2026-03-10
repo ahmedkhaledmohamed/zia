@@ -87,6 +87,7 @@ struct ParentingAssistantApp: App {
         UINavigationBar.appearance().tintColor = UIColor(Color(hex: "#2563EB")) // Primary blue
 
         Analytics.configure()
+        ErrorTracking.configure()
     }
 
     var body: some Scene {

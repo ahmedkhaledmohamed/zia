@@ -25,11 +25,18 @@ struct APIClient {
 
     static func handleHTTP(_ resp: HTTPURLResponse, data: Data?) throws {
         if resp.statusCode == 401 {
+            ErrorTracking.addBreadcrumb(category: "auth", message: "API returned 401", data: ["url": resp.url?.path ?? "unknown"])
             Task { @MainActor in AppSession.shared.signOut() }
             throw URLError(.userAuthenticationRequired)
         }
         if !(200..<300).contains(resp.statusCode) {
+            let path = resp.url?.path ?? "unknown"
+            ErrorTracking.addBreadcrumb(category: "api", message: "HTTP \(resp.statusCode)", data: ["url": path, "status": resp.statusCode])
             let msg = data.flatMap { String(data: $0, encoding: .utf8) } ?? "HTTP \(resp.statusCode)"
+            if resp.statusCode >= 500 {
+                let error = NSError(domain: "api", code: resp.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+                ErrorTracking.captureError(error, context: ["url": resp.url?.absoluteString ?? "unknown"])
+            }
             throw NSError(domain: "api", code: resp.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
     }
