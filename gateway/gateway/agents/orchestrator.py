@@ -16,6 +16,7 @@ from gateway.agents.generic_agent import GenericParentingAgent
 from gateway.agents.briefing_agent import DailyBriefingAgent
 from gateway.agents.activity_agent import ActivityAgent
 from gateway.agents.school_agent import SchoolAgent
+from gateway.agents.milestone_agent import MilestoneAgent
 from gateway.db.models import User
 from sqlalchemy import text
 
@@ -46,6 +47,7 @@ class ParentingOrchestrator:
             "briefing": DailyBriefingAgent(),
             "activities": ActivityAgent(),
             "school": SchoolAgent(),
+            "health": MilestoneAgent(),
             "generic": GenericParentingAgent(),
         }
 
