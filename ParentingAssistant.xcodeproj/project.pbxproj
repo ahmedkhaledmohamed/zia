@@ -73,6 +73,8 @@
 		FA8331BA2ECBE6A400560F8C /* SavedArtifactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331B82ECBE6A400560F8C /* SavedArtifactsView.swift */; };
 		FA8331BE2ECBE6D000560F8C /* ArtifactsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */; };
 		FA8331C12ECC054600560F8C /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331BF2ECC054600560F8C /* ProfileView.swift */; };
+		PH0001000000000000000001 /* Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = PH0002000000000000000001 /* Analytics.swift */; };
+		PH0003000000000000000001 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = PH0004000000000000000001 /* PostHog */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -148,6 +150,7 @@
 		FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactsModels.swift; sourceTree = "<group>"; };
 		FA8331BF2ECC054600560F8C /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		FB054DD113E189E1CA6CC097 /* CalendarManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarManager.swift; sourceTree = "<group>"; };
+		PH0002000000000000000001 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -155,6 +158,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				PH0003000000000000000001 /* PostHog in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,6 +221,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				PH0002000000000000000001 /* Analytics.swift */,
 				FA4AF2D02EE78A230034116A /* AccountClient.swift */,
 				FA4AF2D22EE78A240034116A /* ReviewManager.swift */,
 				FA2D031B2EE22A8C00248272 /* ConversationClient.swift */,
@@ -432,6 +437,9 @@
 			dependencies = (
 			);
 			name = ParentingAssistant;
+			packageProductDependencies = (
+				PH0004000000000000000001 /* PostHog */,
+			);
 			productName = ParentingAssistant;
 			productReference = AA0003000000000000000001 /* ParentingAssistant.app */;
 			productType = "com.apple.product-type.application";
@@ -460,6 +468,9 @@
 				Base,
 			);
 			mainGroup = AA0005000000000000000001;
+			packageReferences = (
+				PH0005000000000000000001 /* XCRemoteSwiftPackageReference "posthog-ios" */,
+			);
 			productRefGroup = AA0005000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -550,6 +561,7 @@
 				631B6B5407E0D0C0D22C069D /* SuggestionsClient.swift in Sources */,
 				758F0F03651C6D693F9CE9DC /* WeeklyReviewClient.swift in Sources */,
 				1BF90F7E327494C3375461D3 /* WeeklyReviewView.swift in Sources */,
+				PH0001000000000000000001 /* Analytics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -763,6 +775,26 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		PH0005000000000000000001 /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/PostHog/posthog-ios";
+			requirement = {
+				kind = versionRange;
+				maximumVersion = 3.40.0;
+				minimumVersion = 3.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		PH0004000000000000000001 /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = PH0005000000000000000001 /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AA0010000000000000000001 /* Project object */;
 }

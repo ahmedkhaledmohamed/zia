@@ -256,6 +256,7 @@ struct ChatView: View {
             await loadActiveConversation()
         }
         .onAppear {
+            Analytics.capture("screen_viewed", properties: ["screen": "chat"])
             // Process initial mission from Home if present
             if let mission = initialMission, !hasProcessedInitialMission {
                 hasProcessedInitialMission = true
@@ -555,6 +556,7 @@ struct ChatView: View {
 
     private func sendMessage() {
         guard !messageText.isEmpty, !isLoading else { return }
+        Analytics.capture("chat_message_sent", properties: ["has_mission": initialMission != nil])
 
         let userGoal = messageText
         showQuickActions = false
@@ -711,6 +713,7 @@ struct ChatView: View {
     // MARK: - Feedback Handling
 
     private func handleFeedback(messageId: UUID, type: DSFeedbackState) {
+        Analytics.capture("feedback_given", properties: ["signal": type == .thumbsUp ? "up" : "down"])
         guard let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
 
         // If already submitted same feedback, ignore

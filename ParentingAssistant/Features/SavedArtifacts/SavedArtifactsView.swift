@@ -102,6 +102,7 @@ struct SavedArtifactsView: View {
             .navigationTitle("Saved Items")
             .navigationBarTitleDisplayMode(.large)
             .onAppear {
+                Analytics.capture("screen_viewed", properties: ["screen": "saved_artifacts"])
                 if artifacts.isEmpty && !isLoading {
                     loadArtifacts()
                 }

@@ -98,6 +98,7 @@ struct HomeView: View {
             }
             .background(DS.Colors.background)
             .onAppear {
+                Analytics.capture("screen_viewed", properties: ["screen": "home"])
                 loadDashboard()
             }
             .refreshable {
@@ -487,6 +488,7 @@ struct HomeView: View {
     }
 
     private func handleSuggestionAccept(_ suggestion: Suggestion) {
+        Analytics.capture("suggestion_accepted", properties: ["suggestion_type": suggestion.type])
         Task {
             // Track acceptance (fire and forget)
             try? await suggestionsClient.accept(suggestionId: suggestion.id)
@@ -504,6 +506,7 @@ struct HomeView: View {
     }
 
     private func handleSuggestionDismiss(_ suggestion: Suggestion) {
+        Analytics.capture("suggestion_dismissed", properties: ["suggestion_type": suggestion.type])
         // Remove from UI immediately with animation
         withAnimation {
             suggestionsClient.suggestions.removeAll { $0.id == suggestion.id }

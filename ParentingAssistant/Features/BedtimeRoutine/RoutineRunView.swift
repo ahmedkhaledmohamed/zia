@@ -111,6 +111,7 @@ struct RoutineRunView: View {
                 }
             }
             .task {
+                Analytics.capture("routine_run_started", properties: ["steps_total": steps.count])
                 await startRun()
             }
         }
@@ -185,6 +186,10 @@ struct RoutineRunView: View {
     }
 
     private func finishRun(rating: Int?) {
+        Analytics.capture("routine_run_completed", properties: [
+            "steps_completed": completedSteps.count,
+            "duration_s": elapsedSeconds,
+        ])
         if let id = runId {
             Task {
                 do {

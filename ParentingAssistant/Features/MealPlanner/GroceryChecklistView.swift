@@ -121,6 +121,7 @@ struct GroceryChecklistView: View {
             )
         }
         .task {
+            Analytics.capture("grocery_session_started", properties: ["items_total": initialItems.count])
             await startSession()
         }
     }
@@ -305,6 +306,8 @@ struct GroceryChecklistView: View {
         Task {
             do {
                 pantryItemsAdded = try await sessionClient.completeSession(sessionId: sessionId)
+                let checked = session?.items.filter { $0.checked }.count ?? 0
+                Analytics.capture("grocery_session_completed", properties: ["items_checked": checked])
                 showCompletionSheet = true
 
                 // Track for App Store review prompt

@@ -384,6 +384,7 @@ struct BedtimeRoutineView: View {
             try? await feedbackClient.fetchReasonTags()
         }
         .onAppear {
+            Analytics.capture("screen_viewed", properties: ["screen": "bedtime_routine"])
             calendarManager.checkAuthorizationStatus()
         }
     }
@@ -433,6 +434,7 @@ struct BedtimeRoutineView: View {
 
                 switch result {
                 case .success(let data):
+                    Analytics.capture("routine_generated")
                     // Update UI with routine data
                     planText = data.planText
                     routineSteps = data.steps

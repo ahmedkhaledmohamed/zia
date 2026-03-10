@@ -55,6 +55,7 @@ struct PantryView: View {
             editItemSheet(item: item)
         }
         .onAppear {
+            Analytics.capture("screen_viewed", properties: ["screen": "pantry"])
             Task {
                 await vm.loadPantry()
             }

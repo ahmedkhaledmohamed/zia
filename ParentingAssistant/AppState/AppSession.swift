@@ -24,9 +24,11 @@ final class AppSession: ObservableObject {
         self.isAuthenticated = true
         _ = Keychain.set(Data("\(userId)".utf8), for: "userId")
         _ = Keychain.set(Data(jwt.utf8), for: "jwt")
+        Analytics.identify(userId: userId)
     }
 
     func signOut() {
+        Analytics.reset()
         self.userId = nil
         self.jwt = nil
         self.isAuthenticated = false

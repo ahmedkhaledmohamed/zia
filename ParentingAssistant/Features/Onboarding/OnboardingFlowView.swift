@@ -58,8 +58,12 @@ struct OnboardingFlowView: View {
                     .foregroundColor(DS.Colors.textSecondary)
                 }
             }
+            .onAppear {
+                Analytics.capture("screen_viewed", properties: ["screen": "onboarding"])
+            }
             .sheet(isPresented: $viewModel.showChoiceSheet) {
                 OnboardingChoiceSheet(viewModel: viewModel) { choice in
+                    Analytics.capture("onboarding_completed", properties: ["choice": choice == .mealPlan ? "meal_plan" : "bedtime_routine"])
                     viewModel.showChoiceSheet = false
                     isPresented = false
                     onComplete?(choice)
@@ -116,6 +120,7 @@ struct WelcomeStepView: View {
             Spacer()
 
             DSButton("Get Started", icon: "arrow.right", style: .primary) {
+                Analytics.capture("onboarding_step_completed", properties: ["step": 1, "step_name": "welcome"])
                 withAnimation {
                     viewModel.currentStep = 2
                 }
@@ -212,6 +217,7 @@ struct KidsStepView: View {
             Spacer()
 
             DSButton("Continue", icon: "arrow.right", style: .primary) {
+                Analytics.capture("onboarding_step_completed", properties: ["step": 2, "step_name": "kids"])
                 withAnimation {
                     viewModel.currentStep = 3
                 }
@@ -318,6 +324,7 @@ struct AllergiesStepView: View {
             Spacer()
 
             DSButton("Continue", icon: "arrow.right", style: .primary) {
+                Analytics.capture("onboarding_step_completed", properties: ["step": 3, "step_name": "allergies"])
                 withAnimation {
                     viewModel.currentStep = 4
                 }
@@ -412,6 +419,7 @@ struct BedtimeStepView: View {
             Spacer()
 
             DSButton("Complete Setup", icon: "checkmark", style: .primary) {
+                Analytics.capture("onboarding_step_completed", properties: ["step": 4, "step_name": "bedtime"])
                 Task {
                     await viewModel.submitOnboarding()
                 }

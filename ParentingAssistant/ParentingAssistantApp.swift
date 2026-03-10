@@ -85,6 +85,8 @@ struct ParentingAssistantApp: App {
         UINavigationBar.appearance().scrollEdgeAppearance = appearance
         UINavigationBar.appearance().compactAppearance = appearance
         UINavigationBar.appearance().tintColor = UIColor(Color(hex: "#2563EB")) // Primary blue
+
+        Analytics.configure()
     }
 
     var body: some Scene {

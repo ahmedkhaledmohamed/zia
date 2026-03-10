@@ -360,6 +360,9 @@ struct ProfileView: View {
             } message: {
                 Text("Are you sure you want to sign out?")
             }
+            .onAppear {
+                Analytics.capture("screen_viewed", properties: ["screen": "profile"])
+            }
             .fullScreenCover(isPresented: $showOnboarding) {
                 OnboardingFlowView(isPresented: $showOnboarding) { _ in
                     onboardingState.markOnboardingComplete()

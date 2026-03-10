@@ -333,6 +333,7 @@ struct ChoresView: View {
             try? await feedbackClient.fetchReasonTags()
         }
         .onAppear {
+            Analytics.capture("screen_viewed", properties: ["screen": "chores"])
             calendarManager.checkAuthorizationStatus()
         }
     }
@@ -393,6 +394,7 @@ struct ChoresView: View {
 
                 switch result {
                 case .success(let data):
+                    Analytics.capture("chore_schedule_generated")
                     planText = data.planText
                     scheduleDays = data.days
                     summary = data.summary

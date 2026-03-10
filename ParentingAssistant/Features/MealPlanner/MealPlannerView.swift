@@ -406,6 +406,7 @@ struct MealPlannerView: View {
             try? await feedbackClient.fetchReasonTags()
         }
         .onAppear {
+            Analytics.capture("screen_viewed", properties: ["screen": "meal_planner"])
             calendarManager.checkAuthorizationStatus()
         }
     }
@@ -466,6 +467,7 @@ struct MealPlannerView: View {
 
                 switch result {
                 case .success(let data):
+                    Analytics.capture("meal_plan_generated")
                     // Update UI with meal plan data
                     planText = data.planText
                     meals = data.meals
@@ -486,6 +488,7 @@ struct MealPlannerView: View {
 
     private func saveCurrentMealPlan() {
         guard !planText.isEmpty else { return }
+        Analytics.capture("meal_plan_saved")
 
         isSaving = true
         errorMessage = nil
