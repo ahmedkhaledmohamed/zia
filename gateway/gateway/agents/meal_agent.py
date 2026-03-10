@@ -22,6 +22,7 @@ from gateway.model_router import ModelRouter
 from gateway.tools.groceries import consolidate_groceries, ConsolidateGroceriesIn
 from gateway.services.pantry_groceries import compute_missing_items, get_pantry_items_list
 from gateway.services.time_context import build_time_hints_for_meals
+from gateway.services.localization import get_language_instruction
 
 
 class MealPlannerAgent(BaseAgent):
@@ -161,6 +162,7 @@ class MealPlannerAgent(BaseAgent):
 
         # M2.3: Leftover planner — skip RAG, use custom prompt
         if is_leftover:
+            lang_instruction = get_language_instruction(context)
             leftover_system = f"""You are a helpful meal planning assistant specializing in reducing food waste.
 The user wants to use up leftovers or specific ingredients they have on hand.
 Create a practical plan that creatively uses the stated ingredients as primary components.
@@ -172,7 +174,7 @@ Include:
 
 IMPORTANT:
 - NEVER include allergies or avoid_ingredients in suggestions
-- Consider kids' ages for portion sizes{feedback_instructions}"""
+- Consider kids' ages for portion sizes{feedback_instructions}{lang_instruction}"""
 
             leftover_user = f"""The user wants to use up leftovers. They have: {prompt}
 
@@ -337,6 +339,7 @@ Generate a search query that:
             if plan_duration != 7:
                 duration_instruction = f"\nCreate a {plan_duration}-day meal plan (not the default 7 days)."
 
+            lang_instruction = get_language_instruction(context)
             synthesis_system = f"""You are a helpful meal planning assistant.
 Create a concise, family-friendly meal plan based on the retrieved recipes.{duration_instruction}
 Include:
@@ -345,7 +348,7 @@ Include:
 - Tips for preparation or customization
 
 Keep it warm, practical, and encouraging.
-IMPORTANT: {variety_emphasis}"""
+IMPORTANT: {variety_emphasis}{lang_instruction}"""
 
             # Build variety instruction with increasing strength
             variety_note = ""
@@ -550,6 +553,7 @@ Create a helpful meal plan response."""
         plan_duration = context.get("plan_duration", 7)
 
         if is_leftover:
+            lang_instruction = get_language_instruction(context)
             leftover_system = f"""You are a helpful meal planning assistant specializing in reducing food waste.
 The user wants to use up leftovers or specific ingredients they have on hand.
 Create a practical plan that creatively uses the stated ingredients as primary components.
@@ -561,7 +565,7 @@ Include:
 
 IMPORTANT:
 - NEVER include allergies or avoid_ingredients in suggestions
-- Consider kids' ages for portion sizes{feedback_instructions}"""
+- Consider kids' ages for portion sizes{feedback_instructions}{lang_instruction}"""
 
             leftover_user = f"""The user wants to use up leftovers. They have: {prompt}
 
@@ -695,6 +699,7 @@ Generate a search query that:
         if plan_duration != 7:
             duration_instruction = f"\nCreate a {plan_duration}-day meal plan (not the default 7 days)."
 
+        lang_instruction = get_language_instruction(context)
         synthesis_system = f"""You are a helpful meal planning assistant.
 Create a concise, family-friendly meal plan based on the retrieved recipes.{duration_instruction}
 Include:
@@ -703,7 +708,7 @@ Include:
 - Tips for preparation or customization
 
 Keep it warm, practical, and encouraging.
-IMPORTANT: Make sure this meal plan is fresh and different from the user's recent saved plans."""
+IMPORTANT: Make sure this meal plan is fresh and different from the user's recent saved plans.{lang_instruction}"""
 
         # Step 44: Add time context to streaming synthesis
         time_of_day = time_ctx.get("time_of_day", {})

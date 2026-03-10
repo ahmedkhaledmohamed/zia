@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Body
+from fastapi import APIRouter, Depends, Body, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import asyncio, json, time, os, random
@@ -85,9 +85,10 @@ class AssistIn(BaseModel):
 
 @router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
 async def assist_stream(
+    request: Request,
     inp: AssistIn = Body(...),
     user_id: int = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     # Step 31: Pass domain-specific context to build_context
     # For meals mode, pass domains=["meals"] to get meal-specific memories
@@ -103,6 +104,14 @@ async def assist_stream(
     # Step 44: Pass prompt to context builder for temporal interpretation
     # user_id now comes from JWT authentication, not request body
     context = build_context(db=db, user_id=user_id, domains=domains, prompt=inp.goal)
+    # M3.5: Override language from Accept-Language header (iOS sends device locale)
+    accept_lang = request.headers.get("accept-language", "")
+    if accept_lang:
+        # Parse primary language (e.g., "es-MX,es;q=0.9,en;q=0.8" → "es")
+        primary = accept_lang.split(",")[0].split(";")[0].strip().split("-")[0].lower()
+        if primary:
+            context["language"] = primary
+
     # Add mode to context for intent classification
     if inp.mode:
         context["mode"] = inp.mode

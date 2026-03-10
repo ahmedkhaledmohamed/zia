@@ -18,6 +18,7 @@ from typing import Dict, Any, List, Optional
 from gateway.agents.base import BaseAgent
 from gateway.agents.routing import run_synthesis_routed
 from gateway.store.artifacts import list_artifacts
+from gateway.services.localization import get_language_instruction
 
 
 class DailyBriefingAgent(BaseAgent):
@@ -263,6 +264,7 @@ class DailyBriefingAgent(BaseAgent):
 
         context_str = "\n\n".join(context_parts) if context_parts else "No plans saved yet."
 
+        lang_instruction = get_language_instruction(context)
         system_prompt = f"""You are a warm, friendly parenting assistant providing a {briefing_type} briefing.
 
 Keep it:
@@ -273,7 +275,7 @@ Keep it:
 
 If there's no data for a section, give a gentle nudge to plan.
 Do NOT include any headers or bullet points in the summary - just natural flowing text.
-End with one actionable suggestion or encouragement."""
+End with one actionable suggestion or encouragement.{lang_instruction}"""
 
         user_prompt = f"""Today is {today}.
 

@@ -176,6 +176,13 @@ def build_context(
         except Exception:
             pass
 
+    # M3.5: Language preference from profile (can be overridden by Accept-Language header)
+    try:
+        lang = context["profile"].get("preferences", {}).get("language", "en")
+        context["language"] = lang
+    except Exception:
+        context["language"] = "en"
+
     # Legacy: Load household preferences for backwards compatibility
     h = (db.query(models.Household)
             .filter(models.Household.user_id == user_id)
