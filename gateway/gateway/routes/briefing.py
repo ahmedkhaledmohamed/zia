@@ -3,7 +3,7 @@
 Provides endpoints for generating personalized daily briefings
 that synthesize meal plans, bedtime routines, and chores.
 """
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from typing import Optional
 
@@ -58,6 +58,7 @@ class NotificationTextResponse(BaseModel):
 
 @router.post("/daily", response_model=BriefingResponse)
 async def get_daily_briefing(
+    request: Request,
     req: BriefingRequest = None,
     user_id: int = Depends(get_current_user),
     db=Depends(get_db),
@@ -75,6 +76,13 @@ async def get_daily_briefing(
         Full briefing with notification text
     """
     context = build_context(db=db, user_id=user_id)
+
+    # M3.5: Override language from Accept-Language header
+    accept_lang = request.headers.get("accept-language", "")
+    if accept_lang:
+        primary = accept_lang.split(",")[0].split(";")[0].strip().split("-")[0].lower()
+        if primary:
+            context["language"] = primary
     profile = context.get("profile", {})
 
     agent = DailyBriefingAgent()

@@ -22,6 +22,7 @@ from gateway.agents.llm_runtime import stream_llm_chat
 from gateway.store.artifacts import list_artifacts
 from gateway.model_router import ModelRouter
 from gateway.services.time_context import build_time_hints_for_routines
+from gateway.services.localization import get_language_instruction
 
 
 # Step icon mappings for Run Mode
@@ -496,6 +497,7 @@ Determine the routine type and search query."""
                 variety_emphasis = "URGENT: Generate a RADICALLY DIFFERENT routine. Try completely different activity types, timing structures, and engagement strategies."
 
             # Phase 3: Synthesis - generate routine guidance
+            lang_instruction = get_language_instruction(context)
             synthesis_system = f"""You are a caring parenting assistant.
 Create a warm, practical daily routine guide based on the user's request and knowledge base.
 
@@ -506,7 +508,7 @@ Include:
 - Encouragement for the parent
 
 Keep it age-appropriate, calm, and screen-free.
-IMPORTANT: {variety_emphasis}"""
+IMPORTANT: {variety_emphasis}{lang_instruction}"""
 
             # Build variety instruction with increasing strength
             variety_note = ""
@@ -741,7 +743,8 @@ Determine the routine type and search query."""
         today = date.today().strftime("%B %d, %Y")
 
         # Build synthesis prompt
-        synthesis_system = """You are a caring parenting assistant.
+        lang_instruction = get_language_instruction(context)
+        synthesis_system = f"""You are a caring parenting assistant.
 Create a warm, practical daily routine guide based on the user's request and knowledge base.
 
 Include:
@@ -750,7 +753,7 @@ Include:
 - Tips for consistency and success
 - Encouragement for the parent
 
-Keep it age-appropriate, calm, and screen-free."""
+Keep it age-appropriate, calm, and screen-free.{lang_instruction}"""
 
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 

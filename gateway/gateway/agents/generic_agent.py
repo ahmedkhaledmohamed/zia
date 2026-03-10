@@ -12,6 +12,7 @@ from typing import Dict, Any, AsyncGenerator, Tuple, Optional
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve, stream_llm_chat
 from gateway.agents.routing import run_synthesis_routed, choose_model
+from gateway.services.localization import get_language_instruction
 
 
 class GenericParentingAgent(BaseAgent):
@@ -75,7 +76,8 @@ class GenericParentingAgent(BaseAgent):
             knowledge_snippets.append(content[:250] + "...")
 
         # Phase 2: Synthesis - generate helpful advice
-        synthesis_system = """You are a knowledgeable, supportive parenting assistant.
+        lang_instruction = get_language_instruction(context)
+        synthesis_system = f"""You are a knowledgeable, supportive parenting assistant.
 Provide practical, evidence-based advice for parenting questions.
 
 Guidelines:
@@ -84,7 +86,7 @@ Guidelines:
 - Acknowledge that every child is different
 - Cite general best practices when appropriate
 - If the question involves medical concerns, gently suggest consulting a pediatrician
-- Keep responses concise but helpful (3-5 paragraphs max)"""
+- Keep responses concise but helpful (3-5 paragraphs max){lang_instruction}"""
 
         # Build knowledge string outside f-string to avoid backslash issue
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
@@ -160,7 +162,8 @@ Provide helpful parenting advice."""
             knowledge_snippets.append(content[:250] + "...")
 
         # Phase 2: Streaming synthesis
-        synthesis_system = """You are a knowledgeable, supportive parenting assistant.
+        lang_instruction = get_language_instruction(context)
+        synthesis_system = f"""You are a knowledgeable, supportive parenting assistant.
 Provide practical, evidence-based advice for parenting questions.
 
 Guidelines:
@@ -169,7 +172,7 @@ Guidelines:
 - Acknowledge that every child is different
 - Cite general best practices when appropriate
 - If the question involves medical concerns, gently suggest consulting a pediatrician
-- Keep responses concise but helpful (3-5 paragraphs max)"""
+- Keep responses concise but helpful (3-5 paragraphs max){lang_instruction}"""
 
         knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
 

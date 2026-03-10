@@ -10,8 +10,24 @@ APP_FOOTER = "\nPlanned with Zia — AI Family Meal Planner\nDownload: https://z
 APP_FOOTER_SHORT = "\nMade with Zia — zia-app.com"
 APP_FOOTER_ROUTINE = "\nCreated with Zia — AI Family Assistant\nhttps://zia-app.com"
 
+# M3.5: Spanish footers
+APP_FOOTER_ES = "\nPlanificado con Zia — Planificador Familiar con IA\nDescargar: https://zia-app.com"
+APP_FOOTER_SHORT_ES = "\nHecho con Zia — zia-app.com"
+APP_FOOTER_ROUTINE_ES = "\nCreado con Zia — Asistente Familiar con IA\nhttps://zia-app.com"
 
-def format_meal_plan(title: str, payload: Dict[str, Any]) -> str:
+
+def _footer(base: str, lang: str = "en") -> str:
+    """Return the appropriate footer for the given language."""
+    if lang.startswith("es"):
+        return {
+            APP_FOOTER: APP_FOOTER_ES,
+            APP_FOOTER_SHORT: APP_FOOTER_SHORT_ES,
+            APP_FOOTER_ROUTINE: APP_FOOTER_ROUTINE_ES,
+        }.get(base, base)
+    return base
+
+
+def format_meal_plan(title: str, payload: Dict[str, Any], lang: str = "en") -> str:
     """Format a meal plan artifact as shareable text."""
     lines = [f"🍽️ {title}", ""]
 
@@ -37,21 +53,23 @@ def format_meal_plan(title: str, payload: Dict[str, Any]) -> str:
 
     # Add grocery list if present
     aisles = grocery.get("aisles", {}) if isinstance(grocery, dict) else {}
+    grocery_label = "📝 Lista de compras:" if lang.startswith("es") else "📝 Grocery List:"
     if aisles:
         lines.append("")
-        lines.append("📝 Grocery List:")
+        lines.append(grocery_label)
         for aisle, items in aisles.items():
             item_names = items if isinstance(items, list) else []
             if item_names:
                 lines.append(f"{aisle}: {', '.join(item_names[:8])}")
 
-    lines.append(APP_FOOTER)
+    lines.append(_footer(APP_FOOTER, lang))
     return "\n".join(lines)
 
 
-def format_grocery_list(title: str, payload: Dict[str, Any]) -> str:
+def format_grocery_list(title: str, payload: Dict[str, Any], lang: str = "en") -> str:
     """Format a grocery list as shareable text."""
-    lines = ["🛒 Grocery List for This Week", ""]
+    header = "🛒 Lista de compras de la semana" if lang.startswith("es") else "🛒 Grocery List for This Week"
+    lines = [header, ""]
 
     grocery = payload.get("grocery", payload)
     aisles = grocery.get("aisles", {}) if isinstance(grocery, dict) else {}
@@ -76,11 +94,11 @@ def format_grocery_list(title: str, payload: Dict[str, Any]) -> str:
             name = item.get("name", item) if isinstance(item, dict) else str(item)
             lines.append(f"□ {name}")
 
-    lines.append(APP_FOOTER_SHORT)
+    lines.append(_footer(APP_FOOTER_SHORT, lang))
     return "\n".join(lines)
 
 
-def format_routine(title: str, payload: Dict[str, Any]) -> str:
+def format_routine(title: str, payload: Dict[str, Any], lang: str = "en") -> str:
     """Format a routine artifact as shareable text."""
     lines = [f"🌙 {title}", ""]
 
@@ -105,7 +123,7 @@ def format_routine(title: str, payload: Dict[str, Any]) -> str:
             text = text[:800] + "..."
         lines.append(text)
 
-    lines.append(APP_FOOTER_ROUTINE)
+    lines.append(_footer(APP_FOOTER_ROUTINE, lang))
     return "\n".join(lines)
 
 
@@ -113,17 +131,22 @@ def format_artifact_for_share(
     artifact_type: str,
     title: str,
     payload: Dict[str, Any],
+    lang: str = "en",
 ) -> str:
-    """Format any artifact type for sharing."""
+    """Format any artifact type for sharing.
+
+    Args:
+        lang: Language code (e.g., "en", "es") for footer localization.
+    """
     if artifact_type == "meal_plan":
-        return format_meal_plan(title, payload)
+        return format_meal_plan(title, payload, lang=lang)
     elif artifact_type == "bedtime_routine":
-        return format_routine(title, payload)
+        return format_routine(title, payload, lang=lang)
     elif artifact_type == "chore_schedule":
-        return format_routine(title, payload)  # Similar format
+        return format_routine(title, payload, lang=lang)  # Similar format
     else:
         # Generic fallback
         text = payload.get("plan_text", payload.get("text", ""))
         if not text:
             text = title
-        return f"{title}\n\n{text}\n{APP_FOOTER_SHORT}"
+        return f"{title}\n\n{text}\n{_footer(APP_FOOTER_SHORT, lang)}"

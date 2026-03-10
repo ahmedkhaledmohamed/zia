@@ -13,6 +13,7 @@ from gateway.agents.base import BaseAgent
 from gateway.agents.routing import run_planner_routed, run_synthesis_routed, choose_model
 from gateway.agents.llm_runtime import stream_llm_chat
 from gateway.services.time_context import build_time_hints_for_chores
+from gateway.services.localization import get_language_instruction
 
 
 class ChoresAgent(BaseAgent):
@@ -126,7 +127,8 @@ Determine the chore type, frequency, and timing."""
             week_structure = []
 
         # Phase 2: Synthesis - generate chore schedule and guidance
-        synthesis_system = """You are a practical parenting assistant helping with household management.
+        lang_instruction = get_language_instruction(context)
+        synthesis_system = f"""You are a practical parenting assistant helping with household management.
 Create a warm, actionable chore routine guide.
 
 Include:
@@ -136,7 +138,7 @@ Include:
 - Suggestions for consistency and making it fun
 - Encouraging words for the parent
 
-Keep it practical, specific, and family-friendly."""
+Keep it practical, specific, and family-friendly.{lang_instruction}"""
 
         # Step 44: Add time context to synthesis
         day_type = time_ctx.get("day_type", {})
@@ -317,7 +319,8 @@ Determine the chore type, frequency, and timing."""
             week_structure = []
 
         # Phase 2: Streaming synthesis
-        synthesis_system = """You are a practical parenting assistant helping with household management.
+        lang_instruction = get_language_instruction(context)
+        synthesis_system = f"""You are a practical parenting assistant helping with household management.
 Create a warm, actionable chore routine guide.
 
 Include:
@@ -327,7 +330,7 @@ Include:
 - Suggestions for consistency and making it fun
 - Encouraging words for the parent
 
-Keep it practical, specific, and family-friendly."""
+Keep it practical, specific, and family-friendly.{lang_instruction}"""
 
         # Step 44: Add time context to streaming synthesis
         day_type = time_ctx.get("day_type", {})
