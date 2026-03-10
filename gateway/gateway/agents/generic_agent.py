@@ -15,6 +15,35 @@ from gateway.agents.routing import run_synthesis_routed, choose_model
 from gateway.services.localization import get_language_instruction
 
 
+_BEHAVIORAL_KEYWORDS = [
+    "tantrum", "meltdown", "hitting", "biting", "behavior", "behaviour",
+    "discipline", "punishment", "consequence", "time out", "timeout",
+    "sibling", "fighting", "sharing", "emotion", "feeling", "angry",
+    "frustrated", "calm down", "self-regulation", "screen time", "screens",
+    "transition", "cooperat", "defiant", "whining", "lying", "stealing",
+]
+
+_SAFETY_KEYWORDS = [
+    "childproof", "baby proof", "babyproof", "safety", "poison", "choking",
+    "drowning", "car seat", "carseat", "helmet", "first aid", "burn",
+    "emergency", "CPR", "fever", "injury", "fall", "swallow", "battery",
+    "outlet", "gate", "lock", "cabinet", "water safety", "pool",
+    "lead paint", "medication", "toxic",
+]
+
+
+def _detect_domain(prompt: str) -> str | None:
+    """Detect RAG domain from user prompt keywords."""
+    lower = prompt.lower()
+    for kw in _BEHAVIORAL_KEYWORDS:
+        if kw in lower:
+            return "behavioral"
+    for kw in _SAFETY_KEYWORDS:
+        if kw in lower:
+            return "safety"
+    return None
+
+
 class GenericParentingAgent(BaseAgent):
     """Agent for general parenting questions and advice."""
 
@@ -54,11 +83,12 @@ class GenericParentingAgent(BaseAgent):
         child_ages = [child.get("age") for child in children if child.get("age")]
 
         # Phase 1: RAG - retrieve relevant parenting knowledge
-        # Search across all parenting domains (no domain filter)
+        # Domain-aware keyword detection for better retrieval
+        domain_filter = _detect_domain(prompt)
         knowledge = await embed_and_retrieve(
             query=prompt,
             k=5,
-            domain=None,  # Search all domains
+            domain=domain_filter,
         )
 
         # Extract relevant context from retrieved knowledge
@@ -151,10 +181,11 @@ Provide helpful parenting advice.
         child_ages = [child.get("age") for child in children if child.get("age")]
 
         # Phase 1: RAG - retrieve relevant parenting knowledge
+        domain_filter = _detect_domain(prompt)
         knowledge = await embed_and_retrieve(
             query=prompt,
             k=5,
-            domain=None,
+            domain=domain_filter,
         )
 
         # Extract relevant context from retrieved knowledge

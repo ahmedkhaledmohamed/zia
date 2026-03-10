@@ -70,6 +70,10 @@ def kv_meta(path: str) -> Dict[str, Any]:
         domain = "sleep"
     elif "routine" in lower:
         domain = "routines"
+    elif "behavioral_guidance" in lower or "behavioral" in lower:
+        domain = "behavioral"
+    elif "safety_content" in lower:
+        domain = "safety"
     elif "safety" in lower:
         domain = "safety"
     elif "discipline" in lower:
