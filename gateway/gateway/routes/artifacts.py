@@ -28,6 +28,7 @@ class ArtifactType(str, Enum):
     meal_plan = "meal_plan"
     bedtime_routine = "bedtime_routine"
     chore_schedule = "chore_schedule"
+    activity_plan = "activity_plan"
 
 
 class ArtifactCreate(BaseModel):
