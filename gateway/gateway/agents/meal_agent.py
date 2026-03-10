@@ -23,6 +23,7 @@ from gateway.tools.groceries import consolidate_groceries, ConsolidateGroceriesI
 from gateway.services.pantry_groceries import compute_missing_items, get_pantry_items_list
 from gateway.services.time_context import build_time_hints_for_meals
 from gateway.services.localization import get_language_instruction
+from gateway.services.nutrition_service import estimate_nutrition, compute_summary, nutrition_to_dicts
 
 
 class MealPlannerAgent(BaseAgent):
@@ -471,6 +472,18 @@ Create a helpful meal plan response."""
             if pantry and pantry.get("items"):
                 missing_grocery = compute_missing_items(pantry, grocery_result)
 
+        # M4.5: Estimate nutrition for generated meal plan
+        nutrition_data = None
+        nutrition_summary = None
+        try:
+            nutrition_list = estimate_nutrition(synthesis_result["text"], user_id)
+            if nutrition_list:
+                dietary_goals = context.get("profile", {}).get("preferences", {}).get("dietary_goals", [])
+                nutrition_data = nutrition_to_dicts(nutrition_list)
+                nutrition_summary = compute_summary(nutrition_list, dietary_goals, synthesis_result["text"])
+        except Exception:
+            pass  # Don't fail meal plan if nutrition estimation fails
+
         return {
             "text": synthesis_result["text"],
             "usage": total_usage,
@@ -489,6 +502,8 @@ Create a helpful meal plan response."""
                 "num_variety_attempts": attempt + 1,
                 "grocery": grocery_result,  # Add grocery list to meta
                 "missing_grocery": missing_grocery,  # Step 37: Add pantry-filtered grocery list
+                "nutrition": nutrition_data,  # M4.5: Per-meal nutrition estimates
+                "nutrition_summary": nutrition_summary,  # M4.5: Aggregated nutrition summary
             },
         }
 
@@ -821,6 +836,18 @@ Create a helpful meal plan response."""
             if pantry and pantry.get("items"):
                 missing_grocery = compute_missing_items(pantry, grocery_result)
 
+        # M4.5: Estimate nutrition for generated meal plan
+        nutrition_data = None
+        nutrition_summary = None
+        try:
+            nutrition_list = estimate_nutrition(full_text, user_id)
+            if nutrition_list:
+                dietary_goals = context.get("profile", {}).get("preferences", {}).get("dietary_goals", [])
+                nutrition_data = nutrition_to_dicts(nutrition_list)
+                nutrition_summary = compute_summary(nutrition_list, dietary_goals, full_text)
+        except Exception:
+            pass  # Don't fail meal plan if nutrition estimation fails
+
         # Yield final result
         planning_meta = planning_result.get("meta", {})
 
@@ -839,5 +866,7 @@ Create a helpful meal plan response."""
                 "streaming": True,
                 "grocery": grocery_result,
                 "missing_grocery": missing_grocery,
+                "nutrition": nutrition_data,  # M4.5: Per-meal nutrition estimates
+                "nutrition_summary": nutrition_summary,  # M4.5: Aggregated nutrition summary
             },
         })
