@@ -9,6 +9,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 
 from gateway.store.profile import get_or_create_profile, update_profile
+from gateway.store.household_members import get_household_user_ids
 
 
 def conn():
@@ -75,7 +76,8 @@ def create_grocery_session(
 
 
 def get_session(session_id: int, user_id: int) -> Optional[Dict[str, Any]]:
-    """Get a grocery session by ID."""
+    """Get a grocery session by ID (M3.2: household-scoped)."""
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
@@ -83,9 +85,9 @@ def get_session(session_id: int, user_id: int) -> Optional[Dict[str, Any]]:
                    items, items_total, items_checked, auto_add_to_pantry,
                    store_name, notes
             FROM grocery_sessions
-            WHERE id = %s AND user_id = %s
+            WHERE id = %s AND user_id = ANY(%s)
             """,
-            (session_id, user_id)
+            (session_id, household_ids)
         )
         row = cur.fetchone()
 
@@ -108,18 +110,19 @@ def get_session(session_id: int, user_id: int) -> Optional[Dict[str, Any]]:
 
 
 def get_active_session(user_id: int) -> Optional[Dict[str, Any]]:
-    """Get the user's currently active grocery session."""
+    """Get the household's currently active grocery session (M3.2: shared)."""
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
             SELECT id, artifact_id, status, started_at, items, items_total,
                    items_checked, auto_add_to_pantry, store_name
             FROM grocery_sessions
-            WHERE user_id = %s AND status = 'in_progress'
+            WHERE user_id = ANY(%s) AND status = 'in_progress'
             ORDER BY started_at DESC
             LIMIT 1
             """,
-            (user_id,)
+            (household_ids,)
         )
         row = cur.fetchone()
 
@@ -176,15 +179,16 @@ def check_item(
     if not item_found:
         return {"error": f"Item '{item_name}' not found"}
 
-    # Update database
+    # Update database (M3.2: household-scoped)
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
             SET items = %s, items_checked = %s
-            WHERE id = %s AND user_id = %s
+            WHERE id = %s AND user_id = ANY(%s)
             """,
-            (json.dumps(items), items_checked, session_id, user_id)
+            (json.dumps(items), items_checked, session_id, household_ids)
         )
 
     return {
@@ -227,14 +231,16 @@ def skip_item(
     # Recalculate checked count
     items_checked = sum(1 for item in items if item["checked"])
 
+    # M3.2: household-scoped update
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
             SET items = %s, items_checked = %s
-            WHERE id = %s AND user_id = %s
+            WHERE id = %s AND user_id = ANY(%s)
             """,
-            (json.dumps(items), items_checked, session_id, user_id)
+            (json.dumps(items), items_checked, session_id, household_ids)
         )
 
     return {"status": "skipped", "item": item_name}
@@ -266,15 +272,16 @@ def complete_session(
     if session["auto_add_to_pantry"] and checked_items:
         items_added_to_pantry = _add_items_to_pantry(user_id, checked_items)
 
-    # Update session status
+    # Update session status (M3.2: household-scoped)
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
             SET status = 'completed', completed_at = %s, notes = %s
-            WHERE id = %s AND user_id = %s
+            WHERE id = %s AND user_id = ANY(%s)
             """,
-            (datetime.now(timezone.utc), notes, session_id, user_id)
+            (datetime.now(timezone.utc), notes, session_id, household_ids)
         )
 
     return {
@@ -288,16 +295,17 @@ def complete_session(
 
 
 def abandon_session(session_id: int, user_id: int) -> Dict[str, Any]:
-    """Abandon a grocery session without completing."""
+    """Abandon a grocery session without completing (M3.2: household-scoped)."""
+    household_ids = get_household_user_ids(user_id)
     with conn().cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
             SET status = 'abandoned', completed_at = %s
-            WHERE id = %s AND user_id = %s
+            WHERE id = %s AND user_id = ANY(%s)
             RETURNING items_checked, items_total
             """,
-            (datetime.now(timezone.utc), session_id, user_id)
+            (datetime.now(timezone.utc), session_id, household_ids)
         )
         row = cur.fetchone()
 
