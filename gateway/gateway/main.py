@@ -7,7 +7,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, conversations, suggestions, push, pages, account, weekly_review, webhooks, subscription, household_sharing
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, conversations, suggestions, push, pages, account, weekly_review, webhooks, subscription, household_sharing, well_known, app_info
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -166,4 +166,6 @@ app.include_router(webhooks.router, prefix="/v1")  # M2.1: RevenueCat subscripti
 app.include_router(subscription.router, prefix="/v1")  # M2.2: Paywall config + quota checks
 app.include_router(household_sharing.router, prefix="/v1")  # M3.2: Family sharing
 app.include_router(admin_router.router, prefix="/v1/admin")  # Step 15: Admin & ops
+app.include_router(well_known.router)  # M3.4: Apple App Site Association (no prefix)
+app.include_router(app_info.router, prefix="/v1")  # M3.4: Public app info for landing page
 app.include_router(pages.router)  # App Store pages (support, privacy) - no prefix
