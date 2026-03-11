@@ -42,11 +42,21 @@ public enum DS {
         public static let featureMeals = Color(hex: "#10B981")      // Green - meals/food
         public static let featureRoutines = Color(hex: "#8B5CF6")   // Purple - bedtime/routines
         public static let featureChores = Color(hex: "#3B82F6")     // Blue - chores/tasks
+        public static let featureActivities = Color(hex: "#F59E0B") // Amber - activities/play
+        public static let featureSchool = Color(hex: "#EC4899")     // Pink - school/lunch
+        public static let featureHealth = Color(hex: "#14B8A6")     // Teal - health/milestones
+        public static let featureEvents = Color(hex: "#F97316")     // Orange - events/parties
+        public static let featureTravel = Color(hex: "#6366F1")     // Indigo - travel/outings
 
         // Feature soft backgrounds
         public static let featureMealsSoft = dynamicColor(light: "#D1FAE5", dark: "#064E3B")
         public static let featureRoutinesSoft = dynamicColor(light: "#EDE9FE", dark: "#4C1D95")
         public static let featureChoresSoft = dynamicColor(light: "#DBEAFE", dark: "#1E3A8A")
+        public static let featureActivitiesSoft = dynamicColor(light: "#FEF3C7", dark: "#78350F")
+        public static let featureSchoolSoft = dynamicColor(light: "#FCE7F3", dark: "#831843")
+        public static let featureHealthSoft = dynamicColor(light: "#CCFBF1", dark: "#134E4A")
+        public static let featureEventsSoft = dynamicColor(light: "#FFEDD5", dark: "#7C2D12")
+        public static let featureTravelSoft = dynamicColor(light: "#E0E7FF", dark: "#312E81")
 
         // Status colors - consistent across modes
         public static let danger = Color(hex: "#DC2626")

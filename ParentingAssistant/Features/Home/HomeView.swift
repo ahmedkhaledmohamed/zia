@@ -56,44 +56,38 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Spacing.xl) {
-                    // Hero Header
+                    // 1. Greeting (no subtitle)
                     heroHeader
 
-                    // Daily Briefing Card (if loaded)
+                    // 2. Contextual Cards (priority order: grocery > briefing > weekly review > streak)
+                    activeGrocerySessionCard
                     briefingCard
-
-                    // Streak Card (Step 42: Run Mode)
+                    weeklyReviewCard
                     streakCard
 
-                    // Weekly Review Card (Step 4) - show on Sunday/Monday
-                    weeklyReviewCard
-
-                    // Active Grocery Session Card (Step 43)
-                    activeGrocerySessionCard
-
-                    // Proactive Suggestions Section (Step 3)
-                    suggestionsSection
-
-                    // Quick Actions - AI workflow shortcuts
-                    quickActionsSection
-
-                    // Content based on state
+                    // 3. Your Plans (merged today + create — always visible, adapts to state)
                     switch viewState {
                     case .loading:
                         loadingView
                     case .loaded(let summary):
-                        todaySection(summary: summary)
-                        quickAccessSection
+                        yourPlansSection(summary: summary)
                     case .empty:
-                        createSection
-                        quickAccessSection
+                        yourPlansSection(summary: nil)
                     case .error(let message):
                         DSErrorBannerView(message: message) {
                             loadDashboard()
                         }
-                        createSection
-                        quickAccessSection
+                        yourPlansSection(summary: nil)
                     }
+
+                    // 4. Proactive Suggestions
+                    suggestionsSection
+
+                    // 5. Ask Zia (2-column agent grid)
+                    agentGridSection
+
+                    // 6. Library
+                    quickAccessSection
                 }
                 .padding(DS.Spacing.lg)
             }
@@ -169,16 +163,10 @@ struct HomeView: View {
     // MARK: - Hero Header
 
     private var heroHeader: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text(greetingText)
-                .font(DS.Typography.title.font)
-                .foregroundColor(DS.Colors.textPrimary)
-
-            Text(subtitleText)
-                .font(DS.Typography.body.font)
-                .foregroundColor(DS.Colors.textSecondary)
-        }
-        .padding(.top, DS.Spacing.lg)
+        Text(greetingText)
+            .font(DS.Typography.title.font)
+            .foregroundColor(DS.Colors.textPrimary)
+            .padding(.top, DS.Spacing.lg)
     }
 
     // MARK: - Briefing Card
@@ -248,30 +236,6 @@ struct HomeView: View {
                 BriefingDetailView(briefing: briefing)
                     .environmentObject(DeepLinkManager.shared)
             }
-        } else if briefingClient.isLoading {
-            // Loading skeleton for briefing
-            HStack(spacing: DS.Spacing.md) {
-                Circle()
-                    .fill(DS.Colors.border)
-                    .frame(width: 40, height: 40)
-
-                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                    RoundedRectangle(cornerRadius: DS.Radius.sm)
-                        .fill(DS.Colors.border)
-                        .frame(width: 160, height: 16)
-
-                    RoundedRectangle(cornerRadius: DS.Radius.sm)
-                        .fill(DS.Colors.divider)
-                        .frame(width: 120, height: 12)
-                }
-
-                Spacer()
-            }
-            .padding(DS.Spacing.md)
-            .background(DS.Colors.surface)
-            .cornerRadius(DS.Radius.md)
-            .redacted(reason: .placeholder)
-            .shimmering()
         }
     }
 
@@ -576,42 +540,27 @@ struct HomeView: View {
         }
     }
 
-    private var subtitleText: String {
-        switch viewState {
-        case .loaded:
-            return "Here's what's happening today"
-        case .empty, .error:
-            return "What would you like help with?"
-        case .loading:
-            return "Loading your plans..."
-        }
-    }
+    // MARK: - Agent Grid Section
 
-    // MARK: - Quick Actions Section
-
-    private var quickActionsSection: some View {
+    private var agentGridSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Quick Actions")
+            Text("Ask Zia")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: DS.Spacing.sm) {
-                    ForEach(Missions.all) { mission in
-                        DSMissionChip(
-                            icon: mission.icon,
-                            iconColor: mission.iconColor,
-                            title: mission.title,
-                            subtitle: mission.subtitle
-                        ) {
-                            selectedMission = mission
-                            navigateToChat = true
-                        }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.sm) {
+                ForEach(Missions.all) { mission in
+                    DSAgentCell(
+                        icon: mission.icon,
+                        iconColor: mission.iconColor,
+                        title: mission.title,
+                        subtitle: mission.subtitle
+                    ) {
+                        selectedMission = mission
+                        navigateToChat = true
                     }
                 }
-                .padding(.horizontal, DS.Spacing.lg)
             }
-            .padding(.horizontal, -DS.Spacing.lg)
         }
     }
 
@@ -654,41 +603,24 @@ struct HomeView: View {
         .shimmering()
     }
 
-    // MARK: - Today Section Title
+    // MARK: - Your Plans Section
 
-    /// Returns "Tonight" after 5 PM, "Today" otherwise
-    private var todaySectionTitle: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        return hour >= 17 ? "Tonight" : "Today"
-    }
-
-    // MARK: - Today Section
-
-    private func todaySection(summary: TodaySummary) -> some View {
+    private func yourPlansSection(summary: TodaySummary?) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             // Section header
-            Text(todaySectionTitle)
+            Text("Your Plans")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
 
-            // Overview card if available
-            if let overviewText = summary.overviewText {
-                DSCard {
-                    Text(overviewText)
-                        .font(DS.Typography.body.font)
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
-            }
-
-            // Summary rows in a card container
+            // Unified rows — adapt based on whether artifacts exist
             VStack(spacing: 0) {
                 // Meals row
                 todaySummaryRow(
                     icon: "fork.knife",
                     iconColor: DS.Colors.featureMeals,
-                    title: summary.meals.title,
-                    subtitle: summary.meals.subtitle,
-                    isActive: summary.meals.status == .active
+                    title: summary?.meals.status == .active ? summary!.meals.title : "Meal Planning",
+                    subtitle: summary?.meals.status == .active ? summary!.meals.subtitle : "Tap to get started",
+                    isActive: summary?.meals.status == .active
                 ) {
                     navigateToMeals = true
                 }
@@ -700,9 +632,9 @@ struct HomeView: View {
                 todaySummaryRow(
                     icon: "moon.fill",
                     iconColor: DS.Colors.featureRoutines,
-                    title: summary.routine.title,
-                    subtitle: summary.routine.subtitle,
-                    isActive: summary.routine.status == .active
+                    title: summary?.routine.status == .active ? summary!.routine.title : "Bedtime Routine",
+                    subtitle: summary?.routine.status == .active ? summary!.routine.subtitle : "Tap to get started",
+                    isActive: summary?.routine.status == .active
                 ) {
                     navigateToBedtime = true
                 }
@@ -714,9 +646,9 @@ struct HomeView: View {
                 todaySummaryRow(
                     icon: "checklist",
                     iconColor: DS.Colors.featureChores,
-                    title: summary.chores.title,
-                    subtitle: summary.chores.subtitle,
-                    isActive: summary.chores.status == .active
+                    title: summary?.chores.status == .active ? summary!.chores.title : "Household Tasks",
+                    subtitle: summary?.chores.status == .active ? summary!.chores.subtitle : "Tap to get started",
+                    isActive: summary?.chores.status == .active
                 ) {
                     navigateToChores = true
                 }
@@ -784,44 +716,6 @@ struct HomeView: View {
             .padding(DS.Spacing.md)
         }
         .buttonStyle(.plain)
-    }
-
-    // MARK: - Create Section
-
-    private var createSection: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            // Section header
-            Text("Get Started")
-                .font(DS.Typography.subtitle.font)
-                .foregroundColor(DS.Colors.textPrimary)
-
-            DSCreateCard(
-                icon: "fork.knife",
-                iconColor: DS.Colors.featureMeals,
-                title: "Plan meals",
-                subtitle: "Plan delicious dinners your family will love"
-            ) {
-                navigateToMeals = true
-            }
-
-            DSCreateCard(
-                icon: "moon.fill",
-                iconColor: DS.Colors.featureRoutines,
-                title: "Bedtime help",
-                subtitle: "Create a calming routine for peaceful nights"
-            ) {
-                navigateToBedtime = true
-            }
-
-            DSCreateCard(
-                icon: "checklist",
-                iconColor: DS.Colors.featureChores,
-                title: "Household help",
-                subtitle: "Organize chores for the whole family"
-            ) {
-                navigateToChores = true
-            }
-        }
     }
 
     // MARK: - Library Section

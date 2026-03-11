@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0A1B2C3D4E5F60718293A4B5 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B4C3D2E1F00987654321AB /* WidgetData.swift */; };
 		0F8EA8E76AD1146987AD63ED /* RoutineTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */; };
 		1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */; };
 		1BF90F7E327494C3375461D3 /* WeeklyReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15958E1153BE52FAACE01E3B /* WeeklyReviewView.swift */; };
@@ -95,6 +96,7 @@
 		7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeedbackClient.swift; sourceTree = "<group>"; };
 		8F3A67B00A79F11E03D4C60A /* ParentingShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParentingShortcuts.swift; sourceTree = "<group>"; };
 		A026F512FB3BE29CC1C30B72 /* DashboardClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardClient.swift; sourceTree = "<group>"; };
+		A5B4C3D2E1F00987654321AB /* WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
 		AA0002000000000000000001 /* ParentingAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentingAssistantApp.swift; sourceTree = "<group>"; };
 		AA0002000000000000000002 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		AA0002000000000000000003 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
@@ -269,6 +271,7 @@
 				FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */,
 				AA0002000000000000000007 /* UserModels.swift */,
 				AA0002000000000000000008 /* MealsModels.swift */,
+				A5B4C3D2E1F00987654321AB /* WidgetData.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -323,7 +326,6 @@
 			children = (
 				15958E1153BE52FAACE01E3B /* WeeklyReviewView.swift */,
 			);
-			name = WeeklyReview;
 			path = WeeklyReview;
 			sourceTree = "<group>";
 		};
@@ -458,7 +460,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1500;
-				LastUpgradeCheck = 2610;
+				LastUpgradeCheck = 2630;
 				TargetAttributes = {
 					AA0006000000000000000001 = {
 						CreatedOnToolsVersion = 15.0;
@@ -549,6 +551,7 @@
 				AA0001000000000000000009 /* SignInWithAppleButtonView.swift in Sources */,
 				AA0001000000000000000014 /* AppSession.swift in Sources */,
 				835AD1A860AF1E4D34EBC20D /* NotificationManager.swift in Sources */,
+				0A1B2C3D4E5F60718293A4B5 /* WidgetData.swift in Sources */,
 				FA2D030C2ED6014A00248272 /* TokenRefreshService.swift in Sources */,
 				B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */,
 				9F5625FADF19845F7C7A9A56 /* OnboardingFlowView.swift in Sources */,
@@ -611,6 +614,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = VMXQN9K3P2;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -675,6 +679,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = VMXQN9K3P2;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -707,7 +712,6 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1.1;
 				DEVELOPMENT_ASSET_PATHS = "";
-				DEVELOPMENT_TEAM = VMXQN9K3P2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ParentingAssistant/Info.plist;
@@ -739,7 +743,6 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1.1;
 				DEVELOPMENT_ASSET_PATHS = "";
-				DEVELOPMENT_TEAM = VMXQN9K3P2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ParentingAssistant/Info.plist;

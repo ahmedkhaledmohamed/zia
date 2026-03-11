@@ -683,6 +683,52 @@ struct DSCreateCard: View {
     }
 }
 
+// MARK: - DSAgentCell
+
+/// Compact grid cell for the "Ask Zia" agent grid on the home screen
+struct DSAgentCell: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let subtitle: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                // Icon circle
+                ZStack {
+                    Circle()
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 36, height: 36)
+
+                    Image(systemName: icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(iconColor)
+                }
+
+                // Title
+                Text(title)
+                    .font(DS.Typography.labelLarge)
+                    .foregroundColor(DS.Colors.textPrimary)
+                    .lineLimit(1)
+
+                // Subtitle
+                Text(subtitle)
+                    .font(DS.Typography.caption.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - DSEmptyStateView
 
 /// Generic empty state view for screens with no content
