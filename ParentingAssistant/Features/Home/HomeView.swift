@@ -59,11 +59,10 @@ struct HomeView: View {
                     // 1. Greeting (no subtitle)
                     heroHeader
 
-                    // 2. Contextual Cards (priority order: grocery > briefing > weekly review > streak)
+                    // 2. Contextual Cards (compact single-row format)
                     activeGrocerySessionCard
                     briefingCard
                     weeklyReviewCard
-                    streakCard
 
                     // 3. Your Plans (merged today + create — always visible, adapts to state)
                     switch viewState {
@@ -163,10 +162,28 @@ struct HomeView: View {
     // MARK: - Hero Header
 
     private var heroHeader: some View {
-        Text(greetingText)
-            .font(DS.Typography.title.font)
-            .foregroundColor(DS.Colors.textPrimary)
-            .padding(.top, DS.Spacing.lg)
+        HStack(spacing: DS.Spacing.sm) {
+            Text(greetingText)
+                .font(DS.Typography.title.font)
+                .foregroundColor(DS.Colors.textPrimary)
+
+            // Inline streak badge
+            if let stats = routineRunClient.stats, stats.currentStreak > 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 14))
+                        .foregroundColor(.orange)
+                    Text("\(stats.currentStreak) days")
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(.orange)
+                }
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
+                .background(Color.orange.opacity(0.12))
+                .cornerRadius(DS.Radius.pill)
+            }
+        }
+        .padding(.top, DS.Spacing.lg)
     }
 
     // MARK: - Briefing Card
@@ -177,54 +194,31 @@ struct HomeView: View {
             Button {
                 showBriefingDetail = true
             } label: {
-                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                    HStack {
-                        // Icon
-                        ZStack {
-                            Circle()
-                                .fill(DS.Colors.primary.opacity(0.15))
-                                .frame(width: 40, height: 40)
+                HStack(spacing: DS.Spacing.md) {
+                    ZStack {
+                        Circle()
+                            .fill(DS.Colors.primary.opacity(0.15))
+                            .frame(width: 36, height: 36)
 
-                            Image(systemName: briefingIcon(for: briefing.briefingType))
-                                .font(.system(size: 18))
-                                .foregroundColor(DS.Colors.primary)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(briefingTitle(for: briefing.briefingType))
-                                .font(DS.Typography.labelLarge)
-                                .foregroundColor(DS.Colors.textPrimary)
-
-                            Text(briefingSubtitle(for: briefing.briefingType))
-                                .font(DS.Typography.caption.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(DS.Colors.textTertiary)
+                        Image(systemName: briefingIcon(for: briefing.briefingType))
+                            .font(.system(size: 16))
+                            .foregroundColor(DS.Colors.primary)
                     }
 
-                    // Briefing summary text
-                    Text(briefing.notification.body)
-                        .font(DS.Typography.body.font)
+                    Text(briefingTitle(for: briefing.briefingType))
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    Text(briefingTagline(for: briefing))
+                        .font(DS.Typography.caption.font)
                         .foregroundColor(DS.Colors.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(1)
 
-                    // Tags showing what's included
-                    HStack(spacing: DS.Spacing.xs) {
-                        if briefing.hasMealPlan {
-                            briefingTag(icon: "fork.knife", text: "Meals")
-                        }
-                        if briefing.hasRoutine {
-                            briefingTag(icon: "moon.fill", text: "Routine")
-                        }
-                        if briefing.hasChores {
-                            briefingTag(icon: "checklist", text: "Chores")
-                        }
-                    }
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
                 }
                 .padding(DS.Spacing.md)
                 .background(DS.Colors.surface)
@@ -239,90 +233,17 @@ struct HomeView: View {
         }
     }
 
-    private func briefingTag(icon: String, text: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 10))
-            Text(text)
-                .font(DS.Typography.labelSmall)
-        }
-        .foregroundColor(DS.Colors.textSecondary)
-        .padding(.horizontal, DS.Spacing.xs)
-        .padding(.vertical, 4)
-        .background(DS.Colors.background)
-        .cornerRadius(DS.Radius.sm)
+    /// Compact tagline summarizing what's in the briefing, e.g. "Meals, Routine ready"
+    private func briefingTagline(for briefing: DailyBriefingResponse) -> String {
+        var parts: [String] = []
+        if briefing.hasMealPlan { parts.append("Meals") }
+        if briefing.hasRoutine { parts.append("Routine") }
+        if briefing.hasChores { parts.append("Chores") }
+        if parts.isEmpty { return "Tap to view" }
+        return parts.joined(separator: ", ") + " ready"
     }
 
-    // MARK: - Streak Card (Step 42)
-
-    @ViewBuilder
-    private var streakCard: some View {
-        if let stats = routineRunClient.stats, stats.currentStreak > 0 {
-            HStack(spacing: DS.Spacing.md) {
-                // Streak flame icon
-                ZStack {
-                    Circle()
-                        .fill(Color.orange.opacity(0.15))
-                        .frame(width: 48, height: 48)
-
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 24))
-                        .foregroundColor(.orange)
-                }
-
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Text("\(stats.currentStreak) Day Streak!")
-                            .font(DS.Typography.titleSmall)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        if stats.currentStreak >= 7 {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: 12))
-                                .foregroundColor(.yellow)
-                        }
-                    }
-
-                    Text(streakMessage(for: stats.currentStreak))
-                        .font(DS.Typography.caption.font)
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
-
-                Spacer()
-
-                // Completion rate badge
-                VStack(spacing: 2) {
-                    Text("\(Int(stats.completionRate))%")
-                        .font(DS.Typography.titleSmall)
-                        .foregroundColor(DS.Colors.primary)
-                    Text("Complete")
-                        .font(.system(size: 10))
-                        .foregroundColor(DS.Colors.textTertiary)
-                }
-            }
-            .padding(DS.Spacing.md)
-            .background(DS.Colors.surface)
-            .cornerRadius(DS.Radius.md)
-            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
-        }
-    }
-
-    private func streakMessage(for streak: Int) -> String {
-        switch streak {
-        case 1:
-            return "Great start! Keep it going!"
-        case 2...3:
-            return "You're building momentum!"
-        case 4...6:
-            return "Fantastic consistency!"
-        case 7...13:
-            return "One whole week! Amazing!"
-        case 14...29:
-            return "Two weeks strong!"
-        default:
-            return "You're a routine champion!"
-        }
-    }
+    // Streak is now displayed inline in heroHeader
 
     // MARK: - Weekly Review Card (Step 4)
 
@@ -340,22 +261,16 @@ struct HomeView: View {
                     ZStack {
                         Circle()
                             .fill(Color.purple.opacity(0.15))
-                            .frame(width: 44, height: 44)
+                            .frame(width: 36, height: 36)
 
                         Image(systemName: "chart.bar.doc.horizontal")
-                            .font(.system(size: 20))
+                            .font(.system(size: 16))
                             .foregroundColor(.purple)
                     }
 
-                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                        Text("Weekly Review Ready")
-                            .font(DS.Typography.labelLarge)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        Text("See how your family did this week")
-                            .font(DS.Typography.caption.font)
-                            .foregroundColor(DS.Colors.textSecondary)
-                    }
+                    Text("Weekly Review Ready")
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
 
                     Spacer()
 
@@ -387,40 +302,33 @@ struct HomeView: View {
                     // Cart icon with progress ring
                     ZStack {
                         Circle()
-                            .stroke(DS.Colors.border, lineWidth: 3)
-                            .frame(width: 48, height: 48)
+                            .stroke(DS.Colors.border, lineWidth: 2.5)
+                            .frame(width: 36, height: 36)
 
                         Circle()
                             .trim(from: 0, to: session.progressPercent / 100)
-                            .stroke(DS.Colors.success, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .frame(width: 48, height: 48)
+                            .stroke(DS.Colors.success, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .frame(width: 36, height: 36)
                             .rotationEffect(.degrees(-90))
 
                         Image(systemName: "cart.fill")
-                            .font(.system(size: 20))
+                            .font(.system(size: 14))
                             .foregroundColor(DS.Colors.primary)
                     }
 
-                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                        Text("Shopping in Progress")
-                            .font(DS.Typography.labelLarge)
-                            .foregroundColor(DS.Colors.textPrimary)
+                    Text("Shopping")
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
 
-                        Text("\(session.itemsChecked) of \(session.itemsTotal) items checked")
-                            .font(DS.Typography.caption.font)
-                            .foregroundColor(DS.Colors.textSecondary)
-                    }
+                    Text("\(session.itemsChecked)/\(session.itemsTotal) items")
+                        .font(DS.Typography.caption.font)
+                        .foregroundColor(DS.Colors.textSecondary)
 
                     Spacer()
 
-                    // Resume button
-                    Text("Resume")
-                        .font(DS.Typography.labelMedium)
-                        .foregroundColor(DS.Colors.primary)
-                        .padding(.horizontal, DS.Spacing.sm)
-                        .padding(.vertical, DS.Spacing.xs)
-                        .background(DS.Colors.primary.opacity(0.1))
-                        .cornerRadius(DS.Radius.pill)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
                 }
                 .padding(DS.Spacing.md)
                 .background(DS.Colors.surface)
@@ -509,20 +417,6 @@ struct HomeView: View {
             return "Evening Briefing"
         default:
             return "Daily Briefing"
-        }
-    }
-
-    /// Briefing subtitle based on briefing type from backend
-    private func briefingSubtitle(for briefingType: String) -> String {
-        switch briefingType {
-        case "morning":
-            return "Start your day organized"
-        case "afternoon":
-            return "Check in on today's progress"
-        case "evening":
-            return "Wind down and prepare for tomorrow"
-        default:
-            return "Your family's plans at a glance"
         }
     }
 
