@@ -143,7 +143,7 @@ struct BriefingDetailView: View {
 
     private var quickActionsSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Quick Actions")
+            Text("Your Plans")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
                 .padding(.top, DS.Spacing.md)

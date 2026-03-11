@@ -34,6 +34,7 @@
 		AA0001000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0002000000000000000015 /* Assets.xcassets */; };
 		B2C599C9D980C35A105F2C3D /* CalendarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB054DD113E189E1CA6CC097 /* CalendarManager.swift */; };
 		C88ED450C7B8B585AE452DD1 /* BriefingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */; };
+		56093BBB83DE3AA4300A675A /* PlansHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79478141EB2E112E7A2002B2 /* PlansHubView.swift */; };
 		C90F6A117D8C5E38B5A0BD34 /* SiriTipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E97D4EE7C1871EDA4AFAB5 /* SiriTipsView.swift */; };
 		EACF069AC54B1C15B7EE5AFA /* RoutineRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F339773CF97C9427E4814FB6 /* RoutineRunView.swift */; };
 		EDFF4A274AC2065409350F8B /* FeedbackClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3B5956BEED3E53FB12AC86 /* FeedbackClient.swift */; };
@@ -85,6 +86,7 @@
 		0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
 		10C8BBD0F7ACFA63486DFA43 /* GroceryChecklistView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GroceryChecklistView.swift; sourceTree = "<group>"; };
 		1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingDetailView.swift; sourceTree = "<group>"; };
+		79478141EB2E112E7A2002B2 /* PlansHubView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlansHubView.swift; sourceTree = "<group>"; };
 		15958E1153BE52FAACE01E3B /* WeeklyReviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeeklyReviewView.swift; sourceTree = "<group>"; };
 		34DB955FB0195D3027C90E18 /* RoutineRunClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutineRunClient.swift; sourceTree = "<group>"; };
 		3FDAD99F06CA0D5277B13FAB /* SiriSnippetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SiriSnippetViews.swift; sourceTree = "<group>"; };
@@ -398,6 +400,7 @@
 			children = (
 				FA8331AA2ECAB70D00560F8C /* HomeView.swift */,
 				1348665679B666C9C5F1D9B2 /* BriefingDetailView.swift */,
+				79478141EB2E112E7A2002B2 /* PlansHubView.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -560,6 +563,7 @@
 				0F8EA8E76AD1146987AD63ED /* RoutineTimelineView.swift in Sources */,
 				989397B01134E0A079820E34 /* NotificationSettingsView.swift in Sources */,
 				C88ED450C7B8B585AE452DD1 /* BriefingDetailView.swift in Sources */,
+				56093BBB83DE3AA4300A675A /* PlansHubView.swift in Sources */,
 				308032647F077DA44EDFA41F /* BriefingClient.swift in Sources */,
 				EDFF4A274AC2065409350F8B /* FeedbackClient.swift in Sources */,
 				F15F3A9098805AAF0FF16E9D /* RoutineRunClient.swift in Sources */,
