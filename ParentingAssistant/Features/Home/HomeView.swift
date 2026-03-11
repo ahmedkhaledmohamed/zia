@@ -41,6 +41,9 @@ struct HomeView: View {
     @State private var navigateToPlansHub = false
     @State private var selectedArtifactId: Int?
     @State private var suggestionPrompt: String?  // Step 3: Prompt from accepted suggestion
+    @State private var showAgentConfig = false
+    @State private var selectedAgentConfig: AgentConfig?
+    @State private var configuredMode: String?
 
     // Default initializer for standalone use
     init(navigateToMeals: Binding<Bool> = .constant(false),
@@ -126,7 +129,17 @@ struct HomeView: View {
                 BedtimeRoutineView()
             }
             .navigationDestination(isPresented: $navigateToChat) {
-                ChatView(initialMission: selectedMission, initialPrompt: suggestionPrompt)
+                ChatView(initialMission: selectedMission, initialPrompt: suggestionPrompt, initialMode: configuredMode)
+            }
+            .sheet(isPresented: $showAgentConfig) {
+                if let config = selectedAgentConfig {
+                    AgentConfigSheet(config: config) { prompt, mode in
+                        selectedMission = nil
+                        suggestionPrompt = prompt
+                        configuredMode = mode
+                        navigateToChat = true
+                    }
+                }
             }
             .fullScreenCover(isPresented: $navigateToGrocerySession) {
                 if let session = grocerySessionClient.activeSession {
@@ -424,10 +437,31 @@ struct HomeView: View {
                         title: mission.title,
                         subtitle: mission.subtitle
                     ) {
-                        selectedMission = mission
-                        navigateToChat = true
+                        handleAgentTap(mission)
                     }
                 }
+            }
+        }
+    }
+
+    /// Route agent taps: dedicated views for core 3, config sheet for chat-only 5
+    private func handleAgentTap(_ mission: Mission) {
+        switch mission.modeHint {
+        case AssistMode.meals:
+            navigateToMeals = true
+        case AssistMode.routines:
+            navigateToBedtime = true
+        case AssistMode.chores:
+            navigateToChores = true
+        default:
+            // Chat-only agent — show config sheet
+            if let config = AgentConfigs.forMode(mission.modeHint) {
+                selectedAgentConfig = config
+                showAgentConfig = true
+            } else {
+                // Fallback: go directly to chat
+                selectedMission = mission
+                navigateToChat = true
             }
         }
     }

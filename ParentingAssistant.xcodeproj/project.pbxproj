@@ -66,6 +66,8 @@
 		FA8331A42ECAB6DF00560F8C /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA83319F2ECAB6DF00560F8C /* DesignSystem.swift */; };
 		FA8331A52ECAB6DF00560F8C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A22ECAB6DF00560F8C /* RootView.swift */; };
 		FA8331AE2ECAB70D00560F8C /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A82ECAB70D00560F8C /* ChatView.swift */; };
+		B76DC15B7B0B76974D76791C /* AgentConfigs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4519764936DF0C7D463FF287 /* AgentConfigs.swift */; };
+		4C04C66FD8898419172D4097 /* AgentConfigSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F0345005500265BAF70B379 /* AgentConfigSheet.swift */; };
 		FA8331AF2ECAB70D00560F8C /* MealPlannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */; };
 		FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331A62ECAB70D00560F8C /* BedtimeRoutineView.swift */; };
 		FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8331AA2ECAB70D00560F8C /* HomeView.swift */; };
@@ -147,6 +149,8 @@
 		FA8331A22ECAB6DF00560F8C /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		FA8331A62ECAB70D00560F8C /* BedtimeRoutineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BedtimeRoutineView.swift; sourceTree = "<group>"; };
 		FA8331A82ECAB70D00560F8C /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		1F0345005500265BAF70B379 /* AgentConfigSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConfigSheet.swift; sourceTree = "<group>"; };
+		4519764936DF0C7D463FF287 /* AgentConfigs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConfigs.swift; sourceTree = "<group>"; };
 		FA8331AA2ECAB70D00560F8C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlannerView.swift; sourceTree = "<group>"; };
 		FA8331B22ECB8D5A00560F8C /* AssistModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistModels.swift; sourceTree = "<group>"; };
@@ -391,6 +395,8 @@
 			isa = PBXGroup;
 			children = (
 				FA8331A82ECAB70D00560F8C /* ChatView.swift */,
+				4519764936DF0C7D463FF287 /* AgentConfigs.swift */,
+				1F0345005500265BAF70B379 /* AgentConfigSheet.swift */,
 			);
 			path = Chat;
 			sourceTree = "<group>";
@@ -517,6 +523,8 @@
 				AA0001000000000000000003 /* Keychain.swift in Sources */,
 				FA2D03202EE22AB100248272 /* ConversationModels.swift in Sources */,
 				FA8331AE2ECAB70D00560F8C /* ChatView.swift in Sources */,
+				B76DC15B7B0B76974D76791C /* AgentConfigs.swift in Sources */,
+				4C04C66FD8898419172D4097 /* AgentConfigSheet.swift in Sources */,
 				FA8331AF2ECAB70D00560F8C /* MealPlannerView.swift in Sources */,
 				FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */,
 				FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */,
