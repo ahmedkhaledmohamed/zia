@@ -68,13 +68,10 @@ struct HomeView: View {
                     // 3. Your Plans Hub (single compact row → navigates to detail)
                     plansHubRow
 
-                    // 4. Proactive Suggestions
-                    suggestionsSection
-
-                    // 5. Ask Zia (2-column agent grid)
+                    // 4. Ask Zia (2-column agent grid)
                     agentGridSection
 
-                    // 6. Library
+                    // 5. Library
                     quickAccessSection
                 }
                 .padding(DS.Spacing.lg)
@@ -219,20 +216,29 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $showBriefingDetail) {
-                BriefingDetailView(briefing: briefing)
-                    .environmentObject(DeepLinkManager.shared)
+                BriefingDetailView(
+                    briefing: briefing,
+                    suggestions: suggestionsClient.suggestions,
+                    onSuggestionAccept: { handleSuggestionAccept($0) },
+                    onSuggestionDismiss: { handleSuggestionDismiss($0) }
+                )
+                .environmentObject(DeepLinkManager.shared)
             }
         }
     }
 
-    /// Compact tagline summarizing what's in the briefing, e.g. "Meals, Routine ready"
+    /// Compact tagline summarizing what's in the briefing
     private func briefingTagline(for briefing: DailyBriefingResponse) -> String {
         var parts: [String] = []
         if briefing.hasMealPlan { parts.append("Meals") }
         if briefing.hasRoutine { parts.append("Routine") }
         if briefing.hasChores { parts.append("Chores") }
+        let suggestionCount = suggestionsClient.suggestions.count
+        if suggestionCount > 0 {
+            parts.append("\(suggestionCount) tip\(suggestionCount == 1 ? "" : "s")")
+        }
         if parts.isEmpty { return "Tap to view" }
-        return parts.joined(separator: ", ") + " ready"
+        return parts.joined(separator: ", ")
     }
 
     // Streak is now displayed inline in heroHeader
@@ -331,31 +337,7 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Proactive Suggestions Section (Step 3)
-
-    @ViewBuilder
-    private var suggestionsSection: some View {
-        if !suggestionsClient.suggestions.isEmpty {
-            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                ForEach(suggestionsClient.suggestions) { suggestion in
-                    DSSuggestionCard(
-                        suggestion: suggestion,
-                        onAccept: {
-                            handleSuggestionAccept(suggestion)
-                        },
-                        onDismiss: {
-                            handleSuggestionDismiss(suggestion)
-                        }
-                    )
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .move(edge: .top)),
-                        removal: .opacity.combined(with: .move(edge: .trailing))
-                    ))
-                }
-            }
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: suggestionsClient.suggestions.count)
-        }
-    }
+    // MARK: - Suggestion Handlers (displayed inside briefing detail)
 
     private func handleSuggestionAccept(_ suggestion: Suggestion) {
         Analytics.capture("suggestion_accepted", properties: ["suggestion_type": suggestion.type])
