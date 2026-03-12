@@ -485,6 +485,36 @@ async def admin_dashboard():
         </div>
 
         <div class="section">
+            <h2 class="section-title">Subscription Metrics</h2>
+            <div class="metrics-grid" id="revenueGrid">
+                <div class="metric-card">
+                    <div class="metric-label">Total Subscribers</div>
+                    <div class="metric-value" id="totalSubscribers">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Free Users</div>
+                    <div class="metric-value" id="freeUsers">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Plus Users</div>
+                    <div class="metric-value" id="plusUsers">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Pro Users</div>
+                    <div class="metric-value" id="proUsers">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Founder Users</div>
+                    <div class="metric-value" id="founderUsers">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Conversion Rate</div>
+                    <div class="metric-value" id="conversionRate">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
             <h2 class="section-title">Top Users by Usage</h2>
             <table>
                 <thead>
@@ -609,12 +639,29 @@ async def admin_dashboard():
             }
         }
 
+        async function loadRevenue() {
+            try {
+                const response = await fetch('/v1/usage/admin/dashboard/revenue');
+                const data = await response.json();
+
+                document.getElementById('totalSubscribers').textContent = data.total_paid;
+                document.getElementById('freeUsers').textContent = data.by_tier.free || 0;
+                document.getElementById('plusUsers').textContent = data.by_tier.plus || 0;
+                document.getElementById('proUsers').textContent = data.by_tier.pro || 0;
+                document.getElementById('founderUsers').textContent = data.by_tier.founder || 0;
+                document.getElementById('conversionRate').textContent = data.conversion_rate + '%';
+            } catch (err) {
+                console.error('Failed to load revenue:', err);
+            }
+        }
+
         async function loadAll() {
             await Promise.all([
                 loadStats(),
                 loadHealth(),
                 loadExperiments(),
-                loadDailyCosts()
+                loadDailyCosts(),
+                loadRevenue()
             ]);
         }
 
@@ -688,6 +735,52 @@ async def dashboard_experiments():
         "experiments": {k: e.model_dump() for k, e in exps.items()},
         "online_eval_sample_pct": sampling,
         "variant_counts": {}
+    }
+
+
+@router.get("/admin/dashboard/revenue")
+async def dashboard_revenue(db: Session = Depends(get_db)):
+    """Subscription metrics for admin dashboard (no auth required)."""
+    from sqlalchemy import text
+
+    # Count users by tier from user_profiles preferences
+    tier_counts = {"free": 0, "plus": 0, "pro": 0, "founder": 0}
+    total_users = 0
+
+    try:
+        # Get tier distribution from user_profiles
+        result = db.execute(text("""
+            SELECT
+                COALESCE(preferences->>'tier', 'free') as tier,
+                COUNT(*) as cnt
+            FROM user_profiles
+            GROUP BY COALESCE(preferences->>'tier', 'free')
+        """))
+        for row in result:
+            tier_name = row[0]
+            count = row[1]
+            # Normalize "premium" to "pro"
+            if tier_name == "premium":
+                tier_name = "pro"
+            if tier_name in tier_counts:
+                tier_counts[tier_name] += count
+            else:
+                tier_counts["free"] += count
+            total_users += count
+    except Exception:
+        # If user_profiles table doesn't exist, fall back to User count
+        user_count = db.query(func.count(User.id)).scalar() or 0
+        tier_counts["free"] = user_count
+        total_users = user_count
+
+    total_paid = tier_counts["plus"] + tier_counts["pro"] + tier_counts["founder"]
+    conversion_rate = round((total_paid / total_users * 100), 1) if total_users > 0 else 0.0
+
+    return {
+        "total_users": total_users,
+        "total_paid": total_paid,
+        "by_tier": tier_counts,
+        "conversion_rate": conversion_rate,
     }
 
 
