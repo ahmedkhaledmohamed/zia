@@ -94,21 +94,6 @@
         "promotionalOffers" : [],
         "subscriptionPeriod" : "P1Y"
       }
-    },
-    {
-      "displayPrice" : "79.99",
-      "familyShareable" : false,
-      "internalID" : "ZIA_FOUNDER_LIFETIME_001",
-      "localizations" : [
-        {
-          "description" : "Everything in Pro, forever. Limited to 100 slots.",
-          "displayName" : "Zia Founder Lifetime",
-          "locale" : "en_US"
-        }
-      ],
-      "productID" : "zia_founder_lifetime",
-      "referenceName" : "Zia Founder Lifetime",
-      "type" : "NonConsumable"
     }
   ],
   "subscriptionGroups" : [

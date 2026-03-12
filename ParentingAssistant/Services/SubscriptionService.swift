@@ -11,9 +11,10 @@ enum SubscriptionProduct {
     static let plusAnnual = "zia_plus_annual"
     static let proMonthly = "zia_pro_monthly"
     static let proAnnual = "zia_pro_annual"
-    static let founderLifetime = "zia_founder_lifetime"
+    // Founder lifetime removed — reintroduce when cost-per-user data is available
+    // static let founderLifetime = "zia_founder_lifetime"
 
-    static let all = [plusMonthly, plusAnnual, proMonthly, proAnnual, founderLifetime]
+    static let all = [plusMonthly, plusAnnual, proMonthly, proAnnual]
 }
 
 // MARK: - Entitlement Identifiers
@@ -199,8 +200,6 @@ final class SubscriptionService: ObservableObject {
                 tier = .pro; isAnnual = false
             case SubscriptionProduct.proAnnual:
                 tier = .pro; isAnnual = true
-            case SubscriptionProduct.founderLifetime:
-                tier = .founder; isAnnual = false
             default:
                 return nil
             }
