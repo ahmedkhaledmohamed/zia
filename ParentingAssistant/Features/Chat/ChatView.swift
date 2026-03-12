@@ -79,8 +79,11 @@ struct ChatView: View {
     // Optional Siri question to process
     let siriQuestion: String?
 
-    // Optional initial prompt from suggestions (Step 3)
+    // Optional initial prompt from suggestions or agent config
     let initialPrompt: String?
+
+    // Optional mode override (from agent config sheet)
+    let initialMode: String?
 
     @State private var messageText = ""
     @State private var messages: [ChatMessage] = [
@@ -123,10 +126,11 @@ struct ChatView: View {
     @State private var showPaywall = false  // M-PAY.3: Paywall sheet
     @State private var quotaBannerText: String?  // M-PAY.3: Soft gate banner
 
-    init(initialMission: Mission? = nil, siriQuestion: String? = nil, initialPrompt: String? = nil) {
+    init(initialMission: Mission? = nil, siriQuestion: String? = nil, initialPrompt: String? = nil, initialMode: String? = nil) {
         self.initialMission = initialMission
         self.siriQuestion = siriQuestion
         self.initialPrompt = initialPrompt
+        self.initialMode = initialMode
     }
 
     var body: some View {
@@ -277,12 +281,17 @@ struct ChatView: View {
                 }
             }
 
-            // Process suggestion prompt if present (Step 3)
+            // Process suggestion or agent-config prompt if present
             if let prompt = initialPrompt, !hasProcessedInitialPrompt {
                 hasProcessedInitialPrompt = true
-                // Small delay to ensure view is fully loaded
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    sendSuggestionPrompt(prompt)
+                    if let mode = initialMode {
+                        // From agent config sheet — send with explicit mode
+                        sendConfiguredPrompt(prompt, mode: mode)
+                    } else {
+                        // From suggestion — send without mode override
+                        sendSuggestionPrompt(prompt)
+                    }
                 }
             }
         }
@@ -500,6 +509,22 @@ struct ChatView: View {
 
         // Start streaming with generic mode (let intent classifier route based on prompt content)
         streamWithMode(goal: prompt, mode: nil)
+    }
+
+    /// Send a prompt from agent config sheet with explicit mode
+    private func sendConfiguredPrompt(_ prompt: String, mode: String) {
+        guard !isLoading else { return }
+
+        showQuickActions = false
+
+        let userMessage = ChatMessage(
+            text: prompt,
+            role: .user,
+            timestamp: Date()
+        )
+        messages.append(userMessage)
+
+        streamWithMode(goal: prompt, mode: mode)
     }
 
     // MARK: - Stream with Mode

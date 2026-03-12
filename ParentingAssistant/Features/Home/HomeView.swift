@@ -38,8 +38,12 @@ struct HomeView: View {
     @State private var navigateToGrocerySession = false  // Step 43: Resume shopping
     @State private var showWeeklyReview = false  // Step 4: Weekly review
     @State private var selectedMission: Mission?
+    @State private var navigateToPlansHub = false
     @State private var selectedArtifactId: Int?
     @State private var suggestionPrompt: String?  // Step 3: Prompt from accepted suggestion
+    @State private var showAgentConfig = false
+    @State private var selectedAgentConfig: AgentConfig?
+    @State private var configuredMode: String?
     @State private var showPaywall = false  // M-PAY.3: Paywall sheet
 
     // Default initializer for standalone use
@@ -60,34 +64,18 @@ struct HomeView: View {
                     // 1. Greeting (no subtitle)
                     heroHeader
 
-                    // 2. Contextual Cards (priority order: grocery > briefing > weekly review > streak)
+                    // 2. Contextual Cards (compact single-row format)
                     activeGrocerySessionCard
                     briefingCard
                     weeklyReviewCard
-                    streakCard
 
-                    // 3. Your Plans (merged today + create — always visible, adapts to state)
-                    switch viewState {
-                    case .loading:
-                        loadingView
-                    case .loaded(let summary):
-                        yourPlansSection(summary: summary)
-                    case .empty:
-                        yourPlansSection(summary: nil)
-                    case .error(let message):
-                        DSErrorBannerView(message: message) {
-                            loadDashboard()
-                        }
-                        yourPlansSection(summary: nil)
-                    }
+                    // 3. Your Plans Hub (single compact row → navigates to detail)
+                    plansHubRow
 
-                    // 4. Proactive Suggestions
-                    suggestionsSection
-
-                    // 5. Ask Zia (2-column agent grid)
+                    // 4. Ask Zia (2-column agent grid)
                     agentGridSection
 
-                    // 6. Library
+                    // 5. Library
                     quickAccessSection
                 }
                 .padding(DS.Spacing.lg)
@@ -120,6 +108,9 @@ struct HomeView: View {
                     await loadBriefingAndShow()
                 }
             }
+            .navigationDestination(isPresented: $navigateToPlansHub) {
+                PlansHubView()
+            }
             .navigationDestination(isPresented: $navigateToMeals) {
                 MealPlannerView()
             }
@@ -139,7 +130,17 @@ struct HomeView: View {
                 BedtimeRoutineView()
             }
             .navigationDestination(isPresented: $navigateToChat) {
-                ChatView(initialMission: selectedMission, initialPrompt: suggestionPrompt)
+                ChatView(initialMission: selectedMission, initialPrompt: suggestionPrompt, initialMode: configuredMode)
+            }
+            .sheet(isPresented: $showAgentConfig) {
+                if let config = selectedAgentConfig {
+                    AgentConfigSheet(config: config) { prompt, mode in
+                        selectedMission = nil
+                        suggestionPrompt = prompt
+                        configuredMode = mode
+                        navigateToChat = true
+                    }
+                }
             }
             .fullScreenCover(isPresented: $navigateToGrocerySession) {
                 if let session = grocerySessionClient.activeSession {
@@ -164,10 +165,28 @@ struct HomeView: View {
     // MARK: - Hero Header
 
     private var heroHeader: some View {
-        Text(greetingText)
-            .font(DS.Typography.title.font)
-            .foregroundColor(DS.Colors.textPrimary)
-            .padding(.top, DS.Spacing.lg)
+        HStack(spacing: DS.Spacing.sm) {
+            Text(greetingText)
+                .font(DS.Typography.title.font)
+                .foregroundColor(DS.Colors.textPrimary)
+
+            // Inline streak badge
+            if let stats = routineRunClient.stats, stats.currentStreak > 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 14))
+                        .foregroundColor(.orange)
+                    Text("\(stats.currentStreak) days")
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(.orange)
+                }
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
+                .background(Color.orange.opacity(0.12))
+                .cornerRadius(DS.Radius.pill)
+            }
+        }
+        .padding(.top, DS.Spacing.lg)
     }
 
     // MARK: - Briefing Card
@@ -178,54 +197,31 @@ struct HomeView: View {
             Button {
                 showBriefingDetail = true
             } label: {
-                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                    HStack {
-                        // Icon
-                        ZStack {
-                            Circle()
-                                .fill(DS.Colors.primary.opacity(0.15))
-                                .frame(width: 40, height: 40)
+                HStack(spacing: DS.Spacing.md) {
+                    ZStack {
+                        Circle()
+                            .fill(DS.Colors.primary.opacity(0.15))
+                            .frame(width: 36, height: 36)
 
-                            Image(systemName: briefingIcon(for: briefing.briefingType))
-                                .font(.system(size: 18))
-                                .foregroundColor(DS.Colors.primary)
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(briefingTitle(for: briefing.briefingType))
-                                .font(DS.Typography.labelLarge)
-                                .foregroundColor(DS.Colors.textPrimary)
-
-                            Text(briefingSubtitle(for: briefing.briefingType))
-                                .font(DS.Typography.caption.font)
-                                .foregroundColor(DS.Colors.textSecondary)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(DS.Colors.textTertiary)
+                        Image(systemName: briefingIcon(for: briefing.briefingType))
+                            .font(.system(size: 16))
+                            .foregroundColor(DS.Colors.primary)
                     }
 
-                    // Briefing summary text
-                    Text(briefing.notification.body)
-                        .font(DS.Typography.body.font)
+                    Text(briefingTitle(for: briefing.briefingType))
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    Text(briefingTagline(for: briefing))
+                        .font(DS.Typography.caption.font)
                         .foregroundColor(DS.Colors.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(1)
 
-                    // Tags showing what's included
-                    HStack(spacing: DS.Spacing.xs) {
-                        if briefing.hasMealPlan {
-                            briefingTag(icon: "fork.knife", text: "Meals")
-                        }
-                        if briefing.hasRoutine {
-                            briefingTag(icon: "moon.fill", text: "Routine")
-                        }
-                        if briefing.hasChores {
-                            briefingTag(icon: "checklist", text: "Chores")
-                        }
-                    }
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
                 }
                 .padding(DS.Spacing.md)
                 .background(DS.Colors.surface)
@@ -234,96 +230,32 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $showBriefingDetail) {
-                BriefingDetailView(briefing: briefing)
-                    .environmentObject(DeepLinkManager.shared)
+                BriefingDetailView(
+                    briefing: briefing,
+                    suggestions: suggestionsClient.suggestions,
+                    onSuggestionAccept: { handleSuggestionAccept($0) },
+                    onSuggestionDismiss: { handleSuggestionDismiss($0) }
+                )
+                .environmentObject(DeepLinkManager.shared)
             }
         }
     }
 
-    private func briefingTag(icon: String, text: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 10))
-            Text(text)
-                .font(DS.Typography.labelSmall)
+    /// Compact tagline summarizing what's in the briefing
+    private func briefingTagline(for briefing: DailyBriefingResponse) -> String {
+        var parts: [String] = []
+        if briefing.hasMealPlan { parts.append("Meals") }
+        if briefing.hasRoutine { parts.append("Routine") }
+        if briefing.hasChores { parts.append("Chores") }
+        let suggestionCount = suggestionsClient.suggestions.count
+        if suggestionCount > 0 {
+            parts.append("\(suggestionCount) tip\(suggestionCount == 1 ? "" : "s")")
         }
-        .foregroundColor(DS.Colors.textSecondary)
-        .padding(.horizontal, DS.Spacing.xs)
-        .padding(.vertical, 4)
-        .background(DS.Colors.background)
-        .cornerRadius(DS.Radius.sm)
+        if parts.isEmpty { return "Tap to view" }
+        return parts.joined(separator: ", ")
     }
 
-    // MARK: - Streak Card (Step 42)
-
-    @ViewBuilder
-    private var streakCard: some View {
-        if let stats = routineRunClient.stats, stats.currentStreak > 0 {
-            HStack(spacing: DS.Spacing.md) {
-                // Streak flame icon
-                ZStack {
-                    Circle()
-                        .fill(Color.orange.opacity(0.15))
-                        .frame(width: 48, height: 48)
-
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 24))
-                        .foregroundColor(.orange)
-                }
-
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Text("\(stats.currentStreak) Day Streak!")
-                            .font(DS.Typography.titleSmall)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        if stats.currentStreak >= 7 {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: 12))
-                                .foregroundColor(.yellow)
-                        }
-                    }
-
-                    Text(streakMessage(for: stats.currentStreak))
-                        .font(DS.Typography.caption.font)
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
-
-                Spacer()
-
-                // Completion rate badge
-                VStack(spacing: 2) {
-                    Text("\(Int(stats.completionRate))%")
-                        .font(DS.Typography.titleSmall)
-                        .foregroundColor(DS.Colors.primary)
-                    Text("Complete")
-                        .font(.system(size: 10))
-                        .foregroundColor(DS.Colors.textTertiary)
-                }
-            }
-            .padding(DS.Spacing.md)
-            .background(DS.Colors.surface)
-            .cornerRadius(DS.Radius.md)
-            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
-        }
-    }
-
-    private func streakMessage(for streak: Int) -> String {
-        switch streak {
-        case 1:
-            return "Great start! Keep it going!"
-        case 2...3:
-            return "You're building momentum!"
-        case 4...6:
-            return "Fantastic consistency!"
-        case 7...13:
-            return "One whole week! Amazing!"
-        case 14...29:
-            return "Two weeks strong!"
-        default:
-            return "You're a routine champion!"
-        }
-    }
+    // Streak is now displayed inline in heroHeader
 
     // MARK: - Weekly Review Card (Step 4)
 
@@ -341,22 +273,16 @@ struct HomeView: View {
                     ZStack {
                         Circle()
                             .fill(Color.purple.opacity(0.15))
-                            .frame(width: 44, height: 44)
+                            .frame(width: 36, height: 36)
 
                         Image(systemName: "chart.bar.doc.horizontal")
-                            .font(.system(size: 20))
+                            .font(.system(size: 16))
                             .foregroundColor(.purple)
                     }
 
-                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                        Text("Weekly Review Ready")
-                            .font(DS.Typography.labelLarge)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        Text("See how your family did this week")
-                            .font(DS.Typography.caption.font)
-                            .foregroundColor(DS.Colors.textSecondary)
-                    }
+                    Text("Weekly Review Ready")
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
 
                     Spacer()
 
@@ -388,40 +314,33 @@ struct HomeView: View {
                     // Cart icon with progress ring
                     ZStack {
                         Circle()
-                            .stroke(DS.Colors.border, lineWidth: 3)
-                            .frame(width: 48, height: 48)
+                            .stroke(DS.Colors.border, lineWidth: 2.5)
+                            .frame(width: 36, height: 36)
 
                         Circle()
                             .trim(from: 0, to: session.progressPercent / 100)
-                            .stroke(DS.Colors.success, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .frame(width: 48, height: 48)
+                            .stroke(DS.Colors.success, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .frame(width: 36, height: 36)
                             .rotationEffect(.degrees(-90))
 
                         Image(systemName: "cart.fill")
-                            .font(.system(size: 20))
+                            .font(.system(size: 14))
                             .foregroundColor(DS.Colors.primary)
                     }
 
-                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                        Text("Shopping in Progress")
-                            .font(DS.Typography.labelLarge)
-                            .foregroundColor(DS.Colors.textPrimary)
+                    Text("Shopping")
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(DS.Colors.textPrimary)
 
-                        Text("\(session.itemsChecked) of \(session.itemsTotal) items checked")
-                            .font(DS.Typography.caption.font)
-                            .foregroundColor(DS.Colors.textSecondary)
-                    }
+                    Text("\(session.itemsChecked)/\(session.itemsTotal) items")
+                        .font(DS.Typography.caption.font)
+                        .foregroundColor(DS.Colors.textSecondary)
 
                     Spacer()
 
-                    // Resume button
-                    Text("Resume")
-                        .font(DS.Typography.labelMedium)
-                        .foregroundColor(DS.Colors.primary)
-                        .padding(.horizontal, DS.Spacing.sm)
-                        .padding(.vertical, DS.Spacing.xs)
-                        .background(DS.Colors.primary.opacity(0.1))
-                        .cornerRadius(DS.Radius.pill)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(DS.Colors.textTertiary)
                 }
                 .padding(DS.Spacing.md)
                 .background(DS.Colors.surface)
@@ -432,31 +351,7 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Proactive Suggestions Section (Step 3)
-
-    @ViewBuilder
-    private var suggestionsSection: some View {
-        if !suggestionsClient.suggestions.isEmpty {
-            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                ForEach(suggestionsClient.suggestions) { suggestion in
-                    DSSuggestionCard(
-                        suggestion: suggestion,
-                        onAccept: {
-                            handleSuggestionAccept(suggestion)
-                        },
-                        onDismiss: {
-                            handleSuggestionDismiss(suggestion)
-                        }
-                    )
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .move(edge: .top)),
-                        removal: .opacity.combined(with: .move(edge: .trailing))
-                    ))
-                }
-            }
-            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: suggestionsClient.suggestions.count)
-        }
-    }
+    // MARK: - Suggestion Handlers (displayed inside briefing detail)
 
     private func handleSuggestionAccept(_ suggestion: Suggestion) {
         Analytics.capture("suggestion_accepted", properties: ["suggestion_type": suggestion.type])
@@ -513,20 +408,6 @@ struct HomeView: View {
         }
     }
 
-    /// Briefing subtitle based on briefing type from backend
-    private func briefingSubtitle(for briefingType: String) -> String {
-        switch briefingType {
-        case "morning":
-            return "Start your day organized"
-        case "afternoon":
-            return "Check in on today's progress"
-        case "evening":
-            return "Wind down and prepare for tomorrow"
-        default:
-            return "Your family's plans at a glance"
-        }
-    }
-
     /// Briefing card icon based on briefing type from backend
     private func briefingIcon(for briefingType: String) -> String {
         switch briefingType {
@@ -562,8 +443,7 @@ struct HomeView: View {
                         if locked {
                             showPaywall = true
                         } else {
-                            selectedMission = mission
-                            navigateToChat = true
+                            handleAgentTap(mission)
                         }
                     }
                 }
@@ -574,158 +454,75 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Loading View
-
-    private var loadingView: some View {
-        VStack(spacing: DS.Spacing.md) {
-            // Skeleton cards for Today section
-            ForEach(0..<3, id: \.self) { _ in
-                skeletonCard
+    /// Route agent taps: dedicated views for core 3, config sheet for chat-only 5
+    private func handleAgentTap(_ mission: Mission) {
+        switch mission.modeHint {
+        case AssistMode.meals:
+            navigateToMeals = true
+        case AssistMode.routines:
+            navigateToBedtime = true
+        case AssistMode.chores:
+            navigateToChores = true
+        default:
+            // Chat-only agent — show config sheet
+            if let config = AgentConfigs.forMode(mission.modeHint) {
+                selectedAgentConfig = config
+                showAgentConfig = true
+            } else {
+                // Fallback: go directly to chat
+                selectedMission = mission
+                navigateToChat = true
             }
         }
     }
 
-    private var skeletonCard: some View {
-        HStack(spacing: DS.Spacing.md) {
-            // Icon placeholder
-            RoundedRectangle(cornerRadius: DS.Radius.sm)
-                .fill(DS.Colors.border)
-                .frame(width: 44, height: 44)
+    // MARK: - Plans Hub Row (compact entry point)
 
-            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                // Title placeholder
-                RoundedRectangle(cornerRadius: DS.Radius.sm)
-                    .fill(DS.Colors.border)
-                    .frame(width: 140, height: 16)
-
-                // Subtitle placeholder
-                RoundedRectangle(cornerRadius: DS.Radius.sm)
-                    .fill(DS.Colors.divider)
-                    .frame(width: 100, height: 12)
-            }
-
-            Spacer()
-        }
-        .padding(DS.Spacing.md)
-        .background(DS.Colors.surface)
-        .cornerRadius(DS.Radius.md)
-        .redacted(reason: .placeholder)
-        .shimmering()
-    }
-
-    // MARK: - Your Plans Section
-
-    private func yourPlansSection(summary: TodaySummary?) -> some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            // Section header
-            Text("Your Plans")
-                .font(DS.Typography.subtitle.font)
-                .foregroundColor(DS.Colors.textPrimary)
-
-            // Unified rows — adapt based on whether artifacts exist
-            VStack(spacing: 0) {
-                // Meals row
-                todaySummaryRow(
-                    icon: "fork.knife",
-                    iconColor: DS.Colors.featureMeals,
-                    title: summary?.meals.status == .active ? summary!.meals.title : "Meal Planning",
-                    subtitle: summary?.meals.status == .active ? summary!.meals.subtitle : "Tap to get started",
-                    isActive: summary?.meals.status == .active
-                ) {
-                    navigateToMeals = true
-                }
-
-                Divider()
-                    .padding(.leading, 60)
-
-                // Routine row
-                todaySummaryRow(
-                    icon: "moon.fill",
-                    iconColor: DS.Colors.featureRoutines,
-                    title: summary?.routine.status == .active ? summary!.routine.title : "Bedtime Routine",
-                    subtitle: summary?.routine.status == .active ? summary!.routine.subtitle : "Tap to get started",
-                    isActive: summary?.routine.status == .active
-                ) {
-                    navigateToBedtime = true
-                }
-
-                Divider()
-                    .padding(.leading, 60)
-
-                // Chores row
-                todaySummaryRow(
-                    icon: "checklist",
-                    iconColor: DS.Colors.featureChores,
-                    title: summary?.chores.status == .active ? summary!.chores.title : "Household Tasks",
-                    subtitle: summary?.chores.status == .active ? summary!.chores.subtitle : "Tap to get started",
-                    isActive: summary?.chores.status == .active
-                ) {
-                    navigateToChores = true
-                }
-            }
-            .background(DS.Colors.surface)
-            .cornerRadius(DS.Radius.md)
-            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
-        }
-    }
-
-    /// Individual summary row inside the Today card
-    private func todaySummaryRow(
-        icon: String,
-        iconColor: Color,
-        title: String,
-        subtitle: String,
-        isActive: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
+    private var plansHubRow: some View {
+        Button {
+            navigateToPlansHub = true
+        } label: {
             HStack(spacing: DS.Spacing.md) {
-                // Icon badge
                 ZStack {
                     Circle()
-                        .fill(iconColor.opacity(0.15))
-                        .frame(width: 44, height: 44)
+                        .fill(DS.Colors.primary.opacity(0.15))
+                        .frame(width: 36, height: 36)
 
-                    Image(systemName: icon)
-                        .font(.system(size: 20))
-                        .foregroundColor(iconColor)
+                    Image(systemName: "list.bullet.clipboard")
+                        .font(.system(size: 16))
+                        .foregroundColor(DS.Colors.primary)
                 }
 
-                // Content
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    HStack {
-                        Text(title)
-                            .font(DS.Typography.labelLarge)
-                            .foregroundColor(DS.Colors.textPrimary)
-                            .lineLimit(1)
+                Text("Your Plans")
+                    .font(DS.Typography.labelLarge)
+                    .foregroundColor(DS.Colors.textPrimary)
 
-                        if isActive {
-                            Text("Ready")
-                                .font(DS.Typography.labelSmall)
-                                .foregroundColor(DS.Colors.success)
-                                .padding(.horizontal, DS.Spacing.xs)
-                                .padding(.vertical, 2)
-                                .background(DS.Colors.success.opacity(0.1))
-                                .cornerRadius(DS.Radius.sm)
-                        }
-                    }
-
-                    Text(subtitle)
-                        .font(DS.Typography.caption.font)
-                        .foregroundColor(isActive ? DS.Colors.textSecondary : DS.Colors.textTertiary)
-                        .lineLimit(1)
-                }
+                Text(plansHubSubtitle)
+                    .font(DS.Typography.caption.font)
+                    .foregroundColor(DS.Colors.textSecondary)
+                    .lineLimit(1)
 
                 Spacer()
 
-                // Chevron
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(DS.Colors.textTertiary)
             }
             .padding(DS.Spacing.md)
+            .background(DS.Colors.surface)
+            .cornerRadius(DS.Radius.md)
+            .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 2)
         }
         .buttonStyle(.plain)
+    }
+
+    private var plansHubSubtitle: String {
+        if case .loaded(let summary) = viewState {
+            let count = summary.activeCount
+            if count == 0 { return "Get started" }
+            return "\(count) of 3 ready"
+        }
+        return "Meals, Routines, Chores"
     }
 
     // MARK: - Library Section

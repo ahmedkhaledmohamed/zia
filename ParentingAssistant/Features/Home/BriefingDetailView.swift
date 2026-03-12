@@ -3,6 +3,10 @@ import SwiftUI
 /// Full-screen view showing the complete daily briefing
 struct BriefingDetailView: View {
     let briefing: DailyBriefingResponse
+    var suggestions: [Suggestion] = []
+    var onSuggestionAccept: ((Suggestion) -> Void)?
+    var onSuggestionDismiss: ((Suggestion) -> Void)?
+
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var deepLinkManager: DeepLinkManager
 
@@ -10,6 +14,7 @@ struct BriefingDetailView: View {
     @State private var showSavedMealPlans = false
     @State private var showSavedRoutines = false
     @State private var showSavedChores = false
+    @State private var visibleSuggestions: [Suggestion] = []
 
     var body: some View {
         NavigationStack {
@@ -24,7 +29,12 @@ struct BriefingDetailView: View {
                         .foregroundColor(DS.Colors.textPrimary)
                         .lineSpacing(4)
 
-                    // Quick actions section
+                    // Suggestions section
+                    if !visibleSuggestions.isEmpty {
+                        suggestionsSection
+                    }
+
+                    // Your Plans section
                     quickActionsSection
 
                     Spacer(minLength: DS.Spacing.xl)
@@ -57,6 +67,9 @@ struct BriefingDetailView: View {
                 NavigationStack {
                     FilteredArtifactsView(filter: .choreSchedule)
                 }
+            }
+            .onAppear {
+                visibleSuggestions = suggestions
             }
         }
     }
@@ -143,7 +156,7 @@ struct BriefingDetailView: View {
 
     private var quickActionsSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Quick Actions")
+            Text("Your Plans")
                 .font(DS.Typography.subtitle.font)
                 .foregroundColor(DS.Colors.textPrimary)
                 .padding(.top, DS.Spacing.md)
@@ -194,6 +207,33 @@ struct BriefingDetailView: View {
             .padding(DS.Spacing.md)
             .background(DS.Colors.surface)
             .cornerRadius(DS.Radius.md)
+        }
+    }
+
+    // MARK: - Suggestions Section
+
+    private var suggestionsSection: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Suggestions")
+                .font(DS.Typography.subtitle.font)
+                .foregroundColor(DS.Colors.textPrimary)
+                .padding(.top, DS.Spacing.md)
+
+            ForEach(visibleSuggestions) { suggestion in
+                DSSuggestionCard(
+                    suggestion: suggestion,
+                    onAccept: {
+                        onSuggestionAccept?(suggestion)
+                        dismiss()
+                    },
+                    onDismiss: {
+                        withAnimation {
+                            visibleSuggestions.removeAll { $0.id == suggestion.id }
+                        }
+                        onSuggestionDismiss?(suggestion)
+                    }
+                )
+            }
         }
     }
 
