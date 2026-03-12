@@ -18,25 +18,46 @@ from gateway.observability.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Usage tiers configuration
-# Note: max_tokens is the primary limit shown to users (200k tokens)
+# Usage tiers configuration (M-PAY.4: 4-tier model)
+# Note: max_tokens is the primary limit shown to users
 # max_cost_cents is kept for admin dashboard only
-# Weekly quotas are enforced for free tier (M2.1)
+# Weekly quotas enforced per tier
 USAGE_TIERS = {
     "free": {
         "display_name": "Free",
         "max_requests": 500,
         "max_tokens": 200000,  # 200k tokens
-        "max_cost_cents": 1000,  # Admin only - not shown to users
-        "description": "200,000 tokens per month",
+        "max_cost_cents": 1000,  # Admin only
+        "description": "5 plans & 10 messages per week",
         "weekly_limits": {
             "ai_plans": 5,
             "chat_messages": 10,
             "saved_artifacts": 5,
         },
+        "priority_ai": False,
+        "allowed_agents": ["meals", "routines", "chores"],
+        "features": [],
     },
-    "premium": {
-        "display_name": "Premium",
+    "plus": {
+        "display_name": "Plus",
+        "max_requests": 5000,
+        "max_tokens": 2000000,  # 2M tokens
+        "max_cost_cents": 10000,
+        "description": "25 plans & 50 messages per week",
+        "weekly_limits": {
+            "ai_plans": 25,
+            "chat_messages": 50,
+            "saved_artifacts": 25,
+        },
+        "priority_ai": False,
+        "allowed_agents": "all",
+        "features": [
+            "routine_run", "grocery_shopping", "weekly_review",
+            "proactive_suggestions", "briefing_actions",
+        ],
+    },
+    "pro": {
+        "display_name": "Pro",
         "max_requests": 999999,
         "max_tokens": 999999999,
         "max_cost_cents": 999999,
@@ -46,20 +67,37 @@ USAGE_TIERS = {
             "chat_messages": -1,
             "saved_artifacts": -1,
         },
+        "priority_ai": True,
+        "allowed_agents": "all",
+        "features": [
+            "routine_run", "grocery_shopping", "weekly_review",
+            "proactive_suggestions", "briefing_actions",
+            "pdf_export", "custom_duration", "calendar_sync",
+        ],
     },
     "founder": {
         "display_name": "Founder",
         "max_requests": 999999,
-        "max_tokens": 999999999,  # Effectively unlimited
-        "max_cost_cents": 999999,  # Admin only
+        "max_tokens": 999999999,
+        "max_cost_cents": 999999,
         "description": "Unlimited usage for early supporters",
         "weekly_limits": {
             "ai_plans": -1,
             "chat_messages": -1,
             "saved_artifacts": -1,
         },
+        "priority_ai": True,
+        "allowed_agents": "all",
+        "features": [
+            "routine_run", "grocery_shopping", "weekly_review",
+            "proactive_suggestions", "briefing_actions",
+            "pdf_export", "custom_duration", "calendar_sync",
+        ],
     },
 }
+
+# Keep "premium" as an alias for "pro" during migration
+USAGE_TIERS["premium"] = USAGE_TIERS["pro"]
 
 # Default tier for all users
 DEFAULT_TIER = "free"
