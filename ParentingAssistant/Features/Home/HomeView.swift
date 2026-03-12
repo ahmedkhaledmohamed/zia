@@ -44,6 +44,7 @@ struct HomeView: View {
     @State private var showAgentConfig = false
     @State private var selectedAgentConfig: AgentConfig?
     @State private var configuredMode: String?
+    @State private var showPaywall = false  // M-PAY.3: Paywall sheet
 
     // Default initializer for standalone use
     init(navigateToMeals: Binding<Bool> = .constant(false),
@@ -264,7 +265,7 @@ struct HomeView: View {
         let dayOfWeek = Calendar.current.component(.weekday, from: Date())
         let isReviewDay = dayOfWeek == 1 || dayOfWeek == 2 // Sunday or Monday
 
-        if isReviewDay {
+        if isReviewDay && GateService.shared.canAccess(feature: .weeklyReview) {
             Button {
                 showWeeklyReview = true
             } label: {
@@ -431,15 +432,24 @@ struct HomeView: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.sm) {
                 ForEach(Missions.all) { mission in
+                    let locked = GatedAgent.requiresPlus(mission.modeHint) && !GateService.shared.canAccessAgent(mission.modeHint)
                     DSAgentCell(
                         icon: mission.icon,
                         iconColor: mission.iconColor,
                         title: mission.title,
-                        subtitle: mission.subtitle
+                        subtitle: mission.subtitle,
+                        isLocked: locked
                     ) {
-                        handleAgentTap(mission)
+                        if locked {
+                            showPaywall = true
+                        } else {
+                            handleAgentTap(mission)
+                        }
                     }
                 }
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView(triggerReason: "agent_locked")
             }
         }
     }
@@ -585,7 +595,8 @@ struct HomeView: View {
     }
 
     private func loadSuggestions() async {
-        // Step 3: Load proactive suggestions
+        // Step 3: Load proactive suggestions (M-PAY.3: Plus+ only)
+        guard GateService.shared.canAccess(feature: .proactiveSuggestions) else { return }
         await suggestionsClient.fetchSuggestions(limit: 2)
     }
 

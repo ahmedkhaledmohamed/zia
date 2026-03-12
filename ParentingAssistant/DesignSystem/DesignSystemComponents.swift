@@ -691,27 +691,49 @@ struct DSAgentCell: View {
     let iconColor: Color
     let title: String
     let subtitle: String
+    var isLocked: Bool = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                // Icon circle
-                ZStack {
-                    Circle()
-                        .fill(iconColor.opacity(0.15))
-                        .frame(width: 36, height: 36)
+                // Icon circle with optional lock badge
+                ZStack(alignment: .topTrailing) {
+                    ZStack {
+                        Circle()
+                            .fill(iconColor.opacity(isLocked ? 0.08 : 0.15))
+                            .frame(width: 36, height: 36)
 
-                    Image(systemName: icon)
-                        .font(.system(size: 16))
-                        .foregroundColor(iconColor)
+                        Image(systemName: icon)
+                            .font(.system(size: 16))
+                            .foregroundColor(iconColor.opacity(isLocked ? 0.5 : 1))
+                    }
+
+                    if isLocked {
+                        Text("Plus")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color(hex: "#F59E0B"))
+                            .cornerRadius(DS.Radius.pill)
+                            .offset(x: 6, y: -4)
+                    }
                 }
 
                 // Title
-                Text(title)
-                    .font(DS.Typography.labelLarge)
-                    .foregroundColor(DS.Colors.textPrimary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(DS.Typography.labelLarge)
+                        .foregroundColor(isLocked ? DS.Colors.textSecondary : DS.Colors.textPrimary)
+                        .lineLimit(1)
+
+                    if isLocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 10))
+                            .foregroundColor(DS.Colors.textTertiary)
+                    }
+                }
 
                 // Subtitle
                 Text(subtitle)

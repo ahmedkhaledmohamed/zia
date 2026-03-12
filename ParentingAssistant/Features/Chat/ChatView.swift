@@ -123,6 +123,8 @@ struct ChatView: View {
     @State private var navigateToRoutines = false
     @State private var navigateToChores = false
     @State private var selectedArtifactPayload: [String: Any]?
+    @State private var showPaywall = false  // M-PAY.3: Paywall sheet
+    @State private var quotaBannerText: String?  // M-PAY.3: Soft gate banner
 
     init(initialMission: Mission? = nil, siriQuestion: String? = nil, initialPrompt: String? = nil, initialMode: String? = nil) {
         self.initialMission = initialMission
@@ -293,6 +295,16 @@ struct ChatView: View {
                 }
             }
         }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(triggerReason: "quota_exhausted")
+        }
+        .overlay(alignment: .top) {
+            if let bannerText = quotaBannerText {
+                PaywallBanner(text: bannerText)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.top, DS.Spacing.sm)
+            }
+        }
     }
 
     // MARK: - Mission Chips View
@@ -428,6 +440,24 @@ struct ChatView: View {
 
     private func sendMission(_ mission: Mission) {
         guard !isLoading else { return }
+
+        // M-PAY.3: Check agent access
+        if !GateService.shared.canAccessAgent(mission.modeHint) {
+            showPaywall = true
+            return
+        }
+
+        // M-PAY.3: Check message quota
+        let gateAction = GateService.shared.quotaGateAction(for: "chat_messages")
+        switch gateAction {
+        case .hardGate:
+            showPaywall = true
+            return
+        case .softGate(let text):
+            quotaBannerText = text
+        case .allow:
+            quotaBannerText = nil
+        }
 
         showQuickActions = false
 
@@ -581,6 +611,19 @@ struct ChatView: View {
 
     private func sendMessage() {
         guard !messageText.isEmpty, !isLoading else { return }
+
+        // M-PAY.3: Check message quota
+        let gateAction = GateService.shared.quotaGateAction(for: "chat_messages")
+        switch gateAction {
+        case .hardGate:
+            showPaywall = true
+            return
+        case .softGate(let text):
+            quotaBannerText = text
+        case .allow:
+            quotaBannerText = nil
+        }
+
         Analytics.capture("chat_message_sent", properties: ["has_mission": initialMission != nil])
 
         let userGoal = messageText

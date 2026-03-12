@@ -19,6 +19,8 @@ struct MealPlannerView: View {
     @State private var streamingText = ""  // Accumulated streaming tokens
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
+    @State private var showPaywall = false  // M-PAY.3: Paywall sheet
+    @State private var quotaBannerText: String?  // M-PAY.3: Soft gate banner
 
     // Feedback state
     @State private var feedbackState: DSFeedbackState = .none
@@ -306,9 +308,13 @@ struct MealPlannerView: View {
 
                                 DSButton(
                                     "Start Shopping",
-                                    icon: "cart.fill",
+                                    icon: GateService.shared.canAccess(feature: .groceryShopping) ? "cart.fill" : "lock.fill",
                                     style: .primary
                                 ) {
+                                    guard GateService.shared.canAccess(feature: .groceryShopping) else {
+                                        showPaywall = true
+                                        return
+                                    }
                                     // Debug: Print grocery list contents
                                     print("[MealPlannerView] groceryList aisles: \(grocery.aisles)")
                                     if let missing = missingGroceryList {
@@ -410,6 +416,16 @@ struct MealPlannerView: View {
             Analytics.capture("screen_viewed", properties: ["screen": "meal_planner"])
             calendarManager.checkAuthorizationStatus()
         }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(triggerReason: "quota_exhausted")
+        }
+        .overlay(alignment: .top) {
+            if let bannerText = quotaBannerText {
+                PaywallBanner(text: bannerText)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.top, DS.Spacing.sm)
+            }
+        }
     }
 
     // Computed property to check if we have content
@@ -419,6 +435,18 @@ struct MealPlannerView: View {
 
     private func regenerateMeals() {
         guard !isGenerating else { return }
+
+        // M-PAY.3: Check quota gate
+        let gateAction = GateService.shared.quotaGateAction(for: "ai_plans")
+        switch gateAction {
+        case .hardGate:
+            showPaywall = true
+            return
+        case .softGate(let text):
+            quotaBannerText = text
+        case .allow:
+            quotaBannerText = nil
+        }
 
         isGenerating = true
         statusMessage = ""

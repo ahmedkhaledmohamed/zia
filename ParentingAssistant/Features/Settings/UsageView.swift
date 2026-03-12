@@ -17,6 +17,7 @@ struct UsageView: View {
     @State private var errorMessage: String?
     @State private var selectedPeriod = 30 // Default to 30 days
     @State private var showingTierDetails = false
+    @State private var showPaywall = false  // M-PAY.5: Upgrade prompt
 
     private let periodOptions = [
         (7, "Last 7 Days"),
@@ -50,6 +51,9 @@ struct UsageView: View {
                         trendsChartSection(trends)
                     }
 
+                    // Weekly Quota (M-PAY.5)
+                    weeklyQuotaSection
+
                     // Tier Information
                     tierSection(summary)
                 }
@@ -58,6 +62,9 @@ struct UsageView: View {
         }
         .navigationTitle("Usage & Account")
         .navigationBarTitleDisplayMode(.large)
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(triggerReason: "manual_upgrade")
+        }
         .task {
             await loadUsageData()
         }
@@ -237,6 +244,67 @@ struct UsageView: View {
         }
     }
 
+    // MARK: - Weekly Quota Section (M-PAY.5)
+
+    private var weeklyQuotaSection: some View {
+        let preflight = SubscriptionService.shared.preflightCache
+
+        return VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            Text("Weekly Quota")
+                .font(.headline)
+
+            DSCard {
+                VStack(spacing: DS.Spacing.md) {
+                    if let quotas = preflight?.quotas {
+                        ForEach(Array(quotas.sorted(by: { $0.key < $1.key })), id: \.key) { key, quota in
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                HStack {
+                                    Text(quotaDisplayName(key))
+                                        .font(.subheadline)
+                                    Spacer()
+                                    Text("\(quota.used)/\(quota.limit)")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                let percent = quota.limit > 0 ? Double(quota.used) / Double(quota.limit) * 100 : 0
+                                ProgressView(value: min(percent, 100), total: 100)
+                                    .tint(progressColor(for: percent))
+                                Text("\(quota.remaining) remaining")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    } else {
+                        Text("Quota data loading...")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    if let resetsAt = preflight?.resetsAt {
+                        HStack {
+                            Image(systemName: "clock")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Text("Resets \(resetsAt, style: .relative)")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .padding(DS.Spacing.md)
+            }
+        }
+    }
+
+    private func quotaDisplayName(_ key: String) -> String {
+        switch key {
+        case "ai_plans": return "AI Plans"
+        case "chat_messages": return "Chat Messages"
+        case "saved_artifacts": return "Saved Items"
+        default: return key.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+
     private func tierSection(_ summary: UsageSummary) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             HStack {
@@ -250,22 +318,44 @@ struct UsageView: View {
             }
 
             DSCard {
-                HStack {
-                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                        Label(summary.tierInfo.displayName, systemImage: summary.tierInfo.tierIcon)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                        Text(summary.tierInfo.description)
-                            .font(.caption)
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                            Label(summary.tierInfo.displayName, systemImage: summary.tierInfo.tierIcon)
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                            Text(summary.tierInfo.description)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
                             .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .font(.caption)
                     }
 
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .foregroundColor(.secondary)
-                        .font(.caption)
+                    // Upgrade button for free/plus users (M-PAY.5)
+                    if SubscriptionService.shared.tier < .pro {
+                        Divider()
+                        Button {
+                            showPaywall = true
+                        } label: {
+                            HStack {
+                                Image(systemName: "arrow.up.circle.fill")
+                                Text("Upgrade Plan")
+                                    .fontWeight(.medium)
+                            }
+                            .font(.subheadline)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, DS.Spacing.sm)
+                            .background(DS.Colors.primary)
+                            .cornerRadius(DS.Radius.md)
+                        }
+                    }
                 }
                 .padding(DS.Spacing.md)
             }
@@ -496,8 +586,9 @@ struct TierDetailsView: View {
     private func tierSortOrder(_ tierName: String) -> Int {
         switch tierName {
         case "free": return 0
-        case "premium": return 1
-        case "founder": return 2
+        case "plus": return 1
+        case "pro", "premium": return 2
+        case "founder": return 3
         default: return 99
         }
     }

@@ -209,8 +209,9 @@ extension TierInfo {
     var tierColor: String {
         switch name {
         case "founder": return "#FFD700" // Gold
-        case "premium": return "#9B59B6" // Purple
-        case "free": return "#3498DB" // Blue
+        case "pro", "premium": return "#9B59B6" // Purple
+        case "plus": return "#2563EB" // Blue
+        case "free": return "#3498DB" // Light Blue
         default: return "#95A5A6" // Gray
         }
     }
@@ -219,7 +220,8 @@ extension TierInfo {
     var tierIcon: String {
         switch name {
         case "founder": return "star.fill"
-        case "premium": return "crown.fill"
+        case "pro", "premium": return "crown.fill"
+        case "plus": return "plus.circle.fill"
         case "free": return "person.fill"
         default: return "questionmark.circle"
         }

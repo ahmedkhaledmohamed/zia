@@ -16,6 +16,11 @@ struct ProfileView: View {
     @State private var showDeleteFinalConfirmation = false
     @State private var isDeleting = false
     @State private var deleteError: String?
+    @State private var showPaywall = false  // M-PAY.5: Upgrade from profile
+
+    #if DEBUG
+    @State private var debugTier: String = "real"
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -80,6 +85,9 @@ struct ProfileView: View {
                             }
                         }
                     }
+
+                    // Subscription Status (M-PAY.5)
+                    subscriptionCard
 
                     // Settings Section (merged from AboutView)
                     DSCard(title: "Settings", subtitle: "Customize your experience") {
@@ -300,6 +308,41 @@ struct ProfileView: View {
                                     .lineLimit(nil)
                             }
                             .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Debug: Tier Override (DEBUG only)
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                Text("Debug Tier Override")
+                                    .font(DS.Typography.labelMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Text("Override subscription tier for testing gates, paywalls, and quota behavior.")
+                                    .font(DS.Typography.labelSmall)
+                                    .foregroundColor(DS.Colors.textTertiary)
+
+                                Picker("Tier", selection: $debugTier) {
+                                    Text("Use Real Tier").tag("real")
+                                    Text("Free").tag("free")
+                                    Text("Plus").tag("plus")
+                                    Text("Pro").tag("pro")
+                                    Text("Founder").tag("founder")
+                                }
+                                .pickerStyle(.segmented)
+                                .onChange(of: debugTier) { _, newValue in
+                                    if newValue == "real" {
+                                        SubscriptionService.shared.setDebugTier(nil)
+                                    } else if let tier = SubscriptionTier(rawValue: newValue) {
+                                        SubscriptionService.shared.setDebugTier(tier)
+                                    }
+                                }
+
+                                Text("Current tier: \(SubscriptionService.shared.tier.displayName)")
+                                    .font(DS.Typography.labelSmall)
+                                    .foregroundColor(DS.Colors.success)
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
                             #endif
                         }
                     }
@@ -386,6 +429,116 @@ struct ProfileView: View {
             } message: {
                 Text("Your account and all data will be permanently deleted. You will be signed out immediately.")
             }
+        }
+    }
+
+    // MARK: - Subscription Card (M-PAY.5)
+
+    private var subscriptionCard: some View {
+        let tier = SubscriptionService.shared.tier
+
+        return DSCard(title: "Subscription") {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack {
+                    Image(systemName: tierIcon(for: tier))
+                        .foregroundColor(tierColor(for: tier))
+                        .font(.system(size: 20))
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        Text(tier.displayName)
+                            .font(DS.Typography.bodyMedium)
+                            .foregroundColor(DS.Colors.textPrimary)
+                        Text(tierDescription(for: tier))
+                            .font(DS.Typography.bodySmall)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+                    Spacer()
+
+                    if tier == .free {
+                        Button("Upgrade") {
+                            showPaywall = true
+                        }
+                        .font(DS.Typography.labelMedium)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.vertical, DS.Spacing.xs)
+                        .background(DS.Colors.primary)
+                        .cornerRadius(DS.Radius.pill)
+                    }
+                }
+
+                if tier != .free {
+                    Divider()
+                        .background(DS.Colors.divider)
+
+                    Button {
+                        openManageSubscription()
+                    } label: {
+                        HStack {
+                            Image(systemName: "gear")
+                                .foregroundColor(DS.Colors.primary)
+                            Text("Manage Subscription")
+                                .font(DS.Typography.labelMedium)
+                                .foregroundColor(DS.Colors.primary)
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 12))
+                                .foregroundColor(DS.Colors.textTertiary)
+                        }
+                    }
+
+                    Button {
+                        Task {
+                            _ = await SubscriptionService.shared.restore()
+                        }
+                    } label: {
+                        HStack {
+                            Image(systemName: "arrow.clockwise")
+                                .foregroundColor(DS.Colors.textSecondary)
+                            Text("Restore Purchases")
+                                .font(DS.Typography.labelMedium)
+                                .foregroundColor(DS.Colors.textSecondary)
+                            Spacer()
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showPaywall) {
+            PaywallView(triggerReason: "manual_upgrade")
+        }
+    }
+
+    private func openManageSubscription() {
+        // Opens Apple's subscription management page
+        if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    private func tierIcon(for tier: SubscriptionTier) -> String {
+        switch tier {
+        case .free: return "person.fill"
+        case .plus: return "plus.circle.fill"
+        case .pro: return "crown.fill"
+        case .founder: return "star.fill"
+        }
+    }
+
+    private func tierColor(for tier: SubscriptionTier) -> Color {
+        switch tier {
+        case .free: return Color(hex: "#3498DB")
+        case .plus: return Color(hex: "#2563EB")
+        case .pro: return Color(hex: "#9B59B6")
+        case .founder: return Color(hex: "#FFD700")
+        }
+    }
+
+    private func tierDescription(for tier: SubscriptionTier) -> String {
+        switch tier {
+        case .free: return "5 plans, 10 messages per week"
+        case .plus: return "All 8 agents, 25 plans per week"
+        case .pro: return "Unlimited plans, priority AI"
+        case .founder: return "Everything in Pro, forever"
         }
     }
 
