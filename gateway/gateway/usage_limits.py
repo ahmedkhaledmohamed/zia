@@ -105,7 +105,7 @@ def check_weekly_quota(db: Session, user_id: int, action_type: str = "ai_plans")
     weekly_limits = tier_data.get("weekly_limits", {})
     limit = weekly_limits.get(action_type, 5)
 
-    is_premium = tier in ("premium", "founder")
+    is_premium = tier in ("plus", "pro", "premium", "founder")
 
     # Unlimited tiers always allowed
     if limit < 0:
@@ -158,4 +158,93 @@ def check_weekly_quota(db: Session, user_id: int, action_type: str = "ai_plans")
         "used": used,
         "remaining": remaining,
         "resets_at": _next_week_start().isoformat() + "Z",
+    }
+
+
+def use_priority_ai(user_id: int, db: Session) -> bool:
+    """Return True if user should get priority AI (Claude for all requests)."""
+    tier = get_user_tier(user_id, db)
+    tier_data = USAGE_TIERS.get(tier, USAGE_TIERS[DEFAULT_TIER])
+    return tier_data.get("priority_ai", False)
+
+
+def can_access_agent(user_id: int, agent: str, db: Session) -> dict:
+    """Check if user's tier allows access to a specific agent.
+
+    Returns:
+        {
+            "allowed": bool,
+            "tier": str,
+            "required_tier": str | None,
+            "upgrade_message": str | None,
+        }
+    """
+    tier = get_user_tier(user_id, db)
+    tier_data = USAGE_TIERS.get(tier, USAGE_TIERS[DEFAULT_TIER])
+    allowed_agents = tier_data.get("allowed_agents", [])
+
+    if allowed_agents == "all" or agent in allowed_agents:
+        return {"allowed": True, "tier": tier, "required_tier": None, "upgrade_message": None}
+
+    return {
+        "allowed": False,
+        "tier": tier,
+        "required_tier": "plus",
+        "upgrade_message": f"Upgrade to Plus to unlock the {agent.replace('_', ' ').title()} agent.",
+    }
+
+
+def can_access_feature(user_id: int, feature: str, db: Session) -> dict:
+    """Check if user's tier allows access to a specific feature.
+
+    Args:
+        feature: One of "routine_run", "grocery_shopping", "weekly_review",
+                 "proactive_suggestions", "briefing_actions", "pdf_export",
+                 "custom_duration", "calendar_sync"
+
+    Returns:
+        {
+            "allowed": bool,
+            "tier": str,
+            "required_tier": str | None,
+            "upgrade_message": str | None,
+        }
+    """
+    tier = get_user_tier(user_id, db)
+    tier_data = USAGE_TIERS.get(tier, USAGE_TIERS[DEFAULT_TIER])
+    features = tier_data.get("features", [])
+
+    if feature in features:
+        return {"allowed": True, "tier": tier, "required_tier": None, "upgrade_message": None}
+
+    # Determine which tier unlocks this feature
+    feature_tier_map = {
+        "routine_run": "plus",
+        "grocery_shopping": "plus",
+        "weekly_review": "plus",
+        "proactive_suggestions": "plus",
+        "briefing_actions": "plus",
+        "pdf_export": "pro",
+        "custom_duration": "pro",
+        "calendar_sync": "pro",
+    }
+    required_tier = feature_tier_map.get(feature, "plus")
+
+    feature_labels = {
+        "routine_run": "Routine Run Mode",
+        "grocery_shopping": "Grocery Shopping Mode",
+        "weekly_review": "Weekly Review",
+        "proactive_suggestions": "Proactive Suggestions",
+        "briefing_actions": "Briefing Plan Actions",
+        "pdf_export": "PDF Export",
+        "custom_duration": "Custom Plan Durations",
+        "calendar_sync": "Calendar Sync",
+    }
+    label = feature_labels.get(feature, feature.replace("_", " ").title())
+
+    return {
+        "allowed": False,
+        "tier": tier,
+        "required_tier": required_tier,
+        "upgrade_message": f"Upgrade to {required_tier.title()} to unlock {label}.",
     }

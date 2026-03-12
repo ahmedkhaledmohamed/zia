@@ -69,10 +69,19 @@ def _update_user_tier(user_id: int, tier: str) -> None:
 # RevenueCat event types we handle
 # See: https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields
 TIER_EVENTS = {
-    "INITIAL_PURCHASE": "premium",
-    "RENEWAL": "premium",
-    "PRODUCT_CHANGE": "premium",  # Upgrade/downgrade — still premium
-    "UNCANCELLATION": "premium",  # User re-subscribed before expiry
+    "INITIAL_PURCHASE",
+    "RENEWAL",
+    "PRODUCT_CHANGE",
+    "UNCANCELLATION",
+}
+
+# Map product IDs to tiers (M-PAY.4)
+PRODUCT_TIER_MAP = {
+    "zia_plus_monthly": "plus",
+    "zia_plus_annual": "plus",
+    "zia_pro_monthly": "pro",
+    "zia_pro_annual": "pro",
+    "zia_founder_lifetime": "founder",
 }
 
 DOWNGRADE_EVENTS = {
@@ -123,10 +132,11 @@ async def revenuecat_webhook(request: Request):
 
     # Determine new tier based on event type
     if event_type in TIER_EVENTS:
-        new_tier = TIER_EVENTS[event_type]
+        # Map product ID to tier; fall back to "plus" for unknown products
+        new_tier = PRODUCT_TIER_MAP.get(product_id, "plus")
 
-        # Check for founder product
-        if "founder" in product_id.lower():
+        # Legacy fallback: check for founder in product name
+        if new_tier == "plus" and "founder" in product_id.lower():
             new_tier = "founder"
 
         _update_user_tier(user_id, new_tier)

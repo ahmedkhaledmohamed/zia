@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from gateway.db.session import SessionLocal
 from gateway.auth.dependencies import get_current_user
-from gateway.usage_limits import check_weekly_quota
+from gateway.usage_limits import check_weekly_quota, can_access_feature, can_access_agent
 from gateway.services.usage_summary import get_user_tier, USAGE_TIERS, DEFAULT_TIER
 from gateway.services import analytics
 from gateway.observability.logging import get_logger
@@ -33,16 +33,40 @@ def get_db():
 
 # --- Paywall Configuration (server-driven) ---
 
-# Feature list shown on the paywall screen
+# Feature list shown on the paywall screen (per-tier)
 PAYWALL_FEATURES = [
-    {"icon": "fork.knife", "title": "Unlimited meal plans", "free_limit": "5/week"},
-    {"icon": "moon.stars.fill", "title": "Unlimited routines", "free_limit": "5/week"},
-    {"icon": "bookmark.fill", "title": "Unlimited saved items", "free_limit": "5/week"},
-    {"icon": "arrow.triangle.swap", "title": "Smart substitutions", "free_limit": None},
-    {"icon": "doc.text.fill", "title": "Export plans as PDF", "free_limit": None},
-    {"icon": "brain.head.profile", "title": "Priority AI (Claude)", "free_limit": None},
-    {"icon": "refrigerator.fill", "title": "Pantry-aware filtering", "free_limit": None},
+    {"icon": "fork.knife", "title": "Meal plans per week", "free": "5", "plus": "25", "pro": "Unlimited"},
+    {"icon": "bubble.left.and.bubble.right.fill", "title": "Chat messages per week", "free": "10", "plus": "50", "pro": "Unlimited"},
+    {"icon": "bookmark.fill", "title": "Saved artifacts per week", "free": "5", "plus": "25", "pro": "Unlimited"},
+    {"icon": "paintpalette.fill", "title": "All 8 agents", "free": "3 core", "plus": "All 8", "pro": "All 8"},
+    {"icon": "figure.run", "title": "Routine Run Mode", "free": None, "plus": "check", "pro": "check"},
+    {"icon": "cart.fill", "title": "Grocery Shopping Mode", "free": None, "plus": "check", "pro": "check"},
+    {"icon": "calendar.badge.clock", "title": "Weekly Review", "free": None, "plus": "check", "pro": "check"},
+    {"icon": "lightbulb.fill", "title": "Proactive Suggestions", "free": None, "plus": "check", "pro": "check"},
+    {"icon": "brain.head.profile", "title": "Priority AI (Claude)", "free": None, "plus": None, "pro": "check"},
+    {"icon": "doc.text.fill", "title": "PDF Export", "free": None, "plus": None, "pro": "check"},
+    {"icon": "calendar", "title": "Calendar Sync", "free": None, "plus": None, "pro": "check"},
 ]
+
+# Tier pricing for paywall display
+TIER_PRICING = {
+    "plus": {
+        "monthly_price": "$4.99",
+        "annual_price": "$39.99",
+        "annual_savings": "33%",
+        "product_ids": {"monthly": "zia_plus_monthly", "annual": "zia_plus_annual"},
+    },
+    "pro": {
+        "monthly_price": "$9.99",
+        "annual_price": "$79.99",
+        "annual_savings": "33%",
+        "product_ids": {"monthly": "zia_pro_monthly", "annual": "zia_pro_annual"},
+    },
+    "founder": {
+        "lifetime_price": "$79.99",
+        "product_ids": {"lifetime": "zia_founder_lifetime"},
+    },
+}
 
 # Legal URLs required by Apple
 TERMS_URL = os.getenv(
@@ -67,15 +91,27 @@ APPLE_DISCLOSURE = (
 class PaywallFeature(BaseModel):
     icon: str
     title: str
-    free_limit: Optional[str] = None
+    free: Optional[str] = None
+    plus: Optional[str] = None
+    pro: Optional[str] = None
+
+
+class TierPricing(BaseModel):
+    monthly_price: Optional[str] = None
+    annual_price: Optional[str] = None
+    annual_savings: Optional[str] = None
+    lifetime_price: Optional[str] = None
+    product_ids: Dict[str, str]
 
 
 class PaywallConfigResponse(BaseModel):
     features: List[PaywallFeature]
+    tiers: Dict[str, TierPricing]
     terms_url: str
     privacy_url: str
     apple_disclosure: str
     default_plan: str  # "annual" or "monthly"
+    default_tier: str  # "plus" — the recommended tier
     cta_text: str
     restore_text: str
     headline: str
@@ -114,14 +150,16 @@ async def get_paywall_config():
     """
     return PaywallConfigResponse(
         features=[PaywallFeature(**f) for f in PAYWALL_FEATURES],
+        tiers={k: TierPricing(**v) for k, v in TIER_PRICING.items()},
         terms_url=TERMS_URL,
         privacy_url=PRIVACY_URL,
         apple_disclosure=APPLE_DISCLOSURE,
         default_plan="annual",
+        default_tier="plus",
         cta_text="Continue",
         restore_text="Restore Purchases",
         headline="Unlock Zia",
-        subheadline="Get unlimited access to all features",
+        subheadline="All 8 agents, unlimited plans, and more",
     )
 
 
@@ -198,6 +236,39 @@ async def check_quota(
     )
 
 
+class CanAccessResponse(BaseModel):
+    allowed: bool
+    tier: str
+    required_tier: Optional[str] = None
+    upgrade_message: Optional[str] = None
+
+
+@router.get("/can-access", response_model=CanAccessResponse)
+async def check_feature_access(
+    feature: Optional[str] = None,
+    agent: Optional[str] = None,
+    user_id: int = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Check if user's tier allows access to a specific feature or agent.
+
+    Query params (provide one):
+        feature: e.g. "routine_run", "grocery_shopping", "pdf_export"
+        agent: e.g. "activities", "school", "health", "events", "travel"
+
+    Returns whether access is allowed, and if not, which tier is required.
+    """
+    if feature:
+        result = can_access_feature(user_id, feature, db)
+    elif agent:
+        result = can_access_agent(user_id, agent, db)
+    else:
+        raise HTTPException(status_code=400, detail="Provide 'feature' or 'agent' query param")
+
+    return CanAccessResponse(**result)
+
+
 @router.get("/preflight", response_model=QuotaPreflightResponse)
 async def subscription_preflight(
     user_id: int = Depends(get_current_user),
@@ -210,7 +281,7 @@ async def subscription_preflight(
     a complete picture of the user's subscription state and quotas.
     """
     tier = get_user_tier(user_id, db)
-    is_premium = tier in ("premium", "founder")
+    is_premium = tier in ("plus", "pro", "premium", "founder")
 
     quotas = {}
     lowest_remaining = float("inf")
