@@ -116,6 +116,8 @@
 		AA0002000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0002000000000000000017 /* ParentingAssistant.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ParentingAssistant.entitlements; sourceTree = "<group>"; };
 		SK0001000000000000000001 /* ZiaProducts.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; name = ZiaProducts.storekit; path = Configuration/ZiaProducts.storekit; sourceTree = "<group>"; };
+		XC0001000000000000000001 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		XC0001000000000000000002 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		AA0003000000000000000001 /* ParentingAssistant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ParentingAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B05E2E377498BA875F29EFE4 /* BriefingClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BriefingClient.swift; sourceTree = "<group>"; };
 		C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingViewModel.swift; sourceTree = "<group>"; };
@@ -194,9 +196,19 @@
 		AA0005000000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				XC0002000000000000000001 /* Config */,
 				AA0005000000000000000002 /* ParentingAssistant */,
 				AA0005000000000000000003 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		XC0002000000000000000001 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				XC0001000000000000000001 /* Debug.xcconfig */,
+				XC0001000000000000000002 /* Release.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		AA0005000000000000000002 /* ParentingAssistant */ = {
@@ -605,6 +617,7 @@
 /* Begin XCBuildConfiguration section */
 		AA0012000000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC0001000000000000000001 /* Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -670,6 +683,7 @@
 		};
 		AA0012000000000000000002 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC0001000000000000000002 /* Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -728,6 +742,7 @@
 		};
 		AA0013000000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC0001000000000000000001 /* Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -759,6 +774,7 @@
 		};
 		AA0013000000000000000002 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC0001000000000000000002 /* Release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

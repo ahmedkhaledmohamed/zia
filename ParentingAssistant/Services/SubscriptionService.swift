@@ -131,9 +131,12 @@ final class SubscriptionService: ObservableObject {
 
     // MARK: - RevenueCat API Key
 
-    // This key is safe to include in client code — it's a public API key
-    // that can only be used to make purchases (not refunds or admin actions)
-    private static let revenueCatAPIKey = "appl_PLACEHOLDER_REPLACE_IN_APP_STORE_CONNECT"
+    private static var revenueCatAPIKey: String {
+        guard let key = Bundle.main.infoDictionary?["RevenueCatAPIKey"] as? String, !key.isEmpty else {
+            fatalError("RevenueCatAPIKey not found in Info.plist — check xcconfig setup")
+        }
+        return key
+    }
 
     // MARK: - Init
 
