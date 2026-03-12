@@ -18,6 +18,10 @@ struct ProfileView: View {
     @State private var deleteError: String?
     @State private var showPaywall = false  // M-PAY.5: Upgrade from profile
 
+    #if DEBUG
+    @State private var debugTier: String = "real"
+    #endif
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -302,6 +306,41 @@ struct ProfileView: View {
                                     .font(DS.Typography.labelSmall)
                                     .foregroundColor(DS.Colors.textTertiary)
                                     .lineLimit(nil)
+                            }
+                            .padding(.vertical, DS.Spacing.xs)
+
+                            Divider()
+                                .background(DS.Colors.divider)
+
+                            // Debug: Tier Override (DEBUG only)
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                Text("Debug Tier Override")
+                                    .font(DS.Typography.labelMedium)
+                                    .foregroundColor(DS.Colors.textSecondary)
+
+                                Text("Override subscription tier for testing gates, paywalls, and quota behavior.")
+                                    .font(DS.Typography.labelSmall)
+                                    .foregroundColor(DS.Colors.textTertiary)
+
+                                Picker("Tier", selection: $debugTier) {
+                                    Text("Use Real Tier").tag("real")
+                                    Text("Free").tag("free")
+                                    Text("Plus").tag("plus")
+                                    Text("Pro").tag("pro")
+                                    Text("Founder").tag("founder")
+                                }
+                                .pickerStyle(.segmented)
+                                .onChange(of: debugTier) { _, newValue in
+                                    if newValue == "real" {
+                                        SubscriptionService.shared.setDebugTier(nil)
+                                    } else if let tier = SubscriptionTier(rawValue: newValue) {
+                                        SubscriptionService.shared.setDebugTier(tier)
+                                    }
+                                }
+
+                                Text("Current tier: \(SubscriptionService.shared.tier.displayName)")
+                                    .font(DS.Typography.labelSmall)
+                                    .foregroundColor(DS.Colors.success)
                             }
                             .padding(.vertical, DS.Spacing.xs)
                             #endif

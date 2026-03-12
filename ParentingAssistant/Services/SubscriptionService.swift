@@ -11,9 +11,10 @@ enum SubscriptionProduct {
     static let plusAnnual = "zia_plus_annual"
     static let proMonthly = "zia_pro_monthly"
     static let proAnnual = "zia_pro_annual"
-    static let founderLifetime = "zia_founder_lifetime"
+    // Founder lifetime removed — reintroduce when cost-per-user data is available
+    // static let founderLifetime = "zia_founder_lifetime"
 
-    static let all = [plusMonthly, plusAnnual, proMonthly, proAnnual, founderLifetime]
+    static let all = [plusMonthly, plusAnnual, proMonthly, proAnnual]
 }
 
 // MARK: - Entitlement Identifiers
@@ -99,6 +100,25 @@ final class SubscriptionService: ObservableObject {
 
     @Published private(set) var tier: SubscriptionTier = .free
     @Published private(set) var isLoading = false
+
+    #if DEBUG
+    /// Debug override — set via Profile > Debug Tier Override picker.
+    /// When non-nil, this tier is used instead of RevenueCat/backend.
+    private var debugTierOverride: SubscriptionTier? {
+        didSet {
+            if let override = debugTierOverride {
+                let old = tier
+                tier = override
+                if old != tier { print("[SubscriptionService] DEBUG tier override → \(tier.rawValue)") }
+            }
+        }
+    }
+
+    /// Set a debug tier override (nil to clear and use real tier)
+    func setDebugTier(_ tier: SubscriptionTier?) {
+        debugTierOverride = tier
+    }
+    #endif
     @Published private(set) var offerings: Offerings?
     @Published private(set) var purchaseError: String?
     @Published private(set) var preflightCache: PreflightData?
@@ -111,9 +131,12 @@ final class SubscriptionService: ObservableObject {
 
     // MARK: - RevenueCat API Key
 
-    // This key is safe to include in client code — it's a public API key
-    // that can only be used to make purchases (not refunds or admin actions)
-    private static let revenueCatAPIKey = "appl_PLACEHOLDER_REPLACE_IN_APP_STORE_CONNECT"
+    private static var revenueCatAPIKey: String {
+        guard let key = Bundle.main.infoDictionary?["RevenueCatAPIKey"] as? String, !key.isEmpty else {
+            fatalError("RevenueCatAPIKey not found in Info.plist — check xcconfig setup")
+        }
+        return key
+    }
 
     // MARK: - Init
 
@@ -180,8 +203,6 @@ final class SubscriptionService: ObservableObject {
                 tier = .pro; isAnnual = false
             case SubscriptionProduct.proAnnual:
                 tier = .pro; isAnnual = true
-            case SubscriptionProduct.founderLifetime:
-                tier = .founder; isAnnual = false
             default:
                 return nil
             }
@@ -246,6 +267,9 @@ final class SubscriptionService: ObservableObject {
 
     /// Sync tier from RevenueCat on app launch
     func syncTier() async {
+        #if DEBUG
+        if debugTierOverride != nil { return } // Skip sync when debug override active
+        #endif
         do {
             let customerInfo = try await Purchases.shared.customerInfo()
             updateTier(from: customerInfo)

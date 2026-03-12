@@ -68,6 +68,7 @@ struct PaywallView: View {
     @State private var purchaseSuccess = false
     @State private var showRestoreAlert = false
     @State private var restoreMessage = ""
+    @State private var purchaseErrorText: String?
 
     // Fallback feature rows if server config fails
     private static let fallbackFeatures: [PaywallFeatureRow] = [
@@ -314,7 +315,7 @@ struct PaywallView: View {
 
         // Show error if any
         .overlay(alignment: .bottom) {
-            if let error = subscriptionService.purchaseError {
+            if let error = subscriptionService.purchaseError ?? purchaseErrorText {
                 Text(error)
                     .font(DS.Typography.caption.font)
                     .foregroundColor(DS.Colors.danger)
@@ -385,7 +386,19 @@ struct PaywallView: View {
         }
 
         guard let package = match else {
-            // No RC package available — show error
+            #if DEBUG
+            // In debug builds without RevenueCat, use debug tier override
+            subscriptionService.setDebugTier(targetTier)
+            Analytics.capture("subscription_started", properties: [
+                "product_id": "debug_\(targetTier.rawValue)_\(isAnnual ? "annual" : "monthly")",
+                "tier": targetTier.rawValue,
+                "billing_period": isAnnual ? "annual" : "monthly",
+                "trigger_reason": triggerReason
+            ])
+            purchaseSuccess = true
+            #else
+            purchaseErrorText = "Unable to load products. Please try again later."
+            #endif
             return
         }
 
