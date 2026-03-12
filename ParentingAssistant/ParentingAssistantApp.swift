@@ -170,6 +170,7 @@ struct AuthenticatedRootView: View {
                 SubscriptionService.shared.identifyUser(userId)
             }
             await SubscriptionService.shared.syncTier()
+            await SubscriptionService.shared.fetchPreflight()
 
             // Request push notification permissions after authentication
             let granted = await NotificationManager.shared.requestPushNotificationAuthorization()

@@ -70,6 +70,24 @@ struct SubscriptionPackage: Identifiable {
     }
 }
 
+// MARK: - Preflight Cache
+
+struct PreflightQuota {
+    let allowed: Bool
+    let limit: Int
+    let used: Int
+    let remaining: Int
+}
+
+struct PreflightData {
+    let tier: String
+    let isPremium: Bool
+    let quotas: [String: PreflightQuota]
+    let bannerText: String?
+    let showPaywallPrompt: Bool
+    let resetsAt: Date?
+}
+
 // MARK: - SubscriptionService
 
 @MainActor
@@ -82,6 +100,7 @@ final class SubscriptionService: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var offerings: Offerings?
     @Published private(set) var purchaseError: String?
+    @Published private(set) var preflightCache: PreflightData?
 
     // MARK: - Computed
 
@@ -245,6 +264,58 @@ final class SubscriptionService: ObservableObject {
             self.tier = backendTier
         } catch {
             print("[SubscriptionService] Backend tier sync failed: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Preflight
+
+    /// Fetch all quotas from backend and cache locally for instant gate checks
+    func fetchPreflight() async {
+        guard let jwt = AppSession.shared.jwt else { return }
+
+        let url = AppConfig.baseURL.appendingPathComponent("/v1/subscription/preflight")
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+
+        do {
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+
+            let tierStr = json["tier"] as? String ?? "free"
+            let isPremium = json["is_premium"] as? Bool ?? false
+            let bannerText = json["banner_text"] as? String
+            let showPaywall = json["show_paywall_prompt"] as? Bool ?? false
+
+            var quotas: [String: PreflightQuota] = [:]
+            if let quotaDict = json["quotas"] as? [String: [String: Any]] {
+                for (key, val) in quotaDict {
+                    quotas[key] = PreflightQuota(
+                        allowed: val["allowed"] as? Bool ?? true,
+                        limit: val["limit"] as? Int ?? 5,
+                        used: val["used"] as? Int ?? 0,
+                        remaining: val["remaining"] as? Int ?? 5
+                    )
+                }
+            }
+
+            // Calculate next Monday for reset date
+            let calendar = Calendar.current
+            let now = Date()
+            let weekday = calendar.component(.weekday, from: now)
+            let daysUntilMonday = (9 - weekday) % 7
+            let nextMonday = calendar.date(byAdding: .day, value: daysUntilMonday == 0 ? 7 : daysUntilMonday, to: now)
+
+            preflightCache = PreflightData(
+                tier: tierStr,
+                isPremium: isPremium,
+                quotas: quotas,
+                bannerText: bannerText,
+                showPaywallPrompt: showPaywall,
+                resetsAt: nextMonday
+            )
+        } catch {
+            print("[SubscriptionService] Preflight fetch failed: \(error.localizedDescription)")
         }
     }
 

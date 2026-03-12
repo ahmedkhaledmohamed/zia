@@ -51,6 +51,7 @@
 		PW0001000000000000000001 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000001 /* PaywallView.swift */; };
 		PW0001000000000000000002 /* PaywallBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000002 /* PaywallBanner.swift */; };
 		PW0001000000000000000003 /* QuotaExhaustedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000003 /* QuotaExhaustedView.swift */; };
+		GS0001000000000000000001 /* GateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GS0002000000000000000001 /* GateService.swift */; };
 		FA2D031A2EDA7E2B00248272 /* UsageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03192EDA7E2B00248272 /* UsageModels.swift */; };
 		FA2D031C2EE22A8C00248272 /* ConversationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D031B2EE22A8C00248272 /* ConversationClient.swift */; };
 		FA2D03202EE22AB100248272 /* ConversationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D031F2EE22AB100248272 /* ConversationModels.swift */; };
@@ -134,6 +135,7 @@
 		PW0002000000000000000001 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
 		PW0002000000000000000002 /* PaywallBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallBanner.swift; sourceTree = "<group>"; };
 		PW0002000000000000000003 /* QuotaExhaustedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaExhaustedView.swift; sourceTree = "<group>"; };
+		GS0002000000000000000001 /* GateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateService.swift; sourceTree = "<group>"; };
 		FA2D03192EDA7E2B00248272 /* UsageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageModels.swift; sourceTree = "<group>"; };
 		FA2D031B2EE22A8C00248272 /* ConversationClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationClient.swift; sourceTree = "<group>"; };
 		FA2D031F2EE22AB100248272 /* ConversationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationModels.swift; sourceTree = "<group>"; };
@@ -245,6 +247,7 @@
 				PW0002000000000000000001 /* PaywallView.swift */,
 				PW0002000000000000000002 /* PaywallBanner.swift */,
 				PW0002000000000000000003 /* QuotaExhaustedView.swift */,
+				GS0002000000000000000001 /* GateService.swift */,
 				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */,
 				FA2D030B2ED6014A00248272 /* TokenRefreshService.swift */,
 				FA2D03052ED150A300248272 /* ProfileClient.swift */,
@@ -541,6 +544,7 @@
 				PW0001000000000000000001 /* PaywallView.swift in Sources */,
 				PW0001000000000000000002 /* PaywallBanner.swift in Sources */,
 				PW0001000000000000000003 /* QuotaExhaustedView.swift in Sources */,
+				GS0001000000000000000001 /* GateService.swift in Sources */,
 				FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
