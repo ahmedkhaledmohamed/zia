@@ -26,11 +26,13 @@ final class AppSession: ObservableObject {
         _ = Keychain.set(Data(jwt.utf8), for: "jwt")
         Analytics.identify(userId: userId)
         ErrorTracking.setUser(userId: userId)
+        SubscriptionService.shared.identifyUser(userId)
     }
 
     func signOut() {
         Analytics.reset()
         ErrorTracking.clearUser()
+        SubscriptionService.shared.logout()
         self.userId = nil
         self.jwt = nil
         self.isAuthenticated = false
