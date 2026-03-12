@@ -1,0 +1,148 @@
+{
+  "identifier" : "F8E3A2B1-9C4D-4E5F-A6B7-8C9D0E1F2A3B",
+  "type" : "local",
+  "version" : 3,
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "ZIA_PLUS_MONTHLY_001",
+      "localizations" : [
+        {
+          "description" : "All 8 agents, 25 plans/week, interactive features",
+          "displayName" : "Zia Plus Monthly",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "zia_plus_monthly",
+      "referenceName" : "Zia Plus Monthly",
+      "subscriptionGroupID" : "ZIA_SUB_GROUP_001",
+      "type" : "RecurringSubscription",
+      "subscription" : {
+        "adHocOffers" : [],
+        "groupNumber" : 1,
+        "introductoryOffer" : null,
+        "promotionalOffers" : [],
+        "subscriptionPeriod" : "P1M"
+      }
+    },
+    {
+      "displayPrice" : "39.99",
+      "familyShareable" : false,
+      "internalID" : "ZIA_PLUS_ANNUAL_001",
+      "localizations" : [
+        {
+          "description" : "All 8 agents, 25 plans/week — save 33%",
+          "displayName" : "Zia Plus Annual",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "zia_plus_annual",
+      "referenceName" : "Zia Plus Annual",
+      "subscriptionGroupID" : "ZIA_SUB_GROUP_001",
+      "type" : "RecurringSubscription",
+      "subscription" : {
+        "adHocOffers" : [],
+        "groupNumber" : 1,
+        "introductoryOffer" : null,
+        "promotionalOffers" : [],
+        "subscriptionPeriod" : "P1Y"
+      }
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "ZIA_PRO_MONTHLY_001",
+      "localizations" : [
+        {
+          "description" : "Unlimited plans, priority AI, PDF export",
+          "displayName" : "Zia Pro Monthly",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "zia_pro_monthly",
+      "referenceName" : "Zia Pro Monthly",
+      "subscriptionGroupID" : "ZIA_SUB_GROUP_001",
+      "type" : "RecurringSubscription",
+      "subscription" : {
+        "adHocOffers" : [],
+        "groupNumber" : 2,
+        "introductoryOffer" : null,
+        "promotionalOffers" : [],
+        "subscriptionPeriod" : "P1M"
+      }
+    },
+    {
+      "displayPrice" : "79.99",
+      "familyShareable" : false,
+      "internalID" : "ZIA_PRO_ANNUAL_001",
+      "localizations" : [
+        {
+          "description" : "Unlimited plans, priority AI — save 33%",
+          "displayName" : "Zia Pro Annual",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "zia_pro_annual",
+      "referenceName" : "Zia Pro Annual",
+      "subscriptionGroupID" : "ZIA_SUB_GROUP_001",
+      "type" : "RecurringSubscription",
+      "subscription" : {
+        "adHocOffers" : [],
+        "groupNumber" : 2,
+        "introductoryOffer" : null,
+        "promotionalOffers" : [],
+        "subscriptionPeriod" : "P1Y"
+      }
+    },
+    {
+      "displayPrice" : "79.99",
+      "familyShareable" : false,
+      "internalID" : "ZIA_FOUNDER_LIFETIME_001",
+      "localizations" : [
+        {
+          "description" : "Everything in Pro, forever. Limited to 100 slots.",
+          "displayName" : "Zia Founder Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "zia_founder_lifetime",
+      "referenceName" : "Zia Founder Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "subscriptionGroups" : [
+    {
+      "id" : "ZIA_SUB_GROUP_001",
+      "localizations" : [
+        {
+          "description" : "Zia subscription plans",
+          "displayName" : "Zia Plans",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "Zia Plans",
+      "subscriptions" : [
+        "zia_plus_monthly",
+        "zia_plus_annual",
+        "zia_pro_monthly",
+        "zia_pro_annual"
+      ]
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "ZIA_APP_001",
+    "_developerTeamID" : "PLACEHOLDER",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      }
+    ],
+    "_timeRate" : 6
+  }
+}
