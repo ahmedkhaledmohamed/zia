@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import StoreKit
 import RevenueCat
+import UserNotifications
 
 // MARK: - Product Identifiers
 
@@ -322,6 +323,8 @@ final class SubscriptionService: ObservableObject {
     // MARK: - Private
 
     private func updateTier(from customerInfo: CustomerInfo) {
+        let oldTier = tier
+
         if customerInfo.entitlements[SubscriptionEntitlement.founder]?.isActive == true {
             tier = .founder
         } else if customerInfo.entitlements[SubscriptionEntitlement.pro]?.isActive == true {
@@ -331,5 +334,37 @@ final class SubscriptionService: ObservableObject {
         } else {
             tier = .free
         }
+
+        // M-PAY.5: Notify user of tier changes
+        if oldTier != tier && oldTier != .free {
+            notifyTierChange(from: oldTier, to: tier)
+        }
+    }
+
+    /// Schedule a local notification when tier changes (M-PAY.5)
+    private func notifyTierChange(from oldTier: SubscriptionTier, to newTier: SubscriptionTier) {
+        let content = UNMutableNotificationContent()
+
+        if newTier > oldTier {
+            content.title = "Welcome to \(newTier.displayName)!"
+            content.body = "Your subscription has been upgraded. Enjoy your new features."
+            content.sound = .default
+        } else if newTier == .free {
+            content.title = "Subscription Expired"
+            content.body = "Your \(oldTier.displayName) plan has ended. Upgrade anytime to restore access."
+            content.sound = .default
+        } else {
+            content.title = "Plan Changed"
+            content.body = "Your plan has been updated to \(newTier.displayName)."
+            content.sound = .default
+        }
+
+        let request = UNNotificationRequest(
+            identifier: "tier_change_\(UUID().uuidString)",
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        )
+
+        UNUserNotificationCenter.current().add(request)
     }
 }
