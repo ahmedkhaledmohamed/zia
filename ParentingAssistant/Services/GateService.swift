@@ -72,6 +72,13 @@ final class GateService {
         if canAccess(feature: feature) {
             return .allow
         }
+        // M-PAY.6: Track feature gate hit
+        Analytics.capture("feature_gate_hit", properties: [
+            "feature": feature.rawValue,
+            "feature_name": feature.displayName,
+            "required_tier": feature.requiredTier.rawValue,
+            "user_tier": subscriptionService.tier.rawValue
+        ])
         return .hardGate(
             message: "Upgrade to \(feature.requiredTier.displayName) to unlock \(feature.displayName).",
             resetsAt: nil
@@ -82,7 +89,17 @@ final class GateService {
 
     func canAccessAgent(_ modeHint: String?) -> Bool {
         if !GatedAgent.requiresPlus(modeHint) { return true }
-        return subscriptionService.isPlusOrAbove
+        let hasAccess = subscriptionService.isPlusOrAbove
+        if !hasAccess {
+            // M-PAY.6: Track agent gate hit
+            Analytics.capture("feature_gate_hit", properties: [
+                "feature": "agent_\(modeHint ?? "unknown")",
+                "feature_name": "Agent: \(modeHint ?? "unknown")",
+                "required_tier": "plus",
+                "user_tier": subscriptionService.tier.rawValue
+            ])
+        }
+        return hasAccess
     }
 
     // MARK: - Quota Gates
@@ -98,6 +115,12 @@ final class GateService {
         let limit = quota.limit
 
         if remaining <= 0 {
+            // M-PAY.6: Track quota exhaustion
+            Analytics.capture("quota_exhausted", properties: [
+                "action_type": actionType,
+                "limit": limit,
+                "user_tier": subscriptionService.tier.rawValue
+            ])
             let resetsAt = preflight?.resetsAt
             return .hardGate(
                 message: "You've used all \(limit) free \(actionLabel(actionType)) this week.",

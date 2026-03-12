@@ -107,6 +107,11 @@ struct PaywallView: View {
                 }
             }
             .task {
+                // M-PAY.6: Track paywall impression
+                Analytics.capture("paywall_shown", properties: [
+                    "trigger_reason": triggerReason,
+                    "user_tier": SubscriptionService.shared.tier.rawValue
+                ])
                 await loadConfig()
                 await subscriptionService.fetchOfferings()
             }
@@ -327,6 +332,9 @@ struct PaywallView: View {
                 let restored = await subscriptionService.restore()
                 if restored {
                     restoreMessage = "Your purchases have been restored!"
+                    Analytics.capture("purchases_restored", properties: [
+                        "tier": subscriptionService.tier.rawValue
+                    ])
                     purchaseSuccess = true
                 } else {
                     restoreMessage = "No previous purchases found."
@@ -383,6 +391,13 @@ struct PaywallView: View {
 
         let success = await subscriptionService.purchase(package: package)
         if success {
+            // M-PAY.6: Track conversion
+            Analytics.capture("subscription_started", properties: [
+                "product_id": package.productIdentifier,
+                "tier": package.tier.rawValue,
+                "billing_period": package.isAnnual ? "annual" : "monthly",
+                "trigger_reason": triggerReason
+            ])
             purchaseSuccess = true
         }
     }
