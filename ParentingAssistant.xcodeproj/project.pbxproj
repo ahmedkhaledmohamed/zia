@@ -48,6 +48,9 @@
 		FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03142EDA7DE800248272 /* UsageView.swift */; };
 		FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03172EDA7E0100248272 /* UsageClient.swift */; };
 		RC0001000000000000000001 /* SubscriptionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = RC0002000000000000000001 /* SubscriptionService.swift */; };
+		PW0001000000000000000001 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000001 /* PaywallView.swift */; };
+		PW0001000000000000000002 /* PaywallBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000002 /* PaywallBanner.swift */; };
+		PW0001000000000000000003 /* QuotaExhaustedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000003 /* QuotaExhaustedView.swift */; };
 		FA2D031A2EDA7E2B00248272 /* UsageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03192EDA7E2B00248272 /* UsageModels.swift */; };
 		FA2D031C2EE22A8C00248272 /* ConversationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D031B2EE22A8C00248272 /* ConversationClient.swift */; };
 		FA2D03202EE22AB100248272 /* ConversationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D031F2EE22AB100248272 /* ConversationModels.swift */; };
@@ -128,6 +131,9 @@
 		FA2D03142EDA7DE800248272 /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
 		FA2D03172EDA7E0100248272 /* UsageClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageClient.swift; sourceTree = "<group>"; };
 		RC0002000000000000000001 /* SubscriptionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionService.swift; sourceTree = "<group>"; };
+		PW0002000000000000000001 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
+		PW0002000000000000000002 /* PaywallBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallBanner.swift; sourceTree = "<group>"; };
+		PW0002000000000000000003 /* QuotaExhaustedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaExhaustedView.swift; sourceTree = "<group>"; };
 		FA2D03192EDA7E2B00248272 /* UsageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageModels.swift; sourceTree = "<group>"; };
 		FA2D031B2EE22A8C00248272 /* ConversationClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationClient.swift; sourceTree = "<group>"; };
 		FA2D031F2EE22AB100248272 /* ConversationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationModels.swift; sourceTree = "<group>"; };
@@ -236,6 +242,9 @@
 				FA2D031B2EE22A8C00248272 /* ConversationClient.swift */,
 				FA2D03172EDA7E0100248272 /* UsageClient.swift */,
 				RC0002000000000000000001 /* SubscriptionService.swift */,
+				PW0002000000000000000001 /* PaywallView.swift */,
+				PW0002000000000000000002 /* PaywallBanner.swift */,
+				PW0002000000000000000003 /* QuotaExhaustedView.swift */,
 				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */,
 				FA2D030B2ED6014A00248272 /* TokenRefreshService.swift */,
 				FA2D03052ED150A300248272 /* ProfileClient.swift */,
@@ -529,6 +538,9 @@
 				FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */,
 				FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */,
 				RC0001000000000000000001 /* SubscriptionService.swift in Sources */,
+				PW0001000000000000000001 /* PaywallView.swift in Sources */,
+				PW0001000000000000000002 /* PaywallBanner.swift in Sources */,
+				PW0001000000000000000003 /* QuotaExhaustedView.swift in Sources */,
 				FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
