@@ -143,7 +143,10 @@ final class GrocerySessionClient: ObservableObject {
 
     /// Fetch the user's currently active grocery session
     func fetchActiveSession() async throws {
-        guard let jwt = jwt else { return }
+        guard let jwt = jwt else {
+            activeSession = nil
+            return
+        }
 
         let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/active")
         var request = URLRequest(url: url)

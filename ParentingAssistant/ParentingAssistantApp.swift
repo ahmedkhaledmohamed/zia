@@ -208,6 +208,8 @@ struct AuthenticatedRootView: View {
 
     private func handleDeepLink(_ destination: DeepLinkDestination?) {
         guard let destination = destination else { return }
+        // Clear immediately to prevent double-processing
+        deepLinkManager.pendingDestination = nil
 
         switch destination {
         case .mealPlanner:
@@ -222,8 +224,6 @@ struct AuthenticatedRootView: View {
             // These are handled by tab selection in RootView
             break
         }
-
-        deepLinkManager.pendingDestination = nil
     }
 }
 

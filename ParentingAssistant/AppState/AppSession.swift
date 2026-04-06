@@ -34,6 +34,7 @@ final class AppSession: ObservableObject {
         ErrorTracking.clearUser()
         SubscriptionService.shared.logout()
         CacheManager.shared.clearAll()
+        DeepLinkManager.shared.pendingDestination = nil
         self.userId = nil
         self.jwt = nil
         self.isAuthenticated = false

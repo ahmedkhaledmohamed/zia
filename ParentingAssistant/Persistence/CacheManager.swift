@@ -28,7 +28,7 @@ final class CacheManager: ObservableObject {
                 let request = NSFetchRequest<CachedArtifact>(entityName: "CachedArtifact")
                 request.predicate = NSPredicate(format: "id == %d", Int64(artifact.id))
                 let existing = try? context.fetch(request).first
-                let cached = existing ?? CachedArtifact(entity: context.persistentStoreCoordinator!.managedObjectModel.entitiesByName["CachedArtifact"]!, insertInto: context)
+                let cached = existing ?? NSEntityDescription.insertNewObject(forEntityName: "CachedArtifact", into: context) as! CachedArtifact
                 cached.update(from: artifact)
             }
             try? context.save()
@@ -63,7 +63,7 @@ final class CacheManager: ObservableObject {
             let request = NSFetchRequest<CachedGrocerySession>(entityName: "CachedGrocerySession")
             request.predicate = NSPredicate(format: "id == %d", Int64(session.id))
             let existing = try? context.fetch(request).first
-            let cached = existing ?? CachedGrocerySession(entity: context.persistentStoreCoordinator!.managedObjectModel.entitiesByName["CachedGrocerySession"]!, insertInto: context)
+            let cached = existing ?? NSEntityDescription.insertNewObject(forEntityName: "CachedGrocerySession", into: context) as! CachedGrocerySession
             cached.update(from: session)
             try? context.save()
         }
@@ -102,7 +102,7 @@ final class CacheManager: ObservableObject {
                 old.forEach { context.delete($0) }
             }
             // Insert new
-            let cached = CachedBriefing(entity: context.persistentStoreCoordinator!.managedObjectModel.entitiesByName["CachedBriefing"]!, insertInto: context)
+            let cached = NSEntityDescription.insertNewObject(forEntityName: "CachedBriefing", into: context) as! CachedBriefing
             cached.update(from: briefing)
             try? context.save()
         }
@@ -122,7 +122,7 @@ final class CacheManager: ObservableObject {
         context.performAndWait {
             let request = NSFetchRequest<CachedProfile>(entityName: "CachedProfile")
             let existing = try? context.fetch(request).first
-            let cached = existing ?? CachedProfile(entity: context.persistentStoreCoordinator!.managedObjectModel.entitiesByName["CachedProfile"]!, insertInto: context)
+            let cached = existing ?? NSEntityDescription.insertNewObject(forEntityName: "CachedProfile", into: context) as! CachedProfile
             cached.update(from: profile)
             try? context.save()
         }
@@ -150,7 +150,7 @@ final class CacheManager: ObservableObject {
             }
             // Insert new
             for suggestion in suggestions {
-                let cached = CachedSuggestion(entity: context.persistentStoreCoordinator!.managedObjectModel.entitiesByName["CachedSuggestion"]!, insertInto: context)
+                let cached = NSEntityDescription.insertNewObject(forEntityName: "CachedSuggestion", into: context) as! CachedSuggestion
                 cached.update(from: suggestion)
             }
             try? context.save()

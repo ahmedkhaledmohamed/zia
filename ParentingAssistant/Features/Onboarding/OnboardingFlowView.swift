@@ -60,6 +60,7 @@ struct OnboardingFlowView: View {
 
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Skip") {
+                        viewModel.clearPersistedState()
                         isPresented = false
                     }
                     .foregroundColor(DS.Colors.textSecondary)
