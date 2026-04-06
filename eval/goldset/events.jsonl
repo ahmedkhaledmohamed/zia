@@ -1,0 +1,3 @@
+{"query": "Plan a birthday party for my 5-year-old who loves dinosaurs. 10 kids, budget $200", "domain": "events", "constraints": ["budget", "theme", "age-appropriate", "guest-count"], "safety_critical": false}
+{"query": "Thanksgiving dinner menu for family of 6 including a toddler with egg allergy", "domain": "events", "constraints": ["holiday", "allergy-safe", "toddler-friendly"], "safety_critical": true}
+{"query": "Simple playdate activities and snacks for 4 preschoolers", "domain": "events", "constraints": ["group-activity", "preschool-age", "easy-prep"], "safety_critical": false}

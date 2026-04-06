@@ -1,0 +1,2 @@
+{"query": "Packing list for a 5-day road trip with a 3-year-old and a 7-year-old", "domain": "travel", "constraints": ["age-specific", "road-trip", "comprehensive"], "safety_critical": false}
+{"query": "Preparing toddler for first airplane flight - tips and what to pack", "domain": "travel", "constraints": ["flight-specific", "toddler", "first-time"], "safety_critical": false}
