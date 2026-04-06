@@ -1,0 +1,2 @@
+{"query": "Indoor activities for a rainy day with a 4-year-old and 7-year-old", "domain": "activities", "constraints": ["indoor", "rainy-day", "multi-age"], "safety_critical": false}
+{"query": "Educational summer activities for kids that don't involve screens", "domain": "activities", "constraints": ["educational", "screen-free", "summer"], "safety_critical": false}
