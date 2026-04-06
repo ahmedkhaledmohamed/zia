@@ -46,6 +46,8 @@ sys.modules["gateway.db.base"] = _db_base_mod
 _db_models_mod = _types.ModuleType("gateway.db.models")
 _db_models_mod.AgentRun = MagicMock()
 _db_models_mod.User = MagicMock()
+_db_models_mod.Feedback = MagicMock()
+_db_models_mod.RunMetric = MagicMock()
 sys.modules["gateway.db.models"] = _db_models_mod
 
 # Stub psycopg itself (imported by gateway.store modules).
