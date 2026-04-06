@@ -1,0 +1,124 @@
+"""Route-level tests for /v1/artifacts endpoints.
+
+Uses a minimal FastAPI app with the artifacts router to avoid loading
+the full app (which requires JWT keys at import time).
+Store-layer functions are mocked since they use raw psycopg connections.
+Dependencies are stubbed via conftest.py.
+"""
+from unittest.mock import patch, MagicMock
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from gateway.routes.artifacts import router
+from gateway.auth.dependencies import get_current_user
+
+FAKE_USER_ID = 42
+
+
+def _make_client(*, authed: bool = True):
+    """Build a lightweight test client with the artifacts router."""
+    app = FastAPI()
+    app.include_router(router, prefix="/v1")
+    if authed:
+        app.dependency_overrides[get_current_user] = lambda: FAKE_USER_ID
+    return TestClient(app)
+
+
+SAMPLE_ARTIFACT = {
+    "id": 1,
+    "user_id": FAKE_USER_ID,
+    "artifact_type": "meal_plan",
+    "title": "Weekly dinner plan",
+    "payload": {"days": ["Mon", "Tue"]},
+    "created_at": "2025-01-01T00:00:00",
+}
+
+
+class TestListArtifacts:
+    """Tests for GET /v1/artifacts."""
+
+    @patch("gateway.routes.artifacts.list_artifacts", return_value=[])
+    def test_list_returns_empty(self, mock_list):
+        client = _make_client()
+        resp = client.get("/v1/artifacts")
+        assert resp.status_code == 200
+        assert resp.json() == []
+
+    @patch("gateway.routes.artifacts.list_artifacts")
+    def test_list_returns_artifacts(self, mock_list):
+        mock_list.return_value = [SAMPLE_ARTIFACT]
+        client = _make_client()
+        resp = client.get("/v1/artifacts")
+        assert resp.status_code == 200
+        assert len(resp.json()) == 1
+        assert resp.json()[0]["title"] == "Weekly dinner plan"
+
+    @patch("gateway.routes.artifacts.list_artifacts", return_value=[])
+    def test_list_passes_type_filter(self, mock_list):
+        client = _make_client()
+        resp = client.get("/v1/artifacts?artifact_type=meal_plan")
+        assert resp.status_code == 200
+        mock_list.assert_called_once_with(
+            user_id=FAKE_USER_ID, artifact_type="meal_plan", limit=50
+        )
+
+    def test_list_requires_auth(self):
+        client = _make_client(authed=False)
+        resp = client.get("/v1/artifacts")
+        assert resp.status_code == 401
+
+
+class TestCreateArtifact:
+    """Tests for POST /v1/artifacts."""
+
+    @patch("gateway.routes.artifacts.analytics")
+    @patch("gateway.routes.artifacts.get_artifact", return_value=SAMPLE_ARTIFACT)
+    @patch("gateway.routes.artifacts.create_artifact", return_value=1)
+    def test_create_returns_artifact(self, mock_create, mock_get, mock_analytics):
+        client = _make_client()
+        resp = client.post(
+            "/v1/artifacts",
+            json={
+                "artifact_type": "meal_plan",
+                "title": "Weekly dinner plan",
+                "payload": {"days": ["Mon", "Tue"]},
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["id"] == 1
+        assert body["artifact_type"] == "meal_plan"
+        mock_create.assert_called_once()
+
+    def test_create_requires_auth(self):
+        client = _make_client(authed=False)
+        resp = client.post(
+            "/v1/artifacts",
+            json={
+                "artifact_type": "meal_plan",
+                "title": "Test",
+                "payload": {},
+            },
+        )
+        assert resp.status_code == 401
+
+
+class TestDeleteArtifact:
+    """Tests for DELETE /v1/artifacts/{id}."""
+
+    @patch("gateway.routes.artifacts.analytics")
+    @patch("gateway.routes.artifacts.get_artifact", return_value=SAMPLE_ARTIFACT)
+    @patch("gateway.routes.artifacts.delete_artifact", return_value=True)
+    def test_delete_returns_204(self, mock_del, mock_get, mock_analytics):
+        client = _make_client()
+        resp = client.delete("/v1/artifacts/1")
+        assert resp.status_code == 204
+        mock_del.assert_called_once_with(artifact_id=1, user_id=FAKE_USER_ID)
+
+    @patch("gateway.routes.artifacts.get_artifact", return_value=None)
+    @patch("gateway.routes.artifacts.delete_artifact", return_value=False)
+    def test_delete_not_found(self, mock_del, mock_get):
+        client = _make_client()
+        resp = client.delete("/v1/artifacts/999")
+        assert resp.status_code == 404
