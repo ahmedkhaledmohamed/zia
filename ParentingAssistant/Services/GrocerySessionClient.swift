@@ -1,7 +1,8 @@
 import Foundation
 
-/// Client for managing grocery shopping sessions (Step 43)
-/// Tracks item checking and syncs to pantry on completion
+/// Client for managing grocery shopping sessions (Step 43).
+/// Uses cache-first pattern for active session loading.
+/// Tracks item checking and syncs to pantry on completion.
 @MainActor
 final class GrocerySessionClient: ObservableObject {
     @Published var activeSession: GrocerySession?
@@ -9,6 +10,26 @@ final class GrocerySessionClient: ObservableObject {
     @Published var stats: ShoppingStats?
 
     private var jwt: String? { AppSession.shared.jwt }
+
+    // MARK: - Cache-First Loading
+
+    /// Load active session from cache first, then refresh from network.
+    func loadActiveSessionCached() async {
+        // Step 1: Show cached session immediately
+        if activeSession == nil {
+            activeSession = CacheManager.shared.cachedGrocerySession()
+        }
+
+        // Step 2: Refresh from network
+        do {
+            try await fetchActiveSession()
+            if let session = activeSession {
+                CacheManager.shared.updateGrocerySession(session)
+            }
+        } catch {
+            // Network failed — cached session remains
+        }
+    }
 
     // MARK: - Start Session
 

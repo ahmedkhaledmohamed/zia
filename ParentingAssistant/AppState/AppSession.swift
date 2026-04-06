@@ -33,6 +33,7 @@ final class AppSession: ObservableObject {
         Analytics.reset()
         ErrorTracking.clearUser()
         SubscriptionService.shared.logout()
+        CacheManager.shared.clearAll()
         self.userId = nil
         self.jwt = nil
         self.isAuthenticated = false

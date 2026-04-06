@@ -1,6 +1,7 @@
 import Foundation
 
-/// Client for interacting with the /v1/artifacts endpoints
+/// Client for interacting with the /v1/artifacts endpoints.
+/// Uses cache-first pattern: loads from CoreData immediately, then refreshes from network.
 @MainActor
 final class ArtifactsClient: ObservableObject {
     // Always read from AppSession dynamically to get current auth state
@@ -10,6 +11,25 @@ final class ArtifactsClient: ObservableObject {
 
     private var userId: Int? {
         AppSession.shared.userId
+    }
+
+    // MARK: - Cache-First Loading
+
+    /// Load artifacts using cache-first pattern.
+    /// Returns cached data immediately, then refreshes from network in background.
+    func loadArtifactsCached(type: ArtifactType? = nil) async -> [Artifact] {
+        // Step 1: Return cached data immediately
+        let cached = CacheManager.shared.cachedArtifacts(type: type)
+
+        // Step 2: Refresh from network
+        do {
+            let fresh = try await listArtifacts(type: type)
+            CacheManager.shared.updateArtifacts(fresh)
+            return fresh
+        } catch {
+            // Network failed — cached data is still valid
+            return cached
+        }
     }
 
     // MARK: - Save Artifact

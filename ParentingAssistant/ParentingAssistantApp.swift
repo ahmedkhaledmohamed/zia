@@ -60,6 +60,7 @@ struct ParentingAssistantApp: App {
     @StateObject private var notificationManager = NotificationManager.shared
     @StateObject private var onboardingState = OnboardingStateManager.shared
     @StateObject private var deepLinkManager = DeepLinkManager.shared
+    @StateObject private var syncService = SyncService.shared
 
     init() {
         // Configure global navigation bar appearance with dark mode support
@@ -175,6 +176,9 @@ struct AuthenticatedRootView: View {
             // Request push notification permissions after authentication
             let granted = await NotificationManager.shared.requestPushNotificationAuthorization()
             print("Push notification authorization: \(granted ? "granted" : "denied")")
+
+            // Sync cached data from backend
+            await SyncService.shared.sync()
 
             // Wait for minimum splash duration before dismissing
             try? await minDelay

@@ -51,6 +51,24 @@ final class BriefingClient: ObservableObject {
 
     private var jwt: String? { AppSession.shared.jwt }
 
+    /// Load briefing from cache first, then refresh from network.
+    /// Returns cached briefing for today if available, otherwise fetches fresh.
+    func loadBriefingCached() async -> DailyBriefingResponse? {
+        // Step 1: Return cached briefing for today
+        if let cached = CacheManager.shared.cachedBriefing() {
+            latestBriefing = cached
+        }
+
+        // Step 2: Refresh from network
+        do {
+            let fresh = try await fetchDailyBriefing()
+            CacheManager.shared.updateBriefing(fresh)
+            return fresh
+        } catch {
+            return latestBriefing
+        }
+    }
+
     /// Fetch full daily briefing with LLM synthesis
     func fetchDailyBriefing(timeOfDay: String? = nil) async throws -> DailyBriefingResponse {
         guard let jwt = jwt else {

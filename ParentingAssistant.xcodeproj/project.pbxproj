@@ -86,6 +86,9 @@
 		PH0003000000000000000001 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = PH0004000000000000000001 /* PostHog */; };
 		SE0001000000000000000001 /* ErrorTracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = SE0002000000000000000001 /* ErrorTracking.swift */; };
 		SE0003000000000000000001 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = SE0004000000000000000001 /* Sentry */; };
+		PE0001000000000000000001 /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PE0002000000000000000001 /* PersistenceController.swift */; };
+		PE0001000000000000000002 /* CacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = PE0002000000000000000002 /* CacheManager.swift */; };
+		PE0001000000000000000003 /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = PE0002000000000000000003 /* SyncService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -175,6 +178,9 @@
 		FB054DD113E189E1CA6CC097 /* CalendarManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarManager.swift; sourceTree = "<group>"; };
 		PH0002000000000000000001 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		SE0002000000000000000001 /* ErrorTracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorTracking.swift; sourceTree = "<group>"; };
+		PE0002000000000000000001 /* PersistenceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceController.swift; sourceTree = "<group>"; };
+		PE0002000000000000000002 /* CacheManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheManager.swift; sourceTree = "<group>"; };
+		PE0002000000000000000003 /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -229,6 +235,7 @@
 				AA0005000000000000000006 /* Models */,
 				AA0005000000000000000007 /* Features */,
 				AA0005000000000000000008 /* AppState */,
+				PE0003000000000000000001 /* Persistence */,
 				AA0002000000000000000015 /* Assets.xcassets */,
 				AA0002000000000000000016 /* Info.plist */,
 				AA0002000000000000000017 /* ParentingAssistant.entitlements */,
@@ -466,6 +473,16 @@
 			path = Profile;
 			sourceTree = "<group>";
 		};
+		PE0003000000000000000001 /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				PE0002000000000000000001 /* PersistenceController.swift */,
+				PE0002000000000000000002 /* CacheManager.swift */,
+				PE0002000000000000000003 /* SyncService.swift */,
+			);
+			path = Persistence;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -621,6 +638,9 @@
 				1BF90F7E327494C3375461D3 /* WeeklyReviewView.swift in Sources */,
 				PH0001000000000000000001 /* Analytics.swift in Sources */,
 				SE0001000000000000000001 /* ErrorTracking.swift in Sources */,
+				PE0001000000000000000001 /* PersistenceController.swift in Sources */,
+				PE0001000000000000000002 /* CacheManager.swift in Sources */,
+				PE0001000000000000000003 /* SyncService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

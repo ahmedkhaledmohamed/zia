@@ -48,16 +48,25 @@ class SuggestionsClient: ObservableObject {
     private var lastFetchTime: Date?
     private let cacheExpirationSeconds: TimeInterval = 300 // 5 minutes
 
-    /// Fetch suggestions from the backend
+    /// Fetch suggestions using cache-first pattern.
+    /// Shows CoreData cached suggestions immediately, then refreshes from backend.
     /// - Parameters:
     ///   - limit: Maximum number of suggestions (1-5)
     ///   - forceRefresh: Bypass cache and fetch fresh data
     func fetchSuggestions(limit: Int = 3, forceRefresh: Bool = false) async {
-        // Check cache
+        // Step 1: Show cached suggestions immediately
+        if suggestions.isEmpty {
+            let cached = CacheManager.shared.cachedSuggestions()
+            if !cached.isEmpty {
+                suggestions = cached
+            }
+        }
+
+        // Check in-memory cache expiration
         if !forceRefresh, let lastFetch = lastFetchTime {
             let elapsed = Date().timeIntervalSince(lastFetch)
             if elapsed < cacheExpirationSeconds && !suggestions.isEmpty {
-                return // Use cached suggestions
+                return
             }
         }
 
@@ -68,6 +77,7 @@ class SuggestionsClient: ObservableObject {
             let fetched = try await getSuggestions(limit: limit)
             self.suggestions = fetched
             self.lastFetchTime = Date()
+            CacheManager.shared.updateSuggestions(fetched)
         } catch {
             self.error = error.localizedDescription
             print("Failed to fetch suggestions: \(error)")
