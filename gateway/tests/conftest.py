@@ -76,7 +76,16 @@ if "structlog" not in sys.modules:
     _structlog_mock.get_logger = MagicMock(return_value=MagicMock())
     sys.modules["structlog"] = _structlog_mock
 
-# 7. Stub heavy transitive dependencies that the route modules pull in.
+# 7. Stub gateway service modules that require Python 3.10+ syntax or heavy deps.
+_service_stubs = [
+    "gateway.services.instacart",
+]
+for _svc in _service_stubs:
+    if _svc not in sys.modules:
+        _svc_mock = MagicMock()
+        sys.modules[_svc] = _svc_mock
+
+# 8. Stub heavy transitive dependencies that the route modules pull in.
 #    Rather than chasing every leaf dependency, we stub entire gateway sub-packages
 #    that are not needed for route-level tests.
 #
@@ -86,6 +95,10 @@ if "structlog" not in sys.modules:
 _heavy_modules = [
     # AI provider SDKs
     "openai", "anthropic", "together",
+    # Rate limiting
+    "fastapi_limiter", "fastapi_limiter.depends",
+    # Email validation (pydantic[email])
+    "email_validator",
     # Observability / telemetry
     "opentelemetry", "opentelemetry.sdk", "opentelemetry.trace",
     "opentelemetry.sdk.trace", "opentelemetry.sdk.resources",
