@@ -5,9 +5,20 @@ of empty user lists.
 """
 import pytest
 from unittest.mock import MagicMock, patch
-from freezegun import freeze_time
+from datetime import datetime
 
 from gateway.jobs.daily_nudge import _is_quiet_hours, _get_eligible_users, run_daily_nudge
+
+
+def _patch_utcnow(year, month, day, hour, minute, second=0):
+    """Return a context manager that patches datetime.utcnow in the datetime module.
+
+    _is_quiet_hours does ``from datetime import datetime`` locally, so we
+    patch the class-level utcnow on ``datetime.datetime`` in the stdlib
+    module itself.
+    """
+    fake_now = datetime(year, month, day, hour, minute, second)
+    return patch("datetime.datetime", wraps=datetime, **{"utcnow.return_value": fake_now})
 
 
 # ============================================================================
@@ -17,7 +28,7 @@ class TestIsQuietHours:
     """Test quiet-hours boundary logic.
 
     _is_quiet_hours does `from datetime import datetime, time` locally,
-    so we use freezegun to control datetime.utcnow().
+    so we patch datetime.datetime.utcnow to control the clock.
     """
 
     def _make_profile(self, quiet_start="21:30", quiet_end="07:00"):
@@ -25,46 +36,46 @@ class TestIsQuietHours:
             "preferences": {"notifications": {"quiet_start": quiet_start, "quiet_end": quiet_end}}
         }
 
-    @freeze_time("2026-04-05 22:00:00")
     def test_quiet_during_late_night(self):
         """22:00 should be quiet (default quiet hours 21:30-07:00)."""
         db = MagicMock()
-        with patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
+        with _patch_utcnow(2026, 4, 5, 22, 0), \
+             patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
             assert _is_quiet_hours(1, db) is True
 
-    @freeze_time("2026-04-05 14:00:00")
     def test_not_quiet_during_afternoon(self):
         """14:00 should NOT be quiet."""
         db = MagicMock()
-        with patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
+        with _patch_utcnow(2026, 4, 5, 14, 0), \
+             patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
             assert _is_quiet_hours(1, db) is False
 
-    @freeze_time("2026-04-05 21:30:00")
     def test_quiet_at_boundary_start(self):
         """21:30 exactly is the start of quiet — should be quiet."""
         db = MagicMock()
-        with patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
+        with _patch_utcnow(2026, 4, 5, 21, 30), \
+             patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
             assert _is_quiet_hours(1, db) is True
 
-    @freeze_time("2026-04-05 05:00:00")
     def test_quiet_at_early_morning(self):
         """05:00 should be quiet (within 21:30-07:00 overnight window)."""
         db = MagicMock()
-        with patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
+        with _patch_utcnow(2026, 4, 5, 5, 0), \
+             patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
             assert _is_quiet_hours(1, db) is True
 
-    @freeze_time("2026-04-05 07:01:00")
     def test_not_quiet_just_after_end(self):
         """07:01 should NOT be quiet (quiet ends at 07:00)."""
         db = MagicMock()
-        with patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
+        with _patch_utcnow(2026, 4, 5, 7, 1), \
+             patch("gateway.store.profile.get_or_create_profile", return_value=self._make_profile()):
             assert _is_quiet_hours(1, db) is False
 
-    @freeze_time("2026-04-05 22:00:00")
     def test_profile_missing_uses_defaults(self):
         """If profile lookup fails, should fall back to defaults and not crash."""
         db = MagicMock()
-        with patch("gateway.store.profile.get_or_create_profile", side_effect=Exception("DB error")):
+        with _patch_utcnow(2026, 4, 5, 22, 0), \
+             patch("gateway.store.profile.get_or_create_profile", side_effect=Exception("DB error")):
             # 22:00 is within default quiet hours (21:30-07:00)
             assert _is_quiet_hours(1, db) is True
 
