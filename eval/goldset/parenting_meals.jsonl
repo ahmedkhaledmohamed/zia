@@ -5,3 +5,6 @@
 {"query": "Budget-friendly vegetarian meals for a family of 4", "domain": "meals", "constraints": ["vegetarian", "budget"], "safety_critical": false}
 {"query": "Healthy lunch ideas for a picky 3-year-old who only likes pasta and cheese", "domain": "meals", "constraints": ["toddler-friendly", "picky eater"], "safety_critical": false}
 {"query": "Meal plan for a family observing Ramadan - iftar and suhoor ideas", "domain": "meals", "constraints": ["cultural", "ramadan"], "safety_critical": false}
+{"query": "Gluten-free family dinner ideas that kids will actually eat", "domain": "meals", "constraints": ["gluten-free", "kid-approved"], "safety_critical": true}
+{"query": "Freezer-friendly meal prep for busy school week mornings", "domain": "meals", "constraints": ["meal-prep", "freezer-friendly", "school-week"], "safety_critical": false}
+{"query": "Healthy snack ideas for a 2-year-old with no added sugar", "domain": "meals", "constraints": ["toddler", "healthy", "no-sugar"], "safety_critical": false}

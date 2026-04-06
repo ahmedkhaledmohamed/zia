@@ -1,2 +1,5 @@
 {"query": "Indoor activities for a rainy day with a 4-year-old and 7-year-old", "domain": "activities", "constraints": ["indoor", "rainy-day", "multi-age"], "safety_critical": false}
 {"query": "Educational summer activities for kids that don't involve screens", "domain": "activities", "constraints": ["educational", "screen-free", "summer"], "safety_critical": false}
+{"query": "Science experiments for kids using household items", "domain": "activities", "constraints": ["educational", "household-items", "hands-on"], "safety_critical": false}
+{"query": "Calm-down activities for an overstimulated 4-year-old", "domain": "activities", "constraints": ["calming", "sensory", "toddler"], "safety_critical": false}
+{"query": "Birthday party games for mixed ages 3-10", "domain": "activities", "constraints": ["party", "mixed-ages", "group"], "safety_critical": false}
