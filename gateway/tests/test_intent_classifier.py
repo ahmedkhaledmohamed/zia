@@ -44,6 +44,18 @@ class TestKeywordClassification:
         """'Birthday party planning' should route to events."""
         assert classify_intent("Birthday party planning") == "events"
 
+    def test_create_does_not_match_eat_keyword(self):
+        """'Create a bedtime routine' should NOT match meals intent via 'eat' in 'Create'."""
+        result = classify_intent("Create a bedtime routine")
+        assert result != "meal_planning"
+        assert result == "routines"
+
+    def test_repeat_does_not_match_eat_keyword(self):
+        """'Repeat yesterday's routine' should NOT match meals via 'eat' in 'Repeat'."""
+        result = classify_intent("Repeat yesterday's routine")
+        assert result != "meal_planning"
+        assert result == "routines"
+
     def test_ambiguous_falls_back_to_generic(self):
         """'help with parenting' has no strong keywords, should fall back to generic."""
         assert classify_intent("help with parenting") == "generic"

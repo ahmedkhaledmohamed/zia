@@ -5,10 +5,24 @@ Uses keyword matching and simple heuristics to determine which agent
 should handle a request.
 """
 import os
+import re
 from typing import Literal, Dict, Any, Optional
 from gateway.agents.llm_runtime import call_llm_chat
 
 Intent = Literal["meal_planning", "routines", "chores", "briefing", "activities", "school", "health", "events", "travel", "generic"]
+
+
+def _keyword_match(text: str, keywords: list[str]) -> bool:
+    """Check if any keyword appears in text as a whole word (not a substring).
+
+    Uses regex word boundaries so that e.g. "eat" does not match inside
+    "Create" or "repeat".  Multi-word keywords like "rainy day" are matched
+    as literal phrases with word boundaries on each end.
+    """
+    for kw in keywords:
+        if re.search(r'\b' + re.escape(kw) + r'\b', text, re.IGNORECASE):
+            return True
+    return False
 
 
 def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> Intent:
@@ -58,7 +72,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "briefing", "daily", "today's plan", "what's happening",
         "my day", "summary", "overview", "what's on"
     ]
-    if any(kw in prompt_lower for kw in briefing_keywords):
+    if _keyword_match(prompt_lower, briefing_keywords):
         return "briefing"
 
     # Activities keywords
@@ -67,7 +81,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "craft", "game", "entertainment", "what to do", "project",
         "sensory", "outdoor activity", "indoor activity"
     ]
-    if any(kw in prompt_lower for kw in activities_keywords):
+    if _keyword_match(prompt_lower, activities_keywords):
         return "activities"
 
     # Health & milestone keywords
@@ -79,7 +93,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "cold", "cough", "rash", "vomit", "diarrhea",
         "temperature", "not feeling well", "unwell"
     ]
-    if any(kw in prompt_lower for kw in health_keywords):
+    if _keyword_match(prompt_lower, health_keywords):
         return "health"
 
     # Events & celebrations keywords
@@ -90,7 +104,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "hanukkah", "thanksgiving", "valentine", "new year",
         "baby shower", "anniversary", "gathering"
     ]
-    if any(kw in prompt_lower for kw in events_keywords):
+    if _keyword_match(prompt_lower, events_keywords):
         return "events"
 
     # School keywords (check before meals — "lunch box" should route here, not to meals)
@@ -99,7 +113,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "teacher", "field trip", "backpack", "school supply",
         "back to school", "school lunch", "packed lunch"
     ]
-    if any(kw in prompt_lower for kw in school_keywords):
+    if _keyword_match(prompt_lower, school_keywords):
         return "school"
 
     # Travel keywords
@@ -109,7 +123,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "camping", "beach", "car ride",
         "plane", "destination", "suitcase"
     ]
-    if any(kw in prompt_lower for kw in travel_keywords):
+    if _keyword_match(prompt_lower, travel_keywords):
         return "travel"
 
     # Meal planning keywords
@@ -117,7 +131,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "meal", "dinner", "lunch", "breakfast", "recipe", "cook", "food",
         "grocery", "ingredient", "menu", "snack", "eat", "dish"
     ]
-    if any(kw in prompt_lower for kw in meal_keywords):
+    if _keyword_match(prompt_lower, meal_keywords):
         return "meal_planning"
 
     # Routine keywords
@@ -125,7 +139,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "routine", "bedtime", "morning", "wake", "sleep",
         "habit", "ritual", "nap", "bath"
     ]
-    if any(kw in prompt_lower for kw in routine_keywords):
+    if _keyword_match(prompt_lower, routine_keywords):
         return "routines"
 
     # Chores keywords
@@ -133,7 +147,7 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
         "chore", "clean", "tidy", "organize", "task", "household",
         "laundry", "dishes", "vacuum", "schedule", "reminder"
     ]
-    if any(kw in prompt_lower for kw in chores_keywords):
+    if _keyword_match(prompt_lower, chores_keywords):
         return "chores"
 
     # Default to generic
