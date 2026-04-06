@@ -77,6 +77,10 @@ if "structlog" not in sys.modules:
 # 7. Stub heavy transitive dependencies that the route modules pull in.
 #    Rather than chasing every leaf dependency, we stub entire gateway sub-packages
 #    that are not needed for route-level tests.
+#
+#    IMPORTANT: numpy must expose a real bool_ type (not MagicMock) because
+#    pytest.approx() internally calls isinstance(val, np.bool_).  A MagicMock
+#    as the second arg to isinstance() raises TypeError.
 _heavy_modules = [
     # AI provider SDKs
     "openai", "anthropic", "together",
@@ -90,14 +94,35 @@ _heavy_modules = [
     "prometheus_client", "orjson", "yaml",
     # Vector DB
     "pgvector", "pgvector.sqlalchemy",
-    # Scientific
-    "numpy", "scipy",
+    # Scientific -- numpy handled separately below
+    "scipy",
     # RAGAS / eval
     "ragas",
 ]
 for _mod_name in _heavy_modules:
     if _mod_name not in sys.modules:
         sys.modules[_mod_name] = MagicMock()
+
+# Stub numpy with real types so isinstance() checks work.
+# pytest.approx() internally calls isinstance(val, np.bool_); a MagicMock
+# as the second arg to isinstance() raises TypeError.
+if "numpy" not in sys.modules:
+
+    class _NumpyStub(_types.ModuleType):
+        """Minimal numpy stub that exposes real types for isinstance() checks."""
+
+        bool_ = bool
+        ndarray = type("ndarray", (), {})
+        floating = float
+        complexfloating = complex
+        integer = int
+        number = (int, float, complex)
+
+        def __getattr__(self, name):
+            # Any attribute not explicitly defined falls back to a MagicMock.
+            return MagicMock()
+
+    sys.modules["numpy"] = _NumpyStub("numpy")
 
 
 @pytest.fixture
