@@ -42,14 +42,14 @@ async def export_user_data(
     # Rate limit check
     last_export = db.execute(
         text("""
-            SELECT created_at FROM notification_logs
+            SELECT sent_at FROM notification_logs
             WHERE user_id = :uid AND notification_type = 'data_export'
-            ORDER BY created_at DESC LIMIT 1
+            ORDER BY sent_at DESC LIMIT 1
         """),
         {"uid": user_id},
     ).fetchone()
 
-    if last_export and (datetime.utcnow() - last_export.created_at).total_seconds() < 86400:
+    if last_export and (datetime.utcnow() - last_export.sent_at).total_seconds() < 86400:
         raise HTTPException(
             status_code=429,
             detail="Data export is limited to once per 24 hours.",
@@ -214,7 +214,7 @@ option in the app, or contact support.
     try:
         db.execute(
             text("""
-                INSERT INTO notification_logs (user_id, notification_type, title, body, created_at)
+                INSERT INTO notification_logs (user_id, notification_type, title, body, sent_at)
                 VALUES (:uid, 'data_export', 'Data Export', 'User exported their data', NOW())
             """),
             {"uid": user_id},
