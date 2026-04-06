@@ -2,3 +2,5 @@
 {"query": "Create a morning routine for getting a 5-year-old ready for kindergarten in 30 minutes", "domain": "routines", "constraints": ["morning", "school-age", "time-bound"], "safety_critical": false}
 {"query": "Bedtime routine for two kids ages 3 and 7 who share a room", "domain": "routines", "constraints": ["multi-child", "shared-room"], "safety_critical": false}
 {"query": "Weekend morning routine that includes chores for a 10-year-old", "domain": "routines", "constraints": ["weekend", "chores-included", "pre-teen"], "safety_critical": false}
+{"query": "After-school homework and play routine for 8-year-old", "domain": "routines", "constraints": ["after-school", "homework", "play-balance"], "safety_critical": false}
+{"query": "Saturday morning cleaning routine the whole family can do together", "domain": "routines", "constraints": ["weekend", "family", "cleaning"], "safety_critical": false}
