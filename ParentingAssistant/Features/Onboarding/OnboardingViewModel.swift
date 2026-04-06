@@ -6,16 +6,23 @@ import Combine
 final class OnboardingViewModel: ObservableObject {
     // MARK: - Published State
 
-    @Published var currentStep: Int = 1
+    @Published var currentStep: Int {
+        didSet { UserDefaults.standard.set(currentStep, forKey: "onboarding_step") }
+    }
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var showChoiceSheet = false
+    @Published var onboardingComplete = false
 
     // Step 2: Kids
-    @Published var kids: [Kid] = []
+    @Published var kids: [Kid] {
+        didSet { persistKids() }
+    }
 
     // Step 3: Allergies
-    @Published var allergies: [String] = []
+    @Published var allergies: [String] {
+        didSet { UserDefaults.standard.set(allergies, forKey: "onboarding_allergies") }
+    }
 
     // Step 4: Bedtime
     @Published var weekdayBedtime: Date = Calendar.current.date(
@@ -25,6 +32,15 @@ final class OnboardingViewModel: ObservableObject {
         of: Date()
     ) ?? Date()
     @Published var windDownMinutes: Int = 30
+
+    // MARK: - Init (Restore Persisted State)
+
+    init() {
+        let savedStep = UserDefaults.standard.integer(forKey: "onboarding_step")
+        self.currentStep = savedStep > 0 ? savedStep : 1
+        self.allergies = UserDefaults.standard.stringArray(forKey: "onboarding_allergies") ?? []
+        self.kids = Self.loadPersistedKids()
+    }
 
     // MARK: - Dependencies
 
@@ -85,12 +101,34 @@ final class OnboardingViewModel: ObservableObject {
             _ = try await profileClient.updatePreferences(preferences)
 
             isLoading = false
-            showChoiceSheet = true
+            // Advance to first-plan step instead of choice sheet
+            currentStep = 5
 
         } catch {
             isLoading = false
             errorMessage = "Failed to save profile: \(error.localizedDescription)"
         }
+    }
+
+    /// Clear persisted onboarding state after completion
+    func clearPersistedState() {
+        UserDefaults.standard.removeObject(forKey: "onboarding_step")
+        UserDefaults.standard.removeObject(forKey: "onboarding_kids")
+        UserDefaults.standard.removeObject(forKey: "onboarding_allergies")
+    }
+
+    // MARK: - Kids Persistence
+
+    private func persistKids() {
+        if let encoded = try? JSONEncoder().encode(kids) {
+            UserDefaults.standard.set(encoded, forKey: "onboarding_kids")
+        }
+    }
+
+    private static func loadPersistedKids() -> [Kid] {
+        guard let data = UserDefaults.standard.data(forKey: "onboarding_kids"),
+              let kids = try? JSONDecoder().decode([Kid].self, from: data) else { return [] }
+        return kids
     }
 
     /// Helper to update schedule via profile patch

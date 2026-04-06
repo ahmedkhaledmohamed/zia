@@ -14,7 +14,7 @@ struct OnboardingFlowView: View {
 
                 VStack(spacing: 0) {
                     // Progress indicator
-                    OnboardingProgressBar(currentStep: viewModel.currentStep, totalSteps: 4)
+                    OnboardingProgressBar(currentStep: viewModel.currentStep, totalSteps: 5)
                         .padding(.horizontal, DS.Spacing.lg)
                         .padding(.top, DS.Spacing.md)
 
@@ -31,6 +31,13 @@ struct OnboardingFlowView: View {
 
                         BedtimeStepView(viewModel: viewModel)
                             .tag(4)
+
+                        FirstPlanStepView(viewModel: viewModel) {
+                            viewModel.clearPersistedState()
+                            isPresented = false
+                            onComplete?(.mealPlan)
+                        }
+                        .tag(5)
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .animation(.easeInOut(duration: 0.3), value: viewModel.currentStep)
@@ -418,7 +425,7 @@ struct BedtimeStepView: View {
 
             Spacer()
 
-            DSButton("Complete Setup", icon: "checkmark", style: .primary) {
+            DSButton("Continue", icon: "arrow.right", style: .primary) {
                 Analytics.capture("onboarding_step_completed", properties: ["step": 4, "step_name": "bedtime"])
                 Task {
                     await viewModel.submitOnboarding()
@@ -527,6 +534,139 @@ struct ChoiceCard: View {
             .background(DS.Colors.surface)
             .cornerRadius(DS.Radius.lg)
         }
+    }
+}
+
+// MARK: - Step 5: First Plan Generation
+
+struct FirstPlanStepView: View {
+    @ObservedObject var viewModel: OnboardingViewModel
+    var onComplete: () -> Void
+
+    @StateObject private var assistClient = AssistClient()
+    @State private var streamedText = ""
+    @State private var isGenerating = false
+    @State private var isComplete = false
+    @State private var selectedMode: String?
+
+    var body: some View {
+        VStack(spacing: DS.Spacing.lg) {
+            if !isGenerating && !isComplete {
+                // Choice UI
+                VStack(spacing: DS.Spacing.sm) {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 50))
+                        .foregroundColor(DS.Colors.primary)
+
+                    Text("Let's make your first plan")
+                        .font(DS.Typography.title.font)
+                        .foregroundColor(DS.Colors.textPrimary)
+
+                    Text("Pick one and watch Zia work her magic.")
+                        .font(DS.Typography.body.font)
+                        .foregroundColor(DS.Colors.textSecondary)
+                }
+                .padding(.top, DS.Spacing.xl)
+
+                VStack(spacing: DS.Spacing.md) {
+                    ChoiceCard(
+                        icon: "fork.knife",
+                        title: "Plan tonight's dinner",
+                        subtitle: "A personalized meal idea for your family",
+                        color: DS.Colors.badgeFresh
+                    ) {
+                        selectedMode = "meals"
+                        generatePlan(mode: "meals", prompt: viewModel.generateMealPlanGoal())
+                    }
+
+                    ChoiceCard(
+                        icon: "moon.stars",
+                        title: "Build a bedtime routine",
+                        subtitle: "A calming routine tailored to your kids",
+                        color: DS.Colors.badgeSleep
+                    ) {
+                        selectedMode = "routines"
+                        generatePlan(mode: "routines", prompt: viewModel.generateBedtimeGoal())
+                    }
+                }
+                .padding(.horizontal, DS.Spacing.lg)
+
+                Button("Skip for now") {
+                    Analytics.capture("onboarding_first_plan_skipped")
+                    onComplete()
+                }
+                .font(DS.Typography.bodyMedium)
+                .foregroundColor(DS.Colors.textSecondary)
+                .padding(.top, DS.Spacing.md)
+            }
+
+            if isGenerating || isComplete {
+                // Streaming result
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        HStack {
+                            Image(systemName: selectedMode == "meals" ? "fork.knife" : "moon.stars")
+                                .foregroundColor(DS.Colors.primary)
+                            Text(selectedMode == "meals" ? "Tonight's Dinner" : "Bedtime Routine")
+                                .font(DS.Typography.titleSmall)
+                        }
+                        .padding(.top, DS.Spacing.lg)
+
+                        Text(streamedText)
+                            .font(DS.Typography.body.font)
+                            .foregroundColor(DS.Colors.textPrimary)
+
+                        if isGenerating {
+                            HStack(spacing: DS.Spacing.xs) {
+                                ProgressView()
+                                    .scaleEffect(0.8)
+                                Text("Zia is thinking...")
+                                    .font(DS.Typography.bodySmall)
+                                    .foregroundColor(DS.Colors.textTertiary)
+                            }
+                        }
+                    }
+                    .padding(DS.Spacing.md)
+                    .background(DS.Colors.surface)
+                    .cornerRadius(DS.Radius.lg)
+                }
+                .padding(.horizontal, DS.Spacing.lg)
+            }
+
+            Spacer()
+
+            if isComplete {
+                DSButton("Let's go!", icon: "arrow.right", style: .primary) {
+                    Analytics.capture("onboarding_first_plan_completed", properties: [
+                        "mode": selectedMode ?? "unknown"
+                    ])
+                    onComplete()
+                }
+                .padding(.horizontal, DS.Spacing.lg)
+                .padding(.bottom, DS.Spacing.xxl)
+            }
+        }
+    }
+
+    private func generatePlan(mode: String, prompt: String) {
+        isGenerating = true
+        Analytics.capture("onboarding_first_plan_started", properties: ["mode": mode])
+
+        assistClient.streamChatWithMode(
+            goal: prompt,
+            mode: mode,
+            onToken: { token in
+                streamedText += token
+            },
+            onFinal: { _, _ in
+                isGenerating = false
+                isComplete = true
+            },
+            onError: { _ in
+                isGenerating = false
+                isComplete = true
+            }
+        )
     }
 }
 
