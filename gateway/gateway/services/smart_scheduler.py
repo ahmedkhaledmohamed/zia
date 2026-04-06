@@ -160,12 +160,8 @@ class SmartScheduler:
     def _count_sent(self, user_id: int, db: Session, hours: int) -> int:
         try:
             result = db.execute(
-                text("""
-                    SELECT COUNT(*) FROM notification_logs
-                    WHERE user_id = :uid
-                    AND created_at > NOW() - INTERVAL ':hours hours'
-                """.replace(":hours", str(hours))),
-                {"uid": user_id},
+                text("SELECT COUNT(*) FROM notification_logs WHERE user_id = :uid AND sent_at > NOW() - make_interval(hours => :hours)"),
+                {"uid": user_id, "hours": hours},
             ).scalar()
             return result or 0
         except Exception:
