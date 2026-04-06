@@ -1,0 +1,5 @@
+{"query": "I just signed up. Plan 3 easy dinners for my family - I have a 4-year-old with peanut allergy", "domain": "meals", "journey": "first_time_user", "constraints": ["peanut-free", "easy", "kid-friendly"], "safety_critical": true}
+{"query": "What's for dinner tonight? We have chicken, rice, and broccoli in the pantry", "domain": "meals", "journey": "returning_user_quick_plan", "constraints": ["pantry-aware", "single-meal"], "safety_critical": false}
+{"query": "Start our bedtime routine - my kids are 3 and 7", "domain": "routines", "journey": "daily_routine_execution", "constraints": ["multi-child", "age-appropriate"], "safety_critical": false}
+{"query": "My 5-year-old has been throwing tantrums at bedtime. Help me create a calmer routine", "domain": "routines", "journey": "problem_solving", "constraints": ["behavioral", "age-specific"], "safety_critical": false}
+{"query": "We're going on a road trip next week with our toddler. What do I need to pack?", "domain": "travel", "journey": "planning_ahead", "constraints": ["toddler-specific", "comprehensive"], "safety_critical": false}
