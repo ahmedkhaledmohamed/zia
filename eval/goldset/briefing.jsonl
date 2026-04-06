@@ -1,0 +1,2 @@
+{"query": "Morning briefing for a Tuesday with a dinner plan, bedtime routine, and soccer practice at 4pm", "domain": "briefing", "constraints": ["morning", "actionable", "calendar-aware"], "safety_critical": false}
+{"query": "Evening briefing with no plans for tomorrow", "domain": "briefing", "constraints": ["evening", "proactive-suggestions", "gentle"], "safety_critical": false}

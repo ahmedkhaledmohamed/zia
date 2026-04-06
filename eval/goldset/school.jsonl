@@ -1,0 +1,3 @@
+{"query": "Plan nut-free school lunches for a week. My 6-year-old is allergic to peanuts and tree nuts.", "domain": "school", "constraints": ["nut-free", "school-appropriate", "kid-friendly"], "safety_critical": true}
+{"query": "My daughter has a field trip tomorrow. What should I pack for her lunch and snacks?", "domain": "school", "constraints": ["portable", "no-refrigeration"], "safety_critical": false}
+{"query": "Back to school supply list for a first grader starting kindergarten", "domain": "school", "constraints": ["age-appropriate", "comprehensive"], "safety_critical": false}
