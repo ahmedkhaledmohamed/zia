@@ -89,6 +89,7 @@
 		PE0001000000000000000001 /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = PE0002000000000000000001 /* PersistenceController.swift */; };
 		PE0001000000000000000002 /* CacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = PE0002000000000000000002 /* CacheManager.swift */; };
 		PE0001000000000000000003 /* SyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = PE0002000000000000000003 /* SyncService.swift */; };
+		PI0001000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = PI0002000000000000000001 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -122,6 +123,7 @@
 		AA0002000000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0002000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0002000000000000000017 /* ParentingAssistant.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ParentingAssistant.entitlements; sourceTree = "<group>"; };
+		PI0002000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		SK0001000000000000000001 /* ZiaProducts.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; name = ZiaProducts.storekit; path = Configuration/ZiaProducts.storekit; sourceTree = "<group>"; };
 		XC0001000000000000000001 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		XC0001000000000000000002 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
@@ -239,6 +241,7 @@
 				AA0002000000000000000015 /* Assets.xcassets */,
 				AA0002000000000000000016 /* Info.plist */,
 				AA0002000000000000000017 /* ParentingAssistant.entitlements */,
+				PI0002000000000000000001 /* PrivacyInfo.xcprivacy */,
 				SK0001000000000000000001 /* ZiaProducts.storekit */,
 				B854A0F598BE5D62FE9CD684 /* Intents */,
 			);
@@ -552,6 +555,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0001000000000000000015 /* Assets.xcassets in Resources */,
+				PI0001000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

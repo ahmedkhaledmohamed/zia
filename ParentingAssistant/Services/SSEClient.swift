@@ -52,7 +52,10 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
             if let jwt { req.addValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
             req.httpBody = try? JSONEncoder().encode(body)
 
-            let s = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 300  // 5 min for SSE streams
+            config.timeoutIntervalForResource = 600 // 10 min total
+            let s = URLSession(configuration: config, delegate: self, delegateQueue: nil)
             self.session = s
             self.task = s.dataTask(with: req)
             self.task?.resume()

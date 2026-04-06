@@ -440,6 +440,7 @@ struct ChatView: View {
 
     private func sendMission(_ mission: Mission) {
         guard !isLoading else { return }
+        quotaBannerText = nil  // Clear stale banner before quota check
 
         // M-PAY.3: Check agent access
         if !GateService.shared.canAccessAgent(mission.modeHint) {
@@ -477,6 +478,7 @@ struct ChatView: View {
 
     private func sendSiriQuestion(_ question: String) {
         guard !isLoading else { return }
+        quotaBannerText = nil  // Clear stale banner
 
         showQuickActions = false
 
@@ -611,6 +613,7 @@ struct ChatView: View {
 
     private func sendMessage() {
         guard !messageText.isEmpty, !isLoading else { return }
+        quotaBannerText = nil  // Clear stale banner before quota check
 
         // M-PAY.3: Check message quota
         let gateAction = GateService.shared.quotaGateAction(for: "chat_messages")

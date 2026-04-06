@@ -373,13 +373,22 @@ struct HomeView: View {
 
     private func handleSuggestionDismiss(_ suggestion: Suggestion) {
         Analytics.capture("suggestion_dismissed", properties: ["suggestion_type": suggestion.type])
-        // Remove from UI immediately with animation
+        // Remove from UI immediately (optimistic)
         withAnimation {
             suggestionsClient.suggestions.removeAll { $0.id == suggestion.id }
         }
-        // Call API in background to persist dismissal
+        // Call API in background to persist dismissal; restore on failure
         Task {
-            try? await suggestionsClient.dismiss(suggestionId: suggestion.id)
+            do {
+                try await suggestionsClient.dismiss(suggestionId: suggestion.id)
+            } catch {
+                // Restore the suggestion back into the list
+                await MainActor.run {
+                    withAnimation {
+                        suggestionsClient.suggestions.append(suggestion)
+                    }
+                }
+            }
         }
     }
 
