@@ -140,7 +140,7 @@ async def preview_invite(code: str):
     if status != "pending":
         raise HTTPException(status_code=410, detail=f"Invite is {status}")
 
-    if datetime.now(timezone.utc) > expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at:
+    if datetime.now(timezone.utc) > (expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at):
         raise HTTPException(status_code=410, detail="Invite has expired")
 
     # Get inviter name from profile
