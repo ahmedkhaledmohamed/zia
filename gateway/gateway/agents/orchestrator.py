@@ -21,6 +21,7 @@ from gateway.agents.event_agent import EventAgent
 from gateway.agents.travel_agent import TravelAgent
 from gateway.db.models import User
 from gateway.services.age_milestones import AgeMilestoneService
+from gateway.services.seasonal_context import SeasonalContext
 from sqlalchemy import text
 
 
@@ -103,6 +104,12 @@ class ParentingOrchestrator:
         age_context = milestone_service.get_age_context_for_agent(kids, intent)
         if age_context:
             prompt = f"{prompt}\n\n{age_context}"
+
+        # M8.2: Inject seasonal & cultural context into the prompt
+        seasonal = SeasonalContext()
+        seasonal_prompt = seasonal.get_prompt_injection(profile=profile)
+        if seasonal_prompt:
+            prompt = f"{prompt}\n\n{seasonal_prompt}"
 
         # Step 3: Route to appropriate agent
         agent = self.agents.get(intent, self.agents["generic"])
@@ -201,6 +208,12 @@ class ParentingOrchestrator:
         age_context = milestone_service.get_age_context_for_agent(kids, intent)
         if age_context:
             prompt = f"{prompt}\n\n{age_context}"
+
+        # M8.2: Inject seasonal & cultural context into the prompt
+        seasonal = SeasonalContext()
+        seasonal_prompt = seasonal.get_prompt_injection(profile=profile)
+        if seasonal_prompt:
+            prompt = f"{prompt}\n\n{seasonal_prompt}"
 
         # Step 3: Route to appropriate agent's streaming method
         agent = self.agents.get(intent, self.agents["generic"])
