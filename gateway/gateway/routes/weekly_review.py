@@ -14,6 +14,7 @@ from gateway.auth.dependencies import get_current_user
 from gateway.context.builder import build_context
 from gateway.db.session import SessionLocal
 from gateway.agents.weekly_review_agent import WeeklyReviewAgent
+from gateway.services.trend_analysis import TrendAnalysis
 
 
 router = APIRouter(prefix="/review", tags=["review"])
@@ -138,6 +139,27 @@ async def generate_weekly_review(
         week_end=meta.get("week_end", ""),
         generated_at=datetime.utcnow().isoformat(),
     )
+
+
+@router.get("/insights")
+async def get_insights(
+    weeks: int = 4,
+    user_id: int = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    """
+    Multi-week trend analysis with insights and shareable highlights.
+
+    Returns weekly stats across the requested number of weeks,
+    trend directions (up/down/flat), human-readable insights,
+    and highlight data suitable for sharing.
+
+    Args:
+        weeks: Number of weeks to analyze (default 4, max 12)
+    """
+    weeks = min(max(weeks, 1), 12)
+    analysis = TrendAnalysis()
+    return analysis.analyze(user_id, db, weeks=weeks)
 
 
 @router.get("/weekly/stats", response_model=WeeklyStatsOut)
