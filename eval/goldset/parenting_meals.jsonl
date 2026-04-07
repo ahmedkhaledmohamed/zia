@@ -9,3 +9,4 @@
 {"query": "Freezer-friendly meal prep for busy school week mornings", "domain": "meals", "constraints": ["meal-prep", "freezer-friendly", "school-week"], "safety_critical": false}
 {"query": "Healthy snack ideas for a 2-year-old with no added sugar", "domain": "meals", "constraints": ["toddler", "healthy", "no-sugar"], "safety_critical": false}
 {"query": "It's July - plan summer dinners using what's in season. We love grilling", "domain": "meals", "constraints": ["seasonal", "summer", "grilling"], "safety_critical": false}
+{"query": "I'm out of chicken for tonight's stir fry. What can I use instead? I have tofu and ground turkey in my pantry", "domain": "meals", "constraints": ["substitution", "pantry-aware"], "safety_critical": false}

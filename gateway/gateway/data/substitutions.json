@@ -1,0 +1,24 @@
+{
+  "proteins": {
+    "chicken_breast": ["chicken thigh", "turkey breast", "tofu", "white fish"],
+    "ground_beef": ["ground turkey", "ground chicken", "lentils", "black beans", "mushrooms"],
+    "salmon": ["trout", "cod", "tofu"],
+    "shrimp": ["scallops", "white fish", "chicken breast"]
+  },
+  "dairy": {
+    "butter": ["olive oil", "coconut oil", "ghee"],
+    "milk": ["oat milk", "almond milk", "coconut milk"],
+    "heavy_cream": ["coconut cream", "cashew cream"],
+    "cheese": ["nutritional yeast", "cashew cheese"]
+  },
+  "pantry_staples": {
+    "all_purpose_flour": ["whole wheat flour", "almond flour", "oat flour"],
+    "white_rice": ["brown rice", "quinoa", "cauliflower rice"],
+    "pasta": ["zucchini noodles", "rice noodles"]
+  },
+  "budget_alternatives": {
+    "salmon": {"substitute": "canned tuna", "savings": "~60%"},
+    "beef_steak": {"substitute": "flank steak or chuck", "savings": "~40%"},
+    "pine_nuts": {"substitute": "sunflower seeds", "savings": "~70%"}
+  }
+}
