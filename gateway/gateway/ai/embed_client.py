@@ -35,17 +35,29 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
     if provider == "hf_api":
         token = os.getenv("HF_API_TOKEN")
-        url = f"https://api-inference.huggingface.co/embeddings/{model}"
+        # HuggingFace Inference API — use feature-extraction pipeline
+        url = f"https://api-inference.huggingface.co/pipeline/feature-extraction/{model}"
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         resp = requests.post(url, headers=headers, json={"inputs": texts}, timeout=120)
+
+        # Fallback: try the newer /models/ endpoint if pipeline URL fails
+        if resp.status_code in (404, 410):
+            url = f"https://api-inference.huggingface.co/models/{model}"
+            resp = requests.post(url, headers=headers, json={"inputs": texts}, timeout=120)
+
         resp.raise_for_status()
         data = resp.json()
 
-        # Normalize both batch/single formats
+        # Handle raw list-of-lists format (feature-extraction returns [[float,...]])
+        if isinstance(data, list) and len(data) > 0:
+            if isinstance(data[0], list) and isinstance(data[0][0], (int, float)):
+                return data  # Already list of embedding vectors
+            if isinstance(data[0], dict) and "embedding" in data[0]:
+                return [row["embedding"] for row in data]
+
+        # Normalize dict format
         if isinstance(data, dict) and "data" in data:
             return [row["embedding"] for row in data["data"]]
-        if isinstance(data, list) and len(data) > 0 and "embedding" in data[0]:
-            return [row["embedding"] for row in data]
 
         raise RuntimeError(f"Unexpected HF embeddings response: {str(data)[:200]}")
 
