@@ -129,7 +129,9 @@ def classify_intent(prompt: str, context: Optional[Dict[str, Any]] = None) -> In
     # Meal planning keywords
     meal_keywords = [
         "meal", "dinner", "lunch", "breakfast", "recipe", "cook", "food",
-        "grocery", "ingredient", "menu", "snack", "eat", "dish"
+        "grocery", "ingredient", "menu", "snack", "eat", "dish",
+        "substitute", "substitution", "replacement", "instead of", "out of",
+        "swap", "alternative"
     ]
     if _keyword_match(prompt_lower, meal_keywords):
         return "meal_planning"

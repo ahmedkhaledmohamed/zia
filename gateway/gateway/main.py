@@ -7,7 +7,7 @@ from fastapi_limiter import FastAPILimiter
 from fastapi_limiter.depends import RateLimiter
 import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -173,4 +173,5 @@ app.include_router(knowledge.router, prefix="/v1")  # M4.1: Family knowledge gra
 app.include_router(calendar.router, prefix="/v1")  # M4.3: Calendar sync for cross-domain intelligence
 app.include_router(magic_link.router, prefix="/v1")  # M5.2: Magic link auth for web dashboard
 app.include_router(grocery_delivery.router, prefix="/v1")  # M5.4: Grocery delivery integration (Instacart)
+app.include_router(vision.router, prefix="/v1")  # M8.3: Image analysis (vision LLM)
 app.include_router(pages.router)  # App Store pages (support, privacy) - no prefix
