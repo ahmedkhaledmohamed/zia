@@ -115,8 +115,8 @@ def choose_model(step: Step, intent: str, prompt: str) -> str:
     Returns:
         Model identifier (e.g., "openai/gpt-4o-mini")
     """
-    cheap = os.getenv("ROUTING_CHEAP_MODEL", os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini"))
-    expensive = os.getenv("ROUTING_EXPENSIVE_MODEL", os.getenv("MODEL_PLANNING", "openai/gpt-4o-mini"))
+    cheap = os.getenv("ROUTING_CHEAP_MODEL", os.getenv("MODEL_SYNTHESIS", "groq/llama-3.3-70b-versatile"))
+    expensive = os.getenv("ROUTING_EXPENSIVE_MODEL", os.getenv("MODEL_PLANNING", "groq/llama-3.3-70b-versatile"))
 
     txt = prompt.strip()
     n = len(txt)

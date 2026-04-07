@@ -484,8 +484,24 @@ Create a helpful meal plan response."""
         except Exception:
             pass  # Don't fail meal plan if nutrition estimation fails
 
+        # Allergen post-processing safety net: warn if any known allergen
+        # keyword appears in the generated text despite prompt instructions.
+        response_text = synthesis_result["text"]
+        _all_allergies = list(allergies)
+        if not _all_allergies:
+            for kid in kids:
+                _all_allergies.extend(kid.get("dietary_restrictions") or [])
+        if _all_allergies and response_text:
+            for allergen in _all_allergies:
+                if allergen.lower() in response_text.lower():
+                    response_text += (
+                        f"\n\n\u26a0\ufe0f Please double-check: '{allergen}' may appear "
+                        "in the suggestions above. Always verify all ingredients for safety."
+                    )
+                    break
+
         return {
-            "text": synthesis_result["text"],
+            "text": response_text,
             "usage": total_usage,
             "cost_usd": total_cost,
             "meta": {
@@ -847,6 +863,22 @@ Create a helpful meal plan response."""
                 nutrition_summary = compute_summary(nutrition_list, dietary_goals, full_text)
         except Exception:
             pass  # Don't fail meal plan if nutrition estimation fails
+
+        # Allergen post-processing safety net (streaming)
+        _all_allergies_s = list(allergies)
+        if not _all_allergies_s:
+            for kid in kids:
+                _all_allergies_s.extend(kid.get("dietary_restrictions") or [])
+        if _all_allergies_s and full_text:
+            for allergen in _all_allergies_s:
+                if allergen.lower() in full_text.lower():
+                    warning = (
+                        f"\n\n\u26a0\ufe0f Please double-check: '{allergen}' may appear "
+                        "in the suggestions above. Always verify all ingredients for safety."
+                    )
+                    full_text += warning
+                    yield (warning, None)
+                    break
 
         # Yield final result
         planning_meta = planning_result.get("meta", {})
