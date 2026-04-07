@@ -1,2 +1,3 @@
 {"query": "Generate my family's weekly review. We completed 5 bedtime routines, planned 4 dinners, and did 3 chore sessions.", "domain": "weekly_review", "constraints": ["summary", "encouraging", "data-driven"], "safety_critical": false}
 {"query": "Weekly review for a quiet week - only 1 meal planned, no routines completed", "domain": "weekly_review", "constraints": ["gentle", "motivating", "not-judgmental"], "safety_critical": false}
+{"query": "Show me my family's trends over the last month — are we getting better at routines?", "domain": "weekly_review", "constraints": ["multi-week", "trend-analysis", "motivating"], "safety_critical": false}
