@@ -24,18 +24,26 @@ def _run(coro):
 class TestGroqClientInit:
     """Groq provider initialises correctly."""
 
-    def test_init_with_explicit_key(self):
+    @patch("gateway.model_router.providers.groq.AsyncOpenAI")
+    def test_init_with_explicit_key(self, mock_openai):
         from gateway.model_router.providers.groq import GroqClient
 
-        client = GroqClient(api_key="test-key-123")
-        assert client.client.api_key == "test-key-123"
+        GroqClient(api_key="test-key-123")
+        mock_openai.assert_called_once_with(
+            api_key="test-key-123",
+            base_url="https://api.groq.com/openai/v1",
+        )
 
-    def test_init_from_env_var(self, monkeypatch):
+    @patch("gateway.model_router.providers.groq.AsyncOpenAI")
+    def test_init_from_env_var(self, mock_openai, monkeypatch):
         monkeypatch.setenv("GROQ_API_KEY", "env-key-456")
         from gateway.model_router.providers.groq import GroqClient
 
-        client = GroqClient()
-        assert client.client.api_key == "env-key-456"
+        GroqClient()
+        mock_openai.assert_called_once_with(
+            api_key="env-key-456",
+            base_url="https://api.groq.com/openai/v1",
+        )
 
     def test_missing_api_key_raises(self, monkeypatch):
         monkeypatch.delenv("GROQ_API_KEY", raising=False)
@@ -48,15 +56,17 @@ class TestGroqClientInit:
 class TestGroqGenerate:
     """generate() calls the correct URL and returns expected format."""
 
-    def test_generate_calls_openai_compatible_endpoint(self, monkeypatch):
+    @patch("gateway.model_router.providers.groq.AsyncOpenAI")
+    def test_generate_calls_openai_compatible_endpoint(self, mock_openai, monkeypatch):
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         from gateway.model_router.providers.groq import GroqClient
 
-        client = GroqClient()
+        GroqClient()
 
-        # Verify the base URL is set to Groq
-        assert client.client.base_url.host == "api.groq.com"
-        assert "/openai/v1" in str(client.client.base_url)
+        # Verify the constructor was called with the correct Groq base URL
+        call_kwargs = mock_openai.call_args[1]
+        assert "api.groq.com" in call_kwargs["base_url"]
+        assert "/openai/v1" in call_kwargs["base_url"]
 
     def test_generate_returns_correct_format(self, monkeypatch):
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
@@ -96,51 +106,54 @@ class TestGroqRateLimit:
 
     def test_retries_on_rate_limit(self, monkeypatch):
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
-        from gateway.model_router.providers.groq import GroqClient
-        from openai import RateLimitError
 
-        client = GroqClient()
+        # The conftest stubs `openai` with MagicMock, so RateLimitError in
+        # groq.py is a MagicMock (not a real exception class).  We create a
+        # real exception subclass and patch it into the groq module so the
+        # `except RateLimitError` clause works correctly.
+        class _FakeRateLimitError(Exception):
+            """Stand-in for openai.RateLimitError in tests."""
 
-        # First call raises 429, second succeeds
-        mock_response = MagicMock()
-        mock_response.choices = [MagicMock()]
-        mock_response.choices[0].message.content = "Success after retry"
-        mock_response.usage = MagicMock()
-        mock_response.usage.prompt_tokens = 5
-        mock_response.usage.completion_tokens = 3
-        mock_response.usage.total_tokens = 8
+        import gateway.model_router.providers.groq as groq_mod
+        monkeypatch.setattr(groq_mod, "RateLimitError", _FakeRateLimitError)
 
-        rate_limit_resp = MagicMock()
-        rate_limit_resp.status_code = 429
-        rate_limit_resp.headers = {}
+        with patch("gateway.model_router.providers.groq.AsyncOpenAI"):
+            from gateway.model_router.providers.groq import GroqClient
 
-        call_count = 0
+            client = GroqClient()
 
-        async def mock_create(**kwargs):
-            nonlocal call_count
-            call_count += 1
-            if call_count == 1:
-                raise RateLimitError(
-                    message="Rate limit exceeded",
-                    response=rate_limit_resp,
-                    body=None,
-                )
-            return mock_response
+            # First call raises 429, second succeeds
+            mock_response = MagicMock()
+            mock_response.choices = [MagicMock()]
+            mock_response.choices[0].message.content = "Success after retry"
+            mock_response.usage = MagicMock()
+            mock_response.usage.prompt_tokens = 5
+            mock_response.usage.completion_tokens = 3
+            mock_response.usage.total_tokens = 8
 
-        client.client.chat.completions.create = mock_create
-        # Speed up test by reducing backoff
-        client.RETRY_DELAY_S = 0.01
+            call_count = 0
 
-        result = _run(client.generate(
-            model="llama-3.3-70b-versatile",
-            system=None,
-            prompt="test",
-            max_tokens=50,
-            temperature=0.2,
-        ))
+            async def mock_create(**kwargs):
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    raise _FakeRateLimitError("Rate limit exceeded")
+                return mock_response
 
-        assert call_count == 2
-        assert result["output_text"] == "Success after retry"
+            client.client.chat.completions.create = mock_create
+            # Speed up test by reducing backoff
+            client.RETRY_DELAY_S = 0.01
+
+            result = _run(client.generate(
+                model="llama-3.3-70b-versatile",
+                system=None,
+                prompt="test",
+                max_tokens=50,
+                temperature=0.2,
+            ))
+
+            assert call_count == 2
+            assert result["output_text"] == "Success after retry"
 
 
 class TestGroqStreaming:
