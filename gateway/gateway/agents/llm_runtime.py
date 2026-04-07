@@ -50,6 +50,8 @@ def call_llm_chat(
         )
     elif model.startswith("anthropic/"):
         return _call_anthropic_chat(model.replace("anthropic/", ""), messages, max_tokens, temperature)
+    elif model.startswith("groq/"):
+        return _call_groq_chat(model.replace("groq/", ""), messages, max_tokens, temperature)
     else:
         raise ValueError(f"Unknown model provider: {model}")
 
@@ -158,6 +160,54 @@ def _call_anthropic_chat(
     # Rough cost estimation for claude-3-5-sonnet
     # $3 per 1M input tokens, $15 per 1M output tokens
     cost_usd = (input_tokens * 3.0 / 1_000_000) + (output_tokens * 15.0 / 1_000_000)
+
+    return {
+        "text": text,
+        "usage": {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": total_tokens,
+        },
+        "cost_usd": cost_usd,
+    }
+
+
+def _call_groq_chat(
+    model: str,
+    messages: List[Dict[str, str]],
+    max_tokens: int,
+    temperature: float,
+) -> Dict[str, Any]:
+    """Call Groq Chat Completion API (OpenAI-compatible)."""
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise ValueError("GROQ_API_KEY not set")
+
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+    }
+
+    with httpx.Client(timeout=30.0) as client:
+        resp = client.post(url, headers=headers, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+
+    text = data["choices"][0]["message"]["content"]
+    usage = data.get("usage", {})
+    input_tokens = usage.get("prompt_tokens", 0)
+    output_tokens = usage.get("completion_tokens", 0)
+    total_tokens = usage.get("total_tokens", input_tokens + output_tokens)
+
+    # Groq is free-tier / near-zero cost for OSS models
+    cost_usd = 0.0
 
     return {
         "text": text,
@@ -344,6 +394,77 @@ async def stream_anthropic_chat(
     })
 
 
+async def stream_groq_chat(
+    model: str,
+    messages: List[Dict[str, str]],
+    max_tokens: int = 800,
+    temperature: float = 0.7,
+) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
+    """
+    Stream tokens from Groq Chat Completion API (OpenAI-compatible SSE format).
+
+    Yields:
+        Tuple of (token_text, usage_dict_or_none)
+        - During streaming: (token, None)
+        - At end: ("", usage_dict with input_tokens, output_tokens, cost_usd)
+    """
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise ValueError("GROQ_API_KEY not set")
+
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        async with client.stream("POST", url, headers=headers, json=payload) as resp:
+            resp.raise_for_status()
+            usage_data = None
+
+            async for line in resp.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data_str = line[6:]
+                if data_str == "[DONE]":
+                    break
+
+                try:
+                    chunk = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+
+                if "usage" in chunk and chunk["usage"] is not None:
+                    usage = chunk["usage"]
+                    input_tokens = usage.get("prompt_tokens", 0)
+                    output_tokens = usage.get("completion_tokens", 0)
+                    usage_data = {
+                        "input_tokens": input_tokens,
+                        "output_tokens": output_tokens,
+                        "total_tokens": input_tokens + output_tokens,
+                        "cost_usd": 0.0,  # Groq OSS models are near-zero cost
+                    }
+
+                choices = chunk.get("choices", [])
+                if choices:
+                    delta = choices[0].get("delta", {})
+                    content = delta.get("content", "")
+                    if content:
+                        yield (content, None)
+
+            if usage_data:
+                yield ("", usage_data)
+
+
 async def stream_llm_chat(
     model: str,
     messages: List[Dict[str, str]],
@@ -351,7 +472,7 @@ async def stream_llm_chat(
     temperature: float = 0.7,
 ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
     """
-    Stream tokens from LLM (auto-detect OpenAI vs Anthropic).
+    Stream tokens from LLM (auto-detect provider from model prefix).
 
     Yields:
         Tuple of (token_text, usage_dict_or_none)
@@ -367,6 +488,14 @@ async def stream_llm_chat(
     elif model.startswith("anthropic/"):
         async for item in stream_anthropic_chat(
             model.replace("anthropic/", ""),
+            messages,
+            max_tokens,
+            temperature,
+        ):
+            yield item
+    elif model.startswith("groq/"):
+        async for item in stream_groq_chat(
+            model.replace("groq/", ""),
             messages,
             max_tokens,
             temperature,

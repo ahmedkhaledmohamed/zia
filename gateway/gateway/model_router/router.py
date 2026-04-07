@@ -6,6 +6,7 @@ import time
 from .providers.openai import OpenAIClient
 from .providers.anthropic import AnthropicClient
 from .providers.oss import OSSClient
+from .providers.groq import GroqClient
 from gateway.observability.spans import aspan
 from gateway.observability.metrics import (
     llm_requests_total,
@@ -18,7 +19,7 @@ from gateway.observability.logging import get_logger
 
 logger = get_logger(__name__)
 
-ProviderName = Literal["openai","anthropic","together","hf","oss","oss_hf_api","oss_hf_endpoint","oss_tgi","oss_together"]
+ProviderName = Literal["openai","anthropic","groq","together","hf","oss","oss_hf_api","oss_hf_endpoint","oss_tgi","oss_together"]
 
 class GenerateParams(BaseModel):
     system: Optional[str] = None
@@ -31,8 +32,8 @@ class GenerateParams(BaseModel):
     budget_cents: int = 5
 
 FALLBACKS = {
-    "planning": ["anthropic/claude-3-5-sonnet-latest", "openai/gpt-4o-mini"],
-    "synthesis": ["openai/gpt-4o-mini", "anthropic/claude-3-5-sonnet-latest"],
+    "planning": ["groq/llama-3.3-70b-versatile", "oss/meta-llama/Llama-3.2-3B-Instruct"],
+    "synthesis": ["groq/llama-3.3-70b-versatile", "oss/meta-llama/Llama-3.2-3B-Instruct"],
 }
 
 TOKEN_TO_CENT = 0.00005  # coarse estimate; refine later
@@ -42,8 +43,9 @@ class ModelRouter:
         self.openai = OpenAIClient(api_key=os.getenv("OPENAI_API_KEY"))
         self.anthropic = AnthropicClient(api_key=os.getenv("ANTHROPIC_API_KEY"))
         self.oss = OSSClient(api_key=os.getenv("HF_API_TOKEN") or os.getenv("TOGETHER_API_KEY"))
-        self.model_planning = os.getenv("MODEL_PLANNING", "anthropic/claude-3-5-sonnet-latest")
-        self.model_synthesis = os.getenv("MODEL_SYNTHESIS", "openai/gpt-4o-mini")
+        self._groq: Optional[GroqClient] = None  # lazy-init to avoid error when key missing
+        self.model_planning = os.getenv("MODEL_PLANNING", "groq/llama-3.3-70b-versatile")
+        self.model_synthesis = os.getenv("MODEL_SYNTHESIS", "groq/llama-3.3-70b-versatile")
         self.token_limit = int(os.getenv("RUN_TOKEN_LIMIT_DEFAULT","2000"))
 
         # Token tracking for the current run
@@ -51,6 +53,13 @@ class ModelRouter:
         self.output_tokens = 0
         self.total_tokens = 0
         self.models_used = {}  # {provider/model: count}
+
+    @property
+    def groq(self) -> GroqClient:
+        """Lazy-init Groq client so we only fail when actually used without a key."""
+        if self._groq is None:
+            self._groq = GroqClient()
+        return self._groq
 
     def _parse(self, spec: str) -> tuple[str, str]:
         # "openai/gpt-4o-mini" -> ("openai","gpt-4o-mini")
@@ -73,6 +82,8 @@ class ModelRouter:
                     result = await self.anthropic.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
                 elif provider == "openai":
                     result = await self.openai.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
+                elif provider == "groq":
+                    result = await self.groq.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
                 elif provider.startswith("oss"):
                     result = await self.oss.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
                 else:

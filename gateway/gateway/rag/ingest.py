@@ -23,7 +23,7 @@ from gateway.ai.embed_client import embed_texts
 CHUNK_SIZE = int(os.getenv("INGEST_CHUNK_SIZE", "900"))
 OVERLAP = int(os.getenv("INGEST_CHUNK_OVERLAP", "150"))
 MIN_WORDS = int(os.getenv("INGEST_MIN_WORDS", "15"))
-EMB_DIM = int(os.getenv("EMBEDDING_DIM", "3072"))
+EMB_DIM = int(os.getenv("EMBEDDING_DIM", "1024"))
 
 
 def load_text(path: str) -> str:
