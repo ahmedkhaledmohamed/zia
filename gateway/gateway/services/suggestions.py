@@ -38,6 +38,7 @@ from gateway.services.relevance_scorer import (
     parse_calendar_context,
 )
 from gateway.services.knowledge_graph import get_graph_context
+from gateway.services.age_milestones import AgeMilestoneService
 
 
 # Suggestion types with icons and colors
@@ -522,6 +523,28 @@ def generate_suggestions(
                     context={"prompt": f"Help me update routines for {name} who is about to have a birthday"},
                     card_variant="info",
                 ))
+
+    # ===== M8.1: AGE MILESTONE SUGGESTIONS =====
+
+    milestone_service = AgeMilestoneService()
+    upcoming_milestones = milestone_service.check_upcoming_milestones(kids)
+    for ms in upcoming_milestones:
+        ms_name = ms["name"]
+        ms_age = ms["milestone_age"]
+        ms_days = ms["days_until"]
+        ms_label = ms["milestone_label"]
+        suggestions.append(_create_suggestion(
+            type="milestone_routine",
+            title=f"{ms_name} turns {ms_age} soon",
+            description=f"{ms_name} is approaching a milestone ({ms_label}) in ~{ms_days} days — time to update their routine and chores",
+            priority=7,
+            deep_link="routines",
+            context={
+                "prompt": f"{ms_name} is turning {ms_age} soon. Update their routine and chores for the {ms_label} stage",
+            },
+            suggestion_id=f"milestone_{ms_name}_{ms_age}_{datetime.now().strftime('%Y%m%d')}",
+            card_variant="info",
+        ))
 
     # ===== M4.2: RELEVANCE SCORING =====
 
