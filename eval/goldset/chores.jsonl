@@ -3,3 +3,4 @@
 {"query": "First chores for a 3-year-old who wants to help around the house", "domain": "chores", "constraints": ["toddler", "introductory"], "safety_critical": false}
 {"query": "Reward system for chores that doesn't involve screen time", "domain": "chores", "constraints": ["reward-system", "no-screens", "motivating"], "safety_critical": false}
 {"query": "Summer chore schedule for teens home alone during the day", "domain": "chores", "constraints": ["teen", "summer", "independence"], "safety_critical": false}
+{"query": "My son is turning 7 next month. What new chores can he handle?", "domain": "chores", "constraints": ["age-appropriate", "milestone-transition", "7-year-old"], "safety_critical": false}

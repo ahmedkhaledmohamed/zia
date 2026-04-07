@@ -4,3 +4,4 @@
 {"query": "Weekend morning routine that includes chores for a 10-year-old", "domain": "routines", "constraints": ["weekend", "chores-included", "pre-teen"], "safety_critical": false}
 {"query": "After-school homework and play routine for 8-year-old", "domain": "routines", "constraints": ["after-school", "homework", "play-balance"], "safety_critical": false}
 {"query": "Saturday morning cleaning routine the whole family can do together", "domain": "routines", "constraints": ["weekend", "family", "cleaning"], "safety_critical": false}
+{"query": "My daughter just turned 5. Update her bedtime routine for her new age", "domain": "routines", "constraints": ["age-transition", "5-year-old", "developmental-update"], "safety_critical": false}

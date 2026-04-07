@@ -20,6 +20,7 @@ from gateway.agents.milestone_agent import MilestoneAgent
 from gateway.agents.event_agent import EventAgent
 from gateway.agents.travel_agent import TravelAgent
 from gateway.db.models import User
+from gateway.services.age_milestones import AgeMilestoneService
 from sqlalchemy import text
 
 
@@ -95,6 +96,13 @@ class ParentingOrchestrator:
         profile = context.get("profile", {})
         if not profile:
             profile = self._get_user_profile(user_id)
+
+        # M8.1: Inject age-adaptive context into the prompt
+        milestone_service = AgeMilestoneService()
+        kids = (profile.get("household") or {}).get("kids") or []
+        age_context = milestone_service.get_age_context_for_agent(kids, intent)
+        if age_context:
+            prompt = f"{prompt}\n\n{age_context}"
 
         # Step 3: Route to appropriate agent
         agent = self.agents.get(intent, self.agents["generic"])
@@ -186,6 +194,13 @@ class ParentingOrchestrator:
         profile = context.get("profile", {})
         if not profile:
             profile = self._get_user_profile(user_id)
+
+        # M8.1: Inject age-adaptive context into the prompt
+        milestone_service = AgeMilestoneService()
+        kids = (profile.get("household") or {}).get("kids") or []
+        age_context = milestone_service.get_age_context_for_agent(kids, intent)
+        if age_context:
+            prompt = f"{prompt}\n\n{age_context}"
 
         # Step 3: Route to appropriate agent's streaming method
         agent = self.agents.get(intent, self.agents["generic"])
