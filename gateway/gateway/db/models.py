@@ -1,4 +1,4 @@
-from sqlalchemy import String, Integer, DateTime, JSON, ForeignKey, Text, text
+from sqlalchemy import Boolean, String, Integer, DateTime, JSON, ForeignKey, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import Optional
 from .base import Base
@@ -213,3 +213,18 @@ class NotificationLog(Base):
     delivered_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
     opened_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
     extra_data: Mapped[dict | None] = mapped_column("metadata", JSON, nullable=True)
+
+
+class Referral(Base):
+    """Referral program — invite a family, both get 1 month of Plus free."""
+    __tablename__ = "referrals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    referrer_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    referral_code: Mapped[str] = mapped_column(String(12), nullable=False, unique=True, index=True)
+    referee_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'pending'"))
+    referrer_rewarded: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    referee_rewarded: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    created_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    redeemed_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
