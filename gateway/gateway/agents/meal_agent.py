@@ -281,11 +281,15 @@ Generate a search query that:
             domain="meal_planning",
         )
 
-        # Randomly sample from retrieved recipes for variety
-        if len(all_recipes) > k_sample:
-            recipes = random.sample(all_recipes, k_sample)
+        # Sort by distance (ascending = most similar first), take top 8,
+        # then randomly sample k_sample from those to maintain variety
+        # with a quality floor.
+        all_recipes.sort(key=lambda r: r.get("distance", 1.0))
+        top_quality = all_recipes[:8]
+        if len(top_quality) > k_sample:
+            recipes = random.sample(top_quality, k_sample)
         else:
-            recipes = all_recipes
+            recipes = top_quality
 
         # Phase 3: Synthesis - generate meal plan with variety checking
         recipe_titles = [r.get("meta", {}).get("title", "Untitled") for r in recipes[:5]]

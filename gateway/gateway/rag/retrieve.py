@@ -54,7 +54,8 @@ def search_by_embedding(
             cur.execute(sql, (query_emb, query_emb, k))
         rows = cur.fetchall()
 
-    return [
+    max_distance = float(os.getenv("RAG_MAX_DISTANCE", "0.8"))
+    results = [
         {
             "content": r[0],
             "meta": r[1],
@@ -62,6 +63,8 @@ def search_by_embedding(
         }
         for r in rows
     ]
+    results = [r for r in results if r["distance"] < max_distance]
+    return results
 
 
 def _filter_excluded_ingredients(
