@@ -2,6 +2,8 @@
 
 M3.5: Provides language instruction strings that agents inject into
 their synthesis prompts so the LLM responds in the user's language.
+
+M9.2: Adds per-agent Spanish instructions for culturally adapted responses.
 """
 from typing import Dict, Any
 
@@ -13,6 +15,78 @@ SUPPORTED_LANGUAGES = {
 
 # Default language
 DEFAULT_LANGUAGE = "en"
+
+# ---------------------------------------------------------------------------
+# M9.2  Per-agent Spanish instructions
+# ---------------------------------------------------------------------------
+AGENT_INSTRUCTIONS_ES: Dict[str, str] = {
+    "meal_planning": (
+        "Responde en español natural. Usa nombres de recetas en español. "
+        "Adapta las sugerencias a cocinas latinoamericanas y españolas "
+        "cuando sea apropiado."
+    ),
+    "routines": (
+        "Responde en español. Usa términos familiares para rutinas "
+        "infantiles. Usa 'acostarse' no 'ir a la cama'."
+    ),
+    "chores": (
+        "Responde en español. Adapta las tareas domésticas al contexto "
+        "cultural hispano."
+    ),
+    "activities": (
+        "Responde en español. Sugiere actividades culturalmente apropiadas."
+    ),
+    "school": (
+        "Responde en español. Adapta al sistema escolar local."
+    ),
+    "health": (
+        "Responde en español. Incluye siempre un aviso médico: "
+        "'Consulta a tu pediatra.'"
+    ),
+    "events": (
+        "Responde en español. Considera celebraciones culturales hispanas."
+    ),
+    "travel": (
+        "Responde en español. Adapta al contexto familiar hispano."
+    ),
+    "generic": (
+        "Responde en español de forma natural, cálida y cercana."
+    ),
+    "briefing": (
+        "Responde en español. Usa un tono matutino positivo y motivador."
+    ),
+    "weekly_review": (
+        "Responde en español. Celebra los logros de la semana."
+    ),
+}
+
+
+def get_agent_language_instruction(language: str, agent_type: str) -> str:
+    """Return a per-agent language instruction string.
+
+    For English (or missing language) returns an empty string.
+    For Spanish returns the tailored instruction for the given agent type,
+    falling back to the generic Spanish instruction for unknown agents.
+
+    Args:
+        language: ISO-639-1 code (e.g. "en", "es").
+        agent_type: Agent key such as "meal_planning", "routines", etc.
+
+    Returns:
+        Instruction string (may be empty for English).
+    """
+    if not language or language == "en":
+        return ""
+
+    if language == "es":
+        return AGENT_INSTRUCTIONS_ES.get(
+            agent_type,
+            AGENT_INSTRUCTIONS_ES["generic"],
+        )
+
+    # Unsupported language — return a generic directive
+    lang_name = SUPPORTED_LANGUAGES.get(language, language)
+    return f"Responde completamente en {lang_name}."
 
 
 def get_language_instruction(context: Dict[str, Any]) -> str:
