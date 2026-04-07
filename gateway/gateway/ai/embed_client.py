@@ -35,15 +35,20 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
     if provider == "hf_api":
         token = os.getenv("HF_API_TOKEN")
-        # HuggingFace Inference API — use feature-extraction pipeline
-        url = f"https://api-inference.huggingface.co/pipeline/feature-extraction/{model}"
         headers = {"Authorization": f"Bearer {token}"} if token else {}
-        resp = requests.post(url, headers=headers, json={"inputs": texts}, timeout=120)
 
-        # Fallback: try the newer /models/ endpoint if pipeline URL fails
-        if resp.status_code in (404, 410):
-            url = f"https://api-inference.huggingface.co/models/{model}"
+        # HuggingFace Inference API (2026+) — router.huggingface.co
+        urls = [
+            f"https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction",
+            f"https://api-inference.huggingface.co/pipeline/feature-extraction/{model}",
+            f"https://api-inference.huggingface.co/models/{model}",
+        ]
+
+        resp = None
+        for url in urls:
             resp = requests.post(url, headers=headers, json={"inputs": texts}, timeout=120)
+            if resp.status_code not in (404, 410):
+                break
 
         resp.raise_for_status()
         data = resp.json()
@@ -51,7 +56,9 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
         # Handle raw list-of-lists format (feature-extraction returns [[float,...]])
         if isinstance(data, list) and len(data) > 0:
             if isinstance(data[0], list) and isinstance(data[0][0], (int, float)):
-                return data  # Already list of embedding vectors
+                return data
+            if isinstance(data[0], (int, float)):
+                return [data]  # Single text input returns flat list
             if isinstance(data[0], dict) and "embedding" in data[0]:
                 return [row["embedding"] for row in data]
 
