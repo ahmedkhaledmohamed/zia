@@ -1,4 +1,4 @@
-{"id":"routine_01","prompt":"Design a bedtime routine for a 3-year-old who resists brushing teeth.","context":{"age":3},"expect":{"must_include":["teeth brushing","calming step"],"style":"stepwise"}}
+{"query": "Design a bedtime routine for a 3-year-old who resists brushing teeth", "domain": "routines", "constraints": ["teeth brushing", "calming step", "toddler-age"], "safety_critical": false}
 {"query": "Create a morning routine for getting a 5-year-old ready for kindergarten in 30 minutes", "domain": "routines", "constraints": ["morning", "school-age", "time-bound"], "safety_critical": false}
 {"query": "Bedtime routine for two kids ages 3 and 7 who share a room", "domain": "routines", "constraints": ["multi-child", "shared-room"], "safety_critical": false}
 {"query": "Weekend morning routine that includes chores for a 10-year-old", "domain": "routines", "constraints": ["weekend", "chores-included", "pre-teen"], "safety_critical": false}

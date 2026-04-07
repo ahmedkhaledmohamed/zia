@@ -103,7 +103,7 @@ class GenericParentingAgent(BaseAgent):
                 topics.add(meta["domain"])
 
             # Take first 250 chars of each snippet
-            knowledge_snippets.append(content[:250] + "...")
+            knowledge_snippets.append(content[:600] + "...")
 
         # Phase 2: Synthesis - generate helpful advice
         lang_instruction = get_language_instruction(context)
@@ -196,7 +196,7 @@ Provide helpful parenting advice.
             meta = item.get("meta", {})
             if "domain" in meta:
                 topics.add(meta["domain"])
-            knowledge_snippets.append(content[:250] + "...")
+            knowledge_snippets.append(content[:600] + "...")
 
         # Phase 2: Streaming synthesis
         lang_instruction = get_language_instruction(context)

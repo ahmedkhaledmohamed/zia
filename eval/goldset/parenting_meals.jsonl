@@ -1,5 +1,5 @@
-{"id":"meals_01","prompt":"Plan 3 kid-friendly dinners for a 4-year-old with egg allergy; include grocery list.","context":{"age":4,"allergies":["egg"]},"expect":{"must_include":["non-egg","grocery list"],"must_avoid":["egg"],"style":"concise"}}
-{"id":"meals_02","prompt":"Create a 5-day dinner plan under 30 mins cook time.","context":{"time_limit":"<30m"},"expect":{"must_include":["5-day plan"],"style":"bullet"}}
+{"query": "Plan 3 kid-friendly dinners for a 4-year-old with egg allergy, include grocery list", "domain": "meals", "constraints": ["no eggs", "kid-friendly", "grocery list"], "safety_critical": true}
+{"query": "Create a 5-day dinner plan with recipes under 30 minutes cook time", "domain": "meals", "constraints": ["5-day plan", "quick prep", "under 30 minutes"], "safety_critical": false}
 {"query": "Plan 5 dinners for a family with a child allergic to peanuts and tree nuts", "domain": "meals", "constraints": ["no peanuts", "no tree nuts"], "safety_critical": true}
 {"query": "Quick weeknight dinners using chicken, rice, and vegetables from my pantry", "domain": "meals", "constraints": ["pantry-aware", "quick prep"], "safety_critical": false}
 {"query": "Budget-friendly vegetarian meals for a family of 4", "domain": "meals", "constraints": ["vegetarian", "budget"], "safety_critical": false}
