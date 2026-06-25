@@ -2,7 +2,7 @@ import Foundation
 
 enum AppConfig {
     // Default cloud API host
-    private static let defaultHost = "https://parenting-assistant-platform-39b47.ondigitalocean.app"
+    private static let defaultHost = "https://parenting-assistant-api.vercel.app"
 
     #if DEBUG
     private static let overrideKey = "apiHostOverride"
