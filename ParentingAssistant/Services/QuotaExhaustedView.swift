@@ -1,12 +1,11 @@
 import SwiftUI
 
 /// Overlay shown when user's quota is completely exhausted.
-/// Blocks the action and shows an upgrade path with reset date.
+/// With all features free, this view is kept for structural compatibility
+/// but should no longer appear in practice.
 struct QuotaExhaustedView: View {
     var message: String = "You've used all your free plans this week."
     var resetsAt: Date?
-
-    @State private var showPaywall = false
 
     var body: some View {
         VStack(spacing: DS.Spacing.xl) {
@@ -18,7 +17,7 @@ struct QuotaExhaustedView: View {
                     .fill(DS.Colors.danger.opacity(0.1))
                     .frame(width: 80, height: 80)
 
-                Image(systemName: "lock.fill")
+                Image(systemName: "clock.fill")
                     .font(.system(size: 32))
                     .foregroundColor(DS.Colors.danger)
             }
@@ -42,36 +41,10 @@ struct QuotaExhaustedView: View {
                 }
             }
 
-            // Upgrade CTA
-            Button {
-                showPaywall = true
-            } label: {
-                HStack {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 16))
-                    Text("Upgrade for Unlimited")
-                        .font(DS.Typography.labelLarge)
-                }
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DS.Spacing.md)
-                .background(DS.Colors.primaryButton)
-                .cornerRadius(DS.Radius.md)
-            }
-            .padding(.horizontal, DS.Spacing.xl)
-
-            // Or wait
-            Text("Or wait for your free quota to reset")
-                .font(DS.Typography.caption.font)
-                .foregroundColor(DS.Colors.textTertiary)
-
             Spacer()
         }
         .padding(DS.Spacing.lg)
         .background(DS.Colors.background)
-        .sheet(isPresented: $showPaywall) {
-            PaywallView(triggerReason: "quota_exhausted")
-        }
     }
 
     private func resetLabel(_ date: Date) -> String {

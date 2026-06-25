@@ -17,8 +17,6 @@ struct UsageView: View {
     @State private var errorMessage: String?
     @State private var selectedPeriod = 30 // Default to 30 days
     @State private var showingTierDetails = false
-    @State private var showPaywall = false  // M-PAY.5: Upgrade prompt
-
     private let periodOptions = [
         (7, "Last 7 Days"),
         (30, "Last 30 Days"),
@@ -62,9 +60,6 @@ struct UsageView: View {
         }
         .navigationTitle("Usage & Account")
         .navigationBarTitleDisplayMode(.large)
-        .sheet(isPresented: $showPaywall) {
-            PaywallView(triggerReason: "manual_upgrade")
-        }
         .task {
             await loadUsageData()
         }
@@ -337,25 +332,6 @@ struct UsageView: View {
                             .font(.caption)
                     }
 
-                    // Upgrade button for free/plus users (M-PAY.5)
-                    if SubscriptionService.shared.tier < .pro {
-                        Divider()
-                        Button {
-                            showPaywall = true
-                        } label: {
-                            HStack {
-                                Image(systemName: "arrow.up.circle.fill")
-                                Text("Upgrade Plan")
-                                    .fontWeight(.medium)
-                            }
-                            .font(.subheadline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, DS.Spacing.sm)
-                            .background(DS.Colors.primary)
-                            .cornerRadius(DS.Radius.md)
-                        }
-                    }
                 }
                 .padding(DS.Spacing.md)
             }

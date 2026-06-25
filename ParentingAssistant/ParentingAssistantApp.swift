@@ -1,7 +1,6 @@
 import SwiftUI
 import UserNotifications
 import UIKit
-import RevenueCat
 
 // MARK: - App Delegate for Push Notifications
 
@@ -90,7 +89,6 @@ struct ParentingAssistantApp: App {
 
         Analytics.configure()
         ErrorTracking.configure()
-        SubscriptionService.shared.configure()
     }
 
     var body: some Scene {
@@ -166,11 +164,7 @@ struct AuthenticatedRootView: View {
                 print("Timezone sync failed: \(error)")
             }
 
-            // Sync subscription tier from RevenueCat (falls back to backend)
-            if let userId = AppSession.shared.userId {
-                SubscriptionService.shared.identifyUser(userId)
-            }
-            await SubscriptionService.shared.syncTier()
+            // Fetch preflight data (backend returns unlimited for all users)
             await SubscriptionService.shared.fetchPreflight()
 
             // Request push notification permissions after authentication

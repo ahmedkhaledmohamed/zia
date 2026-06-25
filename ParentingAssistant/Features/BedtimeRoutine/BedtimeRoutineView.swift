@@ -16,9 +16,6 @@ struct BedtimeRoutineView: View {
     @State private var streamingText = ""  // Accumulated streaming tokens
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
-    @State private var showPaywall = false  // M-PAY.3: Paywall sheet
-    @State private var quotaBannerText: String?  // M-PAY.3: Soft gate banner
-
     // Feedback state
     @State private var feedbackState: DSFeedbackState = .none
     @State private var showFeedbackSheet = false
@@ -279,13 +276,9 @@ struct BedtimeRoutineView: View {
                     if !runModeSteps.isEmpty {
                         DSButton(
                             "Start Routine",
-                            icon: GateService.shared.canAccess(feature: .routineRun) ? "play.fill" : "lock.fill",
+                            icon: "play.fill",
                             style: .primary
                         ) {
-                            guard GateService.shared.canAccess(feature: .routineRun) else {
-                                showPaywall = true
-                                return
-                            }
                             showRunMode = true
                         }
                         .disabled(isGenerating)
@@ -393,32 +386,10 @@ struct BedtimeRoutineView: View {
             Analytics.capture("screen_viewed", properties: ["screen": "bedtime_routine"])
             calendarManager.checkAuthorizationStatus()
         }
-        .sheet(isPresented: $showPaywall) {
-            PaywallView(triggerReason: "feature_gate")
-        }
-        .overlay(alignment: .top) {
-            if let bannerText = quotaBannerText {
-                PaywallBanner(text: bannerText)
-                    .padding(.horizontal, DS.Spacing.md)
-                    .padding(.top, DS.Spacing.sm)
-            }
-        }
     }
 
     private func generateRoutine() {
         guard !isGenerating else { return }
-
-        // M-PAY.3: Check quota gate
-        let gateAction = GateService.shared.quotaGateAction(for: "ai_plans")
-        switch gateAction {
-        case .hardGate:
-            showPaywall = true
-            return
-        case .softGate(let text):
-            quotaBannerText = text
-        case .allow:
-            quotaBannerText = nil
-        }
 
         isGenerating = true
         statusMessage = ""

@@ -49,8 +49,6 @@
 		FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03142EDA7DE800248272 /* UsageView.swift */; };
 		FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03172EDA7E0100248272 /* UsageClient.swift */; };
 		RC0001000000000000000001 /* SubscriptionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = RC0002000000000000000001 /* SubscriptionService.swift */; };
-		PW0001000000000000000001 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000001 /* PaywallView.swift */; };
-		PW0001000000000000000002 /* PaywallBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000002 /* PaywallBanner.swift */; };
 		PW0001000000000000000003 /* QuotaExhaustedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PW0002000000000000000003 /* QuotaExhaustedView.swift */; };
 		GS0001000000000000000001 /* GateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GS0002000000000000000001 /* GateService.swift */; };
 		FA2D031A2EDA7E2B00248272 /* UsageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2D03192EDA7E2B00248272 /* UsageModels.swift */; };
@@ -144,8 +142,6 @@
 		FA2D03142EDA7DE800248272 /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
 		FA2D03172EDA7E0100248272 /* UsageClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageClient.swift; sourceTree = "<group>"; };
 		RC0002000000000000000001 /* SubscriptionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionService.swift; sourceTree = "<group>"; };
-		PW0002000000000000000001 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
-		PW0002000000000000000002 /* PaywallBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallBanner.swift; sourceTree = "<group>"; };
 		PW0002000000000000000003 /* QuotaExhaustedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaExhaustedView.swift; sourceTree = "<group>"; };
 		GS0002000000000000000001 /* GateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateService.swift; sourceTree = "<group>"; };
 		FA2D03192EDA7E2B00248272 /* UsageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageModels.swift; sourceTree = "<group>"; };
@@ -274,8 +270,6 @@
 				FA2D031B2EE22A8C00248272 /* ConversationClient.swift */,
 				FA2D03172EDA7E0100248272 /* UsageClient.swift */,
 				RC0002000000000000000001 /* SubscriptionService.swift */,
-				PW0002000000000000000001 /* PaywallView.swift */,
-				PW0002000000000000000002 /* PaywallBanner.swift */,
 				PW0002000000000000000003 /* QuotaExhaustedView.swift */,
 				GS0002000000000000000001 /* GateService.swift */,
 				026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */,
@@ -505,7 +499,6 @@
 			packageProductDependencies = (
 				PH0004000000000000000001 /* PostHog */,
 				SE0004000000000000000001 /* Sentry */,
-				RC0004000000000000000001 /* RevenueCat */,
 			);
 			productName = ParentingAssistant;
 			productReference = AA0003000000000000000001 /* ParentingAssistant.app */;
@@ -538,7 +531,6 @@
 			packageReferences = (
 				PH0005000000000000000001 /* XCRemoteSwiftPackageReference "posthog-ios" */,
 				SE0005000000000000000001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
-				RC0005000000000000000001 /* XCRemoteSwiftPackageReference "purchases-ios" */,
 			);
 			productRefGroup = AA0005000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -587,8 +579,6 @@
 				FA8331B52ECB8D6600560F8C /* AssistClient.swift in Sources */,
 				FA2D03182EDA7E0100248272 /* UsageClient.swift in Sources */,
 				RC0001000000000000000001 /* SubscriptionService.swift in Sources */,
-				PW0001000000000000000001 /* PaywallView.swift in Sources */,
-				PW0001000000000000000002 /* PaywallBanner.swift in Sources */,
 				PW0001000000000000000003 /* QuotaExhaustedView.swift in Sources */,
 				GS0001000000000000000001 /* GateService.swift in Sources */,
 				FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */,
@@ -882,15 +872,6 @@
 				minimumVersion = 8.20.0;
 			};
 		};
-		RC0005000000000000000001 /* XCRemoteSwiftPackageReference "purchases-ios" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/RevenueCat/purchases-ios";
-			requirement = {
-				kind = versionRange;
-				maximumVersion = 6.0.0;
-				minimumVersion = 5.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -903,11 +884,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = SE0005000000000000000001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
 			productName = Sentry;
-		};
-		RC0004000000000000000001 /* RevenueCat */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = RC0005000000000000000001 /* XCRemoteSwiftPackageReference "purchases-ios" */;
-			productName = RevenueCat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -4,8 +4,6 @@ import SwiftUI
 struct WeeklyReviewView: View {
     @StateObject private var client = WeeklyReviewClient()
     @Environment(\.dismiss) private var dismiss
-    @State private var showPaywall = false  // M-PAY.3: Paywall sheet
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -40,9 +38,6 @@ struct WeeklyReviewView: View {
             }
             .refreshable {
                 await loadReview()
-            }
-            .sheet(isPresented: $showPaywall) {
-                PaywallView(triggerReason: "feature_gate")
             }
         }
     }
@@ -136,10 +131,6 @@ struct WeeklyReviewView: View {
 
     private var regenerateButton: some View {
         Button {
-            guard GateService.shared.canAccess(feature: .weeklyReview) else {
-                showPaywall = true
-                return
-            }
             Task {
                 try? await client.generateReview()
             }
