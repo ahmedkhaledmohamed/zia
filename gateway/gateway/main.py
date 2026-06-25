@@ -59,10 +59,14 @@ else:
 from contextlib import asynccontextmanager
 
 
+_is_serverless = os.getenv("VERCEL") == "1"
+
+
 @asynccontextmanager
 async def lifespan(app):
-    r = await get_async_redis()
-    await FastAPILimiter.init(r)
+    if not _is_serverless:
+        r = await get_async_redis()
+        await FastAPILimiter.init(r)
     analytics.init()
     yield
     analytics.shutdown()
