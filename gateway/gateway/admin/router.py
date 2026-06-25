@@ -8,19 +8,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Any
 from fastapi import APIRouter, Depends
 import structlog
-import redis
 
 from gateway.admin.deps import require_admin
 from gateway.experiments.config import load_experiments
 from gateway.db.session import engine
+from gateway.services.redis_pool import get_redis as _redis
 
 logger = structlog.get_logger("admin")
 router = APIRouter()
-
-
-def _redis():
-    """Get Redis client."""
-    return redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
 
 
 @router.get("/experiments")

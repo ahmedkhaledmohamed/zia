@@ -3,17 +3,9 @@ RAG retrieval helper using pgvector similarity search.
 """
 
 import os
-import psycopg
 from typing import List, Dict, Any, Optional
 
-
-def connect():
-    """Get database connection."""
-    dsn = os.getenv("DATABASE_URL")
-    # Strip SQLAlchemy-style driver prefix if present
-    if dsn and dsn.startswith("postgresql+psycopg://"):
-        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
-    return psycopg.connect(dsn, autocommit=True)
+from gateway.db.connection import get_connection
 
 
 def search_by_embedding(
@@ -47,7 +39,7 @@ def search_by_embedding(
         LIMIT %s
     """
 
-    with connect().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         if domain:
             cur.execute(sql, (query_emb, domain, query_emb, k))
         else:

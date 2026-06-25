@@ -5,8 +5,6 @@ import asyncio, json, time, os, random
 from datetime import datetime, timezone
 from pydantic import BaseModel
 from typing import Optional
-import redis
-
 from gateway.db.session import SessionLocal
 from gateway.db.models import RunMetric, AgentRun
 from gateway.context.builder import build_context
@@ -41,6 +39,17 @@ from gateway.store.conversations import (
 )
 from gateway.services import analytics
 from gateway.services.knowledge_graph import extract_and_store as kg_extract_and_store
+from gateway.services.redis_pool import get_redis
+
+_SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no",
+    "X-Vercel-Skip-Buffering": "1",
+}
+
+
+def _sse_response(generator):
+    return StreamingResponse(generator, media_type="text/event-stream", headers=_SSE_HEADERS)
 
 try:
     import sentry_sdk as _sentry
@@ -53,16 +62,11 @@ router = APIRouter(tags=["assist"])
 EXPERIMENTS = load_experiments()
 ONLINE_EVAL_SAMPLE_PCT = float(os.getenv("ONLINE_EVAL_SAMPLE_PCT", "0.05"))
 
-# Step 15: Redis helper for cost tracking
-def _redis():
-    """Get Redis client for cost tracking."""
-    return redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
-
 def _incr_cost(cost_usd: float):
     """Increment daily cost counter in Redis and update Prometheus gauge."""
     try:
         k = "cost:" + datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        r = _redis()
+        r = get_redis()
         new_total = r.incrbyfloat(k, round(cost_usd, 6))
         # Update Prometheus gauge with new total
         cost_total_usd_today.set(float(new_total))
@@ -148,7 +152,7 @@ async def assist_stream(
             yield json.dumps({"event":"context","data":context})
             yield json.dumps({"event":"refusal","data":pc["refusal_text"]})
             yield json.dumps({"event":"done","elapsed_ms": 0})
-        return StreamingResponse(refusal_gen(), media_type="text/event-stream")
+        return _sse_response(refusal_gen())
 
     # Step 14: Safety guardrails (medical content, budget enforcement)
     try:
@@ -177,7 +181,7 @@ async def assist_stream(
             yield json.dumps({"event":"context","data":context})
             yield json.dumps({"event":"refusal","data":error_msg})
             yield json.dumps({"event":"done","elapsed_ms": 0})
-        return StreamingResponse(guardrail_refusal_gen(), media_type="text/event-stream")
+        return _sse_response(guardrail_refusal_gen())
 
     # Usage quota check
     quota_status = check_user_quota(db, user_id)
@@ -194,7 +198,7 @@ async def assist_stream(
                 }
             })
             yield json.dumps({"event":"done","elapsed_ms": 0})
-        return StreamingResponse(quota_exceeded_gen(), media_type="text/event-stream")
+        return _sse_response(quota_exceeded_gen())
 
     # M2.3: Premium feature gating — leftover planner and custom plan duration
     _LEFTOVER_KEYWORDS = ("leftover", "leftovers", "use up", "what can i make with", "remaining ingredients")
@@ -209,14 +213,14 @@ async def assist_stream(
             yield json.dumps({"event": "context", "data": context})
             yield json.dumps({"event": "premium_required", "data": {"feature": "leftover_planner", "message": "Leftover planning is a Premium feature. Upgrade to reduce food waste."}})
             yield json.dumps({"event": "done", "elapsed_ms": 0})
-        return StreamingResponse(premium_required_gen(), media_type="text/event-stream")
+        return _sse_response(premium_required_gen())
 
     if inp.plan_duration and inp.plan_duration != 7 and not is_premium:
         async def duration_premium_gen():
             yield json.dumps({"event": "context", "data": context})
             yield json.dumps({"event": "premium_required", "data": {"feature": "custom_plan_duration", "message": "Custom plan duration is a Premium feature. Upgrade for flexible planning."}})
             yield json.dumps({"event": "done", "elapsed_ms": 0})
-        return StreamingResponse(duration_premium_gen(), media_type="text/event-stream")
+        return _sse_response(duration_premium_gen())
 
     # Pass premium context to agents
     context["is_premium"] = is_premium
@@ -452,7 +456,7 @@ async def assist_stream(
         })
 
         yield json.dumps({"event":"done","elapsed_ms": elapsed, "conversation_id": conversation_id})
-    return StreamingResponse(event_gen(), media_type="text/event-stream")
+    return _sse_response(event_gen())
 
 
 # --- M2.3: Smart Substitutions (premium-only) ---

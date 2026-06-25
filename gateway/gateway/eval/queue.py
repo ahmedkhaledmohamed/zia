@@ -3,14 +3,8 @@ Redis-based queue for asynchronous online evaluation.
 """
 
 import json
-import os
-import redis
 
-
-def get_redis():
-    """Get Redis client."""
-    url = os.getenv("REDIS_URL")
-    return redis.from_url(url, decode_responses=True)
+from gateway.services.redis_pool import get_redis
 
 
 def enqueue_eval(payload: dict):

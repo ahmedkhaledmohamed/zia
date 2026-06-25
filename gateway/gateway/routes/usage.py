@@ -680,8 +680,8 @@ async def dashboard_health():
     """Dashboard-specific health check endpoint (no auth required)."""
     import os
     import time
-    import redis
     from gateway.db.session import engine
+    from gateway.services.redis_pool import get_redis
 
     checks = {
         "db": False,
@@ -701,7 +701,7 @@ async def dashboard_health():
 
     # Redis check
     try:
-        r = redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+        r = get_redis()
         r.ping()
         checks["redis"] = True
     except Exception:
@@ -787,11 +787,10 @@ async def dashboard_revenue(db: Session = Depends(get_db)):
 @router.get("/admin/dashboard/costs")
 async def dashboard_costs(days: int = Query(14, description="Number of days to look back")):
     """Dashboard-specific costs endpoint (no auth required)."""
-    import os
-    import redis
     from datetime import datetime, timedelta, timezone
+    from gateway.services.redis_pool import get_redis
 
-    r = redis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+    r = get_redis()
     today = datetime.now(timezone.utc).date()
     series = []
     total = 0.0

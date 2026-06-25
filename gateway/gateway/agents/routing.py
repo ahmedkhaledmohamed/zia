@@ -11,20 +11,16 @@ import hashlib
 import json
 from typing import Dict, Any, Literal, Optional
 
-import redis
-
 from gateway.agents.llm_runtime import run_planner, run_synthesis
+from gateway.services.redis_pool import get_redis as _shared_redis
 
 Step = Literal["planner", "synthesis"]
 
 
 def _redis() -> Optional["redis.Redis"]:
     """Get Redis connection if available."""
-    url = os.getenv("REDIS_URL")
-    if not url:
-        return None
     try:
-        return redis.from_url(url, decode_responses=True)
+        return _shared_redis()
     except Exception:
         return None
 

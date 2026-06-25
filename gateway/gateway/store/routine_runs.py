@@ -3,7 +3,8 @@ import json
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 
-from gateway.store.profile import conn, upsert_memory
+from gateway.db.connection import get_connection
+from gateway.store.profile import upsert_memory
 
 
 def start_routine_run(
@@ -17,7 +18,7 @@ def start_routine_run(
 
     Returns the run ID.
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO routine_runs
@@ -51,7 +52,7 @@ def update_step_progress(
     """
     now = datetime.now(timezone.utc).isoformat()
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Get current run
         cur.execute(
             """
@@ -158,7 +159,7 @@ def complete_routine_run(
     Optionally include rating (1-5) and notes.
     Also writes a memory entry for tracking.
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE routine_runs
@@ -202,7 +203,7 @@ def complete_routine_run(
 
 def abandon_routine_run(run_id: int, user_id: int) -> Dict[str, Any]:
     """Mark a routine run as abandoned."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE routine_runs
@@ -227,7 +228,7 @@ def abandon_routine_run(run_id: int, user_id: int) -> Dict[str, Any]:
 
 def get_active_run(user_id: int) -> Optional[Dict[str, Any]]:
     """Get the user's currently active routine run, if any."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, artifact_id, routine_type, started_at, steps_completed, total_steps, step_times
@@ -262,7 +263,7 @@ def get_routine_stats(user_id: int, days: int = 30) -> Dict[str, Any]:
     """
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Get completion counts
         cur.execute(
             """
