@@ -13,7 +13,6 @@ from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_s
 from gateway.safety.engine import precheck, postcheck
 from gateway.rate_limit import rate_limiter
 from gateway.usage_limits import check_user_quota
-from gateway.services.usage_summary import get_user_tier
 from gateway.auth.dependencies import get_current_user
 
 # Step 18: Agent orchestrator
@@ -200,30 +199,12 @@ async def assist_stream(
             yield json.dumps({"event":"done","elapsed_ms": 0})
         return _sse_response(quota_exceeded_gen())
 
-    # M2.3: Premium feature gating — leftover planner and custom plan duration
+    # All features are free — no premium gating
     _LEFTOVER_KEYWORDS = ("leftover", "leftovers", "use up", "what can i make with", "remaining ingredients")
     goal_lower = inp.goal.lower()
     is_leftover_intent = inp.mode == "meals" and any(kw in goal_lower for kw in _LEFTOVER_KEYWORDS)
 
-    tier = get_user_tier(user_id, db)
-    is_premium = tier in ("premium", "founder")
-
-    if is_leftover_intent and not is_premium:
-        async def premium_required_gen():
-            yield json.dumps({"event": "context", "data": context})
-            yield json.dumps({"event": "premium_required", "data": {"feature": "leftover_planner", "message": "Leftover planning is a Premium feature. Upgrade to reduce food waste."}})
-            yield json.dumps({"event": "done", "elapsed_ms": 0})
-        return _sse_response(premium_required_gen())
-
-    if inp.plan_duration and inp.plan_duration != 7 and not is_premium:
-        async def duration_premium_gen():
-            yield json.dumps({"event": "context", "data": context})
-            yield json.dumps({"event": "premium_required", "data": {"feature": "custom_plan_duration", "message": "Custom plan duration is a Premium feature. Upgrade for flexible planning."}})
-            yield json.dumps({"event": "done", "elapsed_ms": 0})
-        return _sse_response(duration_premium_gen())
-
-    # Pass premium context to agents
-    context["is_premium"] = is_premium
+    context["is_premium"] = True
     context["is_leftover_intent"] = is_leftover_intent
     if inp.plan_duration:
         context["plan_duration"] = inp.plan_duration
@@ -473,17 +454,9 @@ async def get_substitutions_endpoint(
     user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Get smart ingredient substitutions (premium only)."""
+    """Get smart ingredient substitutions."""
     from gateway.services.substitutions import get_substitutions
     from gateway.store.profile import get_or_create_profile
-
-    tier = get_user_tier(user_id, db)
-    if tier not in ("premium", "founder"):
-        from fastapi import HTTPException
-        raise HTTPException(
-            status_code=403,
-            detail="Smart substitutions are a Premium feature. Upgrade to get ingredient alternatives.",
-        )
 
     # Get dietary restrictions from profile
     profile = get_or_create_profile(user_id)
