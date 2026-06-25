@@ -10,7 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel
 
-from gateway.store.profile import conn
+from gateway.db.connection import get_connection
 from gateway.observability.logging import get_logger
 from gateway.services import analytics
 
@@ -51,7 +51,7 @@ def _resolve_user_id(app_user_id: str) -> Optional[int]:
 
 def _update_user_tier(user_id: int, tier: str) -> None:
     """Update the user's tier in user_profiles.preferences."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Ensure profile exists
         cur.execute("SELECT touch_user_profile(%s)", (user_id,))
 

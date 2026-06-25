@@ -8,7 +8,8 @@ Step 31: Writes back lightweight memories when artifacts are saved.
 import psycopg
 import json
 from typing import List, Dict, Any, Optional
-from gateway.store.profile import conn, upsert_memory
+from gateway.db.connection import get_connection
+from gateway.store.profile import upsert_memory
 from gateway.store.household_members import get_household_user_ids
 
 
@@ -31,7 +32,7 @@ def create_artifact(
     Returns:
         The ID of the created artifact
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO ai_artifacts (user_id, artifact_type, title, payload)
@@ -72,7 +73,7 @@ def list_artifacts(
         List of artifact dictionaries with id, user_id, artifact_type, title, payload, created_at
     """
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         if artifact_type:
             cur.execute(
                 """
@@ -125,7 +126,7 @@ def get_artifact(artifact_id: int, user_id: int) -> Optional[Dict[str, Any]]:
         Artifact dictionary or None if not found or unauthorized
     """
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, user_id, artifact_type, title, payload, created_at
@@ -162,7 +163,7 @@ def delete_artifact(artifact_id: int, user_id: int) -> bool:
     Returns:
         True if the artifact was deleted, False if not found or unauthorized
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             DELETE FROM ai_artifacts

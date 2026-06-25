@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from gateway.auth.dependencies import get_current_user
-from gateway.store.profile import conn
+from gateway.db.connection import get_connection
 from gateway.services import analytics
 from gateway.observability.logging import get_logger
 
@@ -46,7 +46,7 @@ class ReferralStatsResponse(BaseModel):
 @router.get("/code", response_model=ReferralCodeResponse)
 async def get_referral_code(user_id: int = Depends(get_current_user)):
     """Get or create user's unique referral code."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT referral_code FROM referrals WHERE referrer_user_id = %s AND status = 'pending' LIMIT 1",
             (user_id,),
@@ -59,7 +59,7 @@ async def get_referral_code(user_id: int = Depends(get_current_user)):
     # Generate unique 8-char alphanumeric code
     code = secrets.token_urlsafe(6)[:8].upper()
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "INSERT INTO referrals (referrer_user_id, referral_code) VALUES (%s, %s)",
             (user_id, code),
@@ -75,7 +75,7 @@ async def redeem_referral(body: RedeemRequest, user_id: int = Depends(get_curren
     """Redeem a referral code. Both parties get reward."""
     code = body.code.strip().upper()
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT id, referrer_user_id, status FROM referrals WHERE referral_code = %s",
             (code,),
@@ -95,7 +95,7 @@ async def redeem_referral(body: RedeemRequest, user_id: int = Depends(get_curren
 
     now = datetime.now(timezone.utc)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """UPDATE referrals
                SET referee_user_id = %s,
@@ -133,14 +133,14 @@ async def redeem_referral(body: RedeemRequest, user_id: int = Depends(get_curren
 @router.get("/stats", response_model=ReferralStatsResponse)
 async def referral_stats(user_id: int = Depends(get_current_user)):
     """Get referral stats: total sent, redeemed, months earned."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT COUNT(*) FROM referrals WHERE referrer_user_id = %s",
             (user_id,),
         )
         total_sent = cur.fetchone()[0]
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT COUNT(*) FROM referrals WHERE referrer_user_id = %s AND status = 'redeemed'",
             (user_id,),

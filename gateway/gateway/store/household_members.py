@@ -1,7 +1,7 @@
 """Household membership queries for shared data access."""
 from typing import List, Optional
 
-from gateway.store.profile import conn
+from gateway.db.connection import get_connection
 
 
 def get_household_user_ids(user_id: int) -> List[int]:
@@ -10,7 +10,7 @@ def get_household_user_ids(user_id: int) -> List[int]:
     Returns a list including the given user_id. If the user is not
     in any household, returns [user_id] (solo household).
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """SELECT hm2.user_id
                FROM household_members hm1
@@ -26,7 +26,7 @@ def get_household_user_ids(user_id: int) -> List[int]:
 
 def get_household_id_for_user(user_id: int) -> Optional[int]:
     """Get the household_id for a user, or None."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT household_id FROM household_members WHERE user_id = %s LIMIT 1",
             (user_id,),

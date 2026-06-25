@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from gateway.auth.dependencies import get_current_user
-from gateway.store.profile import conn
+from gateway.db.connection import get_connection
 from gateway.services import analytics
 from gateway.observability.logging import get_logger
 
@@ -26,7 +26,7 @@ INVITE_BASE_URL = os.getenv("INVITE_BASE_URL", "https://zia-app.com/join")
 
 def _get_user_household(user_id: int) -> Optional[dict]:
     """Get household membership for a user."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """SELECT hm.household_id, hm.role, h.user_id as owner_user_id
                FROM household_members hm
@@ -43,7 +43,7 @@ def _get_user_household(user_id: int) -> Optional[dict]:
 
 def _touch_household(household_id: int) -> None:
     """Update household updated_at for polling-based sync."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "UPDATE households SET updated_at = NOW() WHERE id = %s",
             (household_id,),
@@ -93,7 +93,7 @@ async def create_invite(user_id: int = Depends(get_current_user)):
     household_id = membership["household_id"]
 
     # Expire any existing pending invites for this household
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "UPDATE household_invites SET status = 'expired' WHERE household_id = %s AND status = 'pending'",
             (household_id,),
@@ -103,7 +103,7 @@ async def create_invite(user_id: int = Depends(get_current_user)):
     code = secrets.token_urlsafe(6)[:8].upper()
     expires = datetime.now(timezone.utc) + timedelta(days=INVITE_EXPIRY_DAYS)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """INSERT INTO household_invites (household_id, invite_code, created_by, expires_at)
                VALUES (%s, %s, %s, %s)""",
@@ -122,7 +122,7 @@ async def create_invite(user_id: int = Depends(get_current_user)):
 @router.get("/invite/{code}", response_model=InvitePreview)
 async def preview_invite(code: str):
     """Preview an invite (no auth required — for pre-sign-in preview)."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """SELECT hi.household_id, hi.status, hi.expires_at, hi.created_by,
                       (SELECT COUNT(*) FROM household_members WHERE household_id = hi.household_id) as member_count
@@ -145,7 +145,7 @@ async def preview_invite(code: str):
 
     # Get inviter name from profile
     inviter_name = "A Zia family"
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT household->>'adults' FROM user_profiles WHERE user_id = %s",
             (created_by,),
@@ -180,7 +180,7 @@ async def join_household(code: str, user_id: int = Depends(get_current_user)):
             detail="You're already in a household. Leave your current household first.",
         )
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT id, household_id, status, expires_at FROM household_invites WHERE invite_code = %s",
             (code,),
@@ -200,7 +200,7 @@ async def join_household(code: str, user_id: int = Depends(get_current_user)):
         raise HTTPException(status_code=410, detail="Invite has expired")
 
     # Add user to household
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "INSERT INTO household_members (household_id, user_id, role) VALUES (%s, %s, 'member')",
             (household_id, user_id),
@@ -225,7 +225,7 @@ async def list_members(user_id: int = Depends(get_current_user)):
     if not membership:
         raise HTTPException(status_code=404, detail="No household found")
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "SELECT user_id, role, joined_at FROM household_members WHERE household_id = %s ORDER BY joined_at",
             (membership["household_id"],),
@@ -248,7 +248,7 @@ async def remove_member(target_user_id: int, user_id: int = Depends(get_current_
     if target_user_id == user_id:
         raise HTTPException(status_code=400, detail="Cannot remove yourself. Transfer ownership first.")
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "DELETE FROM household_members WHERE household_id = %s AND user_id = %s AND role != 'owner'",
             (membership["household_id"], target_user_id),
@@ -269,7 +269,7 @@ async def leave_household(user_id: int = Depends(get_current_user)):
     if membership["role"] == "owner":
         raise HTTPException(status_code=400, detail="Owners cannot leave. Remove all members first or delete the household.")
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "DELETE FROM household_members WHERE household_id = %s AND user_id = %s",
             (membership["household_id"], user_id),
@@ -289,7 +289,7 @@ async def household_status(user_id: int = Depends(get_current_user)):
     if not membership:
         raise HTTPException(status_code=404, detail="No household found")
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """SELECT h.updated_at,
                       (SELECT COUNT(*) FROM household_members WHERE household_id = h.id)

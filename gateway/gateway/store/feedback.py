@@ -7,7 +7,8 @@ import json
 from collections import Counter
 from typing import Dict, Any, List, Optional
 
-from gateway.store.profile import conn, upsert_memory
+from gateway.db.connection import get_connection
+from gateway.store.profile import upsert_memory
 
 
 # Predefined reason tags for quick selection
@@ -64,7 +65,7 @@ def submit_feedback(
     Returns:
         ID of the created feedback record
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO user_feedback
@@ -180,7 +181,7 @@ def get_user_feedback_stats(user_id: int) -> Dict[str, Any]:
             "common_strengths": ["tag1", "tag2"],
         }
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Total counts
         cur.execute(
             """
@@ -259,7 +260,7 @@ def get_user_feedback_stats(user_id: int) -> Dict[str, Any]:
 
 def get_feedback_for_artifact(user_id: int, artifact_id: int) -> Optional[Dict[str, Any]]:
     """Check if user has already provided feedback for an artifact."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, feedback_type, reason, reason_tags, created_at

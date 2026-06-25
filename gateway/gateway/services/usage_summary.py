@@ -111,8 +111,8 @@ FOUNDER_LIMIT = int(os.getenv("FOUNDER_LIMIT", "100"))
 def get_founder_count() -> int:
     """Count users with tier = 'founder' in user_profiles."""
     try:
-        from gateway.store.profile import conn
-        with conn().cursor() as cur:
+        from gateway.db.connection import get_connection
+        with get_connection() as _conn, _conn.cursor() as cur:
             cur.execute(
                 "SELECT COUNT(*) FROM user_profiles WHERE preferences->>'tier' = 'founder'"
             )
@@ -147,8 +147,8 @@ def get_user_tier(user_id: int, db: Session = None) -> str:
         Tier name (e.g., "free", "premium", "founder")
     """
     try:
-        from gateway.store.profile import conn
-        with conn().cursor() as cur:
+        from gateway.db.connection import get_connection
+        with get_connection() as _conn, _conn.cursor() as cur:
             cur.execute(
                 "SELECT preferences->>'tier' FROM user_profiles WHERE user_id = %s",
                 (user_id,),
