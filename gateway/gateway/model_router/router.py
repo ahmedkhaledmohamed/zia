@@ -187,11 +187,13 @@ class ModelRouter:
         return {"provider":"stub","model":"stub-0","output_text":"(fell back to stub after failures or budget cap)"}
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        model = os.getenv("EMBEDDING_MODEL","openai/text-embedding-3-large")
+        model = os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-large")
+        provider, m = self._parse(model)
+        if provider in ("disabled", "none"):
+            return [[0.0] * 1024 for _ in texts]
         async with aspan("llm.embed", model=model):
-            provider, m = self._parse(model)
             if provider == "openai":
                 return await self.openai.embed(m, texts)
             elif provider.startswith("oss") or provider == "hf":
                 return await self.oss.embed(m, texts)
-            raise NotImplementedError(f"Embedding not supported for provider: {provider}")
+            return [[0.0] * 1024 for _ in texts]
