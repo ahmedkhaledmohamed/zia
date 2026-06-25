@@ -1,0 +1,34 @@
+# Vercel Python runtime dependencies
+# Trimmed from gateway/pyproject.toml — excludes ingestion-only deps
+# (unstructured, pypdf, numpy) and gunicorn to reduce cold start time.
+
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.9
+pydantic-settings>=2.6
+pyjwt>=2.9
+cryptography>=42.0
+httpx>=0.27
+redis>=5.0
+psycopg[binary,pool]>=3.2
+sqlalchemy>=2.0
+alembic>=1.13
+openai>=1.51.0
+anthropic>=0.34.2
+orjson>=3.10
+pyyaml>=6.0
+fastapi-limiter>=0.1.6,<0.2
+python-dotenv>=1.0
+structlog>=24.1
+prometheus-client>=0.19
+requests>=2.32.3
+tiktoken>=0.7.0
+posthog>=3.0
+sentry-sdk[fastapi]>=2.0
+email-validator>=2.1
+python-multipart>=0.0.12
+pgvector>=0.3.2
+opentelemetry-sdk>=1.27
+opentelemetry-instrumentation-fastapi>=0.48b0
+opentelemetry-exporter-otlp>=1.27
+opentelemetry-instrumentation-httpx>=0.48b0

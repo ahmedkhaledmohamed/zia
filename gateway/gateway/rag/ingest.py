@@ -13,6 +13,8 @@ from typing import Dict, Any
 
 import psycopg
 
+from gateway.db.connection import get_connection
+
 from gateway.rag.utils import chunks, normalize_ws, min_words, doc_id_for_path
 from gateway.rag.sources.md import load_md
 from gateway.rag.sources.pdf import load_pdf
@@ -92,12 +94,9 @@ def kv_meta(path: str) -> Dict[str, Any]:
 
 
 def connect():
-    """Get database connection."""
-    dsn = os.getenv("DATABASE_URL")
-    # Strip SQLAlchemy-style driver prefix if present
-    if dsn and dsn.startswith("postgresql+psycopg://"):
-        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
-    return psycopg.connect(dsn, autocommit=True)
+    """Get database connection. Prefer get_connection() context manager for new code."""
+    from gateway.db.connection import _raw_dsn
+    return psycopg.connect(_raw_dsn(), autocommit=True)
 
 
 def ensure_dim(conn):

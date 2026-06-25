@@ -4,14 +4,13 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi_limiter import FastAPILimiter
-from fastapi_limiter.depends import RateLimiter
-import redis.asyncio as redis
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision, referral
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision, referral, internal
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
 from .services import analytics
+from .services.redis_pool import get_async_redis
 from .observability.metrics import (
     http_requests_total,
     http_request_duration_seconds,
@@ -57,7 +56,19 @@ if _sentry_dsn:
 else:
     logger.info("sentry_skipped", reason="SENTRY_DSN not set")
 
-app = FastAPI(title="Parenting Assistant API", version="0.6.0")
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def lifespan(app):
+    r = await get_async_redis()
+    await FastAPILimiter.init(r)
+    analytics.init()
+    yield
+    analytics.shutdown()
+
+
+app = FastAPI(title="Parenting Assistant API", version="0.7.0", lifespan=lifespan)
 
 # CORS configuration (Step 8)
 # SECURITY: Default to empty list (no CORS) if ALLOWED_ORIGINS not set
@@ -127,21 +138,6 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "same-origin"
     return response
 
-# Rate limiting will be applied via route dependencies
-
-# Initialize rate limiter on startup
-@app.on_event("startup")
-async def startup_event():
-    redis_url = os.getenv("REDIS_URL", "redis://redis:6379/0")
-    r = await redis.from_url(redis_url, decode_responses=True)
-    await FastAPILimiter.init(r)
-    analytics.init()
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    analytics.shutdown()
-
 # Register routers
 app.include_router(health.router, prefix="/v1")
 app.include_router(metrics.router, prefix="/v1")  # Step 11: Observability
@@ -175,4 +171,5 @@ app.include_router(magic_link.router, prefix="/v1")  # M5.2: Magic link auth for
 app.include_router(grocery_delivery.router, prefix="/v1")  # M5.4: Grocery delivery integration (Instacart)
 app.include_router(vision.router, prefix="/v1")  # M8.3: Image analysis (vision LLM)
 app.include_router(referral.router, prefix="/v1")  # M9.3: Referral program
+app.include_router(internal.router, prefix="/v1")
 app.include_router(pages.router)  # App Store pages (support, privacy) - no prefix

@@ -8,7 +8,8 @@ Email sent via Resend API (or skipped in development).
 import os
 import secrets
 import httpx
-import redis
+
+from gateway.services.redis_pool import get_redis as _get_redis
 
 MAGIC_LINK_TTL = 900  # 15 minutes
 MAGIC_LINK_PREFIX = "magic_link:"
@@ -16,11 +17,8 @@ MAGIC_LINK_PREFIX = "magic_link:"
 
 def _redis():
     """Get Redis connection."""
-    url = os.getenv("REDIS_URL")
-    if not url:
-        return None
     try:
-        return redis.from_url(url, decode_responses=True)
+        return _get_redis()
     except Exception:
         return None
 

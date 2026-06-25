@@ -2,25 +2,15 @@
 
 Manages multi-turn chat conversations and message history.
 """
-import os
 import json
-import psycopg
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 
+from gateway.db.connection import get_connection
 
-# Configuration
-MAX_CONTEXT_MESSAGES = 10  # How many messages to include in context
-MAX_CONTEXT_TOKENS = 2000  # Approximate token limit for context
-STALE_HOURS = 2  # Hours after which a conversation is considered stale
-
-
-def conn():
-    """Get database connection."""
-    dsn = os.getenv("DATABASE_URL")
-    if dsn and dsn.startswith("postgresql+psycopg://"):
-        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
-    return psycopg.connect(dsn, autocommit=True)
+MAX_CONTEXT_MESSAGES = 10
+MAX_CONTEXT_TOKENS = 2000
+STALE_HOURS = 2
 
 
 def create_conversation(user_id: int, title: Optional[str] = None) -> int:
@@ -29,7 +19,7 @@ def create_conversation(user_id: int, title: Optional[str] = None) -> int:
 
     Returns the conversation ID.
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO conversations (user_id, title, status, message_count)
@@ -44,7 +34,7 @@ def create_conversation(user_id: int, title: Optional[str] = None) -> int:
 
 def get_conversation(conversation_id: int, user_id: int) -> Optional[Dict[str, Any]]:
     """Get a conversation by ID."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, title, status, message_count, last_message_at, metadata, created_at
@@ -76,7 +66,7 @@ def get_or_create_active_conversation(user_id: int) -> Dict[str, Any]:
     A conversation is considered "stale" if no messages for > STALE_HOURS hours.
     In that case, create a new conversation.
     """
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Find most recent active conversation
         cur.execute(
             """
@@ -124,7 +114,7 @@ def list_conversations(
     offset: int = 0,
 ) -> List[Dict[str, Any]]:
     """List user's conversations."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         if status:
             cur.execute(
                 """
@@ -165,7 +155,7 @@ def list_conversations(
 
 def archive_conversation(conversation_id: int, user_id: int) -> bool:
     """Archive a conversation."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE conversations
@@ -194,7 +184,7 @@ def add_message(
     """
     now = datetime.now(timezone.utc)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Insert message
         cur.execute(
             """
@@ -239,7 +229,7 @@ def get_messages(
     before_id: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """Get messages from a conversation."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         if before_id:
             cur.execute(
                 """
@@ -332,7 +322,7 @@ def _generate_title(content: str, role: str) -> Optional[str]:
 
 def delete_conversation(conversation_id: int, user_id: int) -> bool:
     """Delete a conversation and all its messages."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             DELETE FROM conversations

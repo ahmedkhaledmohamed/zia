@@ -15,29 +15,20 @@ Pantry structure:
 """
 import os
 import json
-import psycopg
 import datetime as dt
 from typing import Any, Dict, Optional, List
 
 from gateway.crypto.field_enc import maybe_encrypt, maybe_decrypt
+from gateway.db.connection import get_connection
 
 TTL_DAYS = int(os.getenv("MEMORY_TTL_DAYS", "90"))
-
-
-def conn():
-    """Get database connection."""
-    dsn = os.getenv("DATABASE_URL")
-    # Strip SQLAlchemy-style driver prefix if present
-    if dsn and dsn.startswith("postgresql+psycopg://"):
-        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
-    return psycopg.connect(dsn, autocommit=True)
 
 
 # -------- Profiles --------
 
 def get_or_create_profile(user_id: int) -> Dict[str, Any]:
     """Get user profile, creating if it doesn't exist."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         # Touch to ensure profile exists
         cur.execute("SELECT touch_user_profile(%s)", (user_id,))
 
@@ -124,7 +115,7 @@ def update_profile(user_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:
     q = f"UPDATE user_profiles SET {', '.join(sets)} WHERE user_id=%s"
     vals.append(user_id)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(q, tuple(vals))
 
     return get_or_create_profile(user_id)
@@ -156,7 +147,7 @@ def upsert_memory(
         # No encryption - store as JSONB
         enc = json.dumps(value)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         if key:
             # Upsert by key
             cur.execute("""
@@ -214,7 +205,7 @@ def query_memories(
     vals.append(limit)
 
     out = []
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(q, tuple(vals))
         for (mid, kind, key, value, created_at, expires_at) in cur.fetchall():
             # Decrypt value
@@ -257,7 +248,7 @@ def query_memories(
 
 def delete_memory(user_id: int, mem_id: int) -> bool:
     """Delete a memory by ID (only if owned by user_id)."""
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             "DELETE FROM user_memories WHERE id=%s AND user_id=%s",
             (mem_id, user_id)

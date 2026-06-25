@@ -2,22 +2,13 @@
 
 Tracks shopping trips, item checking, and syncs to pantry.
 """
-import os
 import json
-import psycopg
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 
+from gateway.db.connection import get_connection
 from gateway.store.profile import get_or_create_profile, update_profile
 from gateway.store.household_members import get_household_user_ids
-
-
-def conn():
-    """Get database connection."""
-    dsn = os.getenv("DATABASE_URL")
-    if dsn and dsn.startswith("postgresql+psycopg://"):
-        dsn = dsn.replace("postgresql+psycopg://", "postgresql://")
-    return psycopg.connect(dsn, autocommit=True)
 
 
 def create_grocery_session(
@@ -53,7 +44,7 @@ def create_grocery_session(
             "skipped": False,
         })
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO grocery_sessions
@@ -78,7 +69,7 @@ def create_grocery_session(
 def get_session(session_id: int, user_id: int) -> Optional[Dict[str, Any]]:
     """Get a grocery session by ID (M3.2: household-scoped)."""
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, artifact_id, status, started_at, completed_at,
@@ -112,7 +103,7 @@ def get_session(session_id: int, user_id: int) -> Optional[Dict[str, Any]]:
 def get_active_session(user_id: int) -> Optional[Dict[str, Any]]:
     """Get the household's currently active grocery session (M3.2: shared)."""
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT id, artifact_id, status, started_at, items, items_total,
@@ -181,7 +172,7 @@ def check_item(
 
     # Update database (M3.2: household-scoped)
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
@@ -233,7 +224,7 @@ def skip_item(
 
     # M3.2: household-scoped update
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
@@ -274,7 +265,7 @@ def complete_session(
 
     # Update session status (M3.2: household-scoped)
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
@@ -297,7 +288,7 @@ def complete_session(
 def abandon_session(session_id: int, user_id: int) -> Dict[str, Any]:
     """Abandon a grocery session without completing (M3.2: household-scoped)."""
     household_ids = get_household_user_ids(user_id)
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             UPDATE grocery_sessions
@@ -368,7 +359,7 @@ def get_shopping_stats(user_id: int, days: int = 30) -> Dict[str, Any]:
     """Get shopping statistics for the user."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-    with conn().cursor() as cur:
+    with get_connection() as _conn, _conn.cursor() as cur:
         cur.execute(
             """
             SELECT
