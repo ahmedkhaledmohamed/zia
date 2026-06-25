@@ -52,6 +52,17 @@ def call_llm_chat(
         return _call_anthropic_chat(model.replace("anthropic/", ""), messages, max_tokens, temperature)
     elif model.startswith("groq/"):
         return _call_groq_chat(model.replace("groq/", ""), messages, max_tokens, temperature)
+    elif model.startswith("together/"):
+        return _call_openai_chat(
+            model.replace("together/", ""),
+            messages,
+            max_tokens,
+            temperature,
+            frequency_penalty,
+            presence_penalty,
+            base_url="https://api.together.xyz/v1",
+            api_key_env="TOGETHER_API_KEY",
+        )
     else:
         raise ValueError(f"Unknown model provider: {model}")
 
@@ -63,13 +74,15 @@ def _call_openai_chat(
     temperature: float,
     frequency_penalty: float = 0.0,
     presence_penalty: float = 0.0,
+    base_url: str = "https://api.openai.com/v1",
+    api_key_env: str = "OPENAI_API_KEY",
 ) -> Dict[str, Any]:
-    """Call OpenAI Chat Completion API."""
-    api_key = os.getenv("OPENAI_API_KEY")
+    """Call OpenAI-compatible Chat Completion API (works with Together, Groq, etc.)."""
+    api_key = os.getenv(api_key_env)
     if not api_key:
-        raise ValueError("OPENAI_API_KEY not set")
+        raise ValueError(f"{api_key_env} not set")
 
-    url = "https://api.openai.com/v1/chat/completions"
+    url = f"{base_url}/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -232,20 +245,22 @@ async def stream_openai_chat(
     messages: List[Dict[str, str]],
     max_tokens: int = 800,
     temperature: float = 0.7,
+    base_url: str = "https://api.openai.com/v1",
+    api_key_env: str = "OPENAI_API_KEY",
 ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
     """
-    Stream tokens from OpenAI Chat Completion API.
+    Stream tokens from OpenAI-compatible Chat Completion API.
 
     Yields:
         Tuple of (token_text, usage_dict_or_none)
         - During streaming: (token, None)
         - At end: ("", usage_dict with input_tokens, output_tokens, cost_usd)
     """
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv(api_key_env)
     if not api_key:
-        raise ValueError("OPENAI_API_KEY not set")
+        raise ValueError(f"{api_key_env} not set")
 
-    url = "https://api.openai.com/v1/chat/completions"
+    url = f"{base_url}/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -499,6 +514,16 @@ async def stream_llm_chat(
             messages,
             max_tokens,
             temperature,
+        ):
+            yield item
+    elif model.startswith("together/"):
+        async for item in stream_openai_chat(
+            model.replace("together/", ""),
+            messages,
+            max_tokens,
+            temperature,
+            base_url="https://api.together.xyz/v1",
+            api_key_env="TOGETHER_API_KEY",
         ):
             yield item
     else:
