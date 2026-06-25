@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi_limiter import FastAPILimiter
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, webhooks, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision, referral, internal
+from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision, referral, internal
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -163,7 +163,6 @@ app.include_router(push.router, prefix="/v1")  # Push notifications
 app.include_router(account.router, prefix="/v1")  # Account management (deletion for App Store 5.1.1)
 app.include_router(data_export.router, prefix="/v1")  # M7.5: GDPR data export
 app.include_router(weekly_review.router, prefix="/v1")  # Step 4: Weekly family review
-app.include_router(webhooks.router, prefix="/v1")  # M2.1: RevenueCat subscription webhooks
 app.include_router(subscription.router, prefix="/v1")  # M2.2: Paywall config + quota checks
 app.include_router(household_sharing.router, prefix="/v1")  # M3.2: Family sharing
 app.include_router(admin_router.router, prefix="/v1/admin")  # Step 15: Admin & ops

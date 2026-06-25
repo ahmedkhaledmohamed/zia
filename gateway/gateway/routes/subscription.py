@@ -280,40 +280,16 @@ async def subscription_preflight(
     Called on app launch or when entering a feature screen to get
     a complete picture of the user's subscription state and quotas.
     """
-    tier = get_user_tier(user_id, db)
-    is_premium = tier in ("plus", "pro", "premium", "founder")
-
-    quotas = {}
-    lowest_remaining = float("inf")
-    for action in ("ai_plans", "chat_messages", "saved_artifacts"):
-        q = check_weekly_quota(db, user_id, action)
-        quotas[action] = {
-            "allowed": q["allowed"],
-            "limit": q["limit"],
-            "used": q["used"],
-            "remaining": q["remaining"],
-        }
-        if q["limit"] > 0 and q["remaining"] < lowest_remaining:
-            lowest_remaining = q["remaining"]
-
-    # Generate a banner hint for the home screen
-    banner_text = None
-    show_paywall_prompt = False
-
-    if not is_premium:
-        ai_remaining = quotas["ai_plans"]["remaining"]
-        ai_limit = quotas["ai_plans"]["limit"]
-        if ai_remaining <= 0:
-            banner_text = f"You've used all {ai_limit} free meal plans this week. Upgrade for unlimited."
-            show_paywall_prompt = True
-        elif ai_remaining <= 2:
-            banner_text = f"{ai_remaining} free meal plan{'s' if ai_remaining != 1 else ''} remaining this week."
-            show_paywall_prompt = True
-
+    # All features are free — always return unlimited
+    unlimited = {"allowed": True, "limit": -1, "used": 0, "remaining": -1}
     return QuotaPreflightResponse(
-        tier=tier,
-        is_premium=is_premium,
-        quotas=quotas,
-        banner_text=banner_text,
-        show_paywall_prompt=show_paywall_prompt,
+        tier="free",
+        is_premium=True,
+        quotas={
+            "ai_plans": unlimited,
+            "chat_messages": unlimited,
+            "saved_artifacts": unlimited,
+        },
+        banner_text=None,
+        show_paywall_prompt=False,
     )
