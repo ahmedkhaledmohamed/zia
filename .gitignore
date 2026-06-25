@@ -50,3 +50,4 @@ eval/results/
 test_production_eval.sh
 quick_eval.sh
 .vercel
+.do/production-secrets.txt
