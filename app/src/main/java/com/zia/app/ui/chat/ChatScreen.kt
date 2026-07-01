@@ -1,10 +1,12 @@
 package com.zia.app.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +23,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.zia.app.ui.theme.DS
+
+private val missionChips = listOf(
+    "🍽️ Plan dinner" to "Plan dinners for this week",
+    "🌙 Bedtime routine" to "Create a bedtime routine for my kids",
+    "📋 Chore chart" to "Make a weekly chore chart",
+    "🛒 Grocery list" to "Make a grocery list from my meal plan",
+    "📅 Weekly review" to "How did our family do this week?"
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +102,27 @@ fun ChatScreen(viewModel: ChatViewModel = hiltViewModel()) {
             }
 
             item { Spacer(modifier = Modifier.height(DS.Spacing.sm)) }
+        }
+
+        // Mission chips (show when no messages or not streaming)
+        if (uiState.messages.isEmpty() || (!uiState.isStreaming && uiState.messages.size <= 2)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = DS.Spacing.lg, vertical = DS.Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(DS.Spacing.sm)
+            ) {
+                missionChips.forEach { (label, prompt) ->
+                    SuggestionChip(
+                        onClick = {
+                            viewModel.sendMessage(prompt)
+                        },
+                        label = { Text(label, style = DS.Typography.labelMedium) },
+                        shape = RoundedCornerShape(DS.Radius.pill)
+                    )
+                }
+            }
         }
 
         // Input bar

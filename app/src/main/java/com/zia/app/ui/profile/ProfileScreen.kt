@@ -2,69 +2,183 @@ package com.zia.app.ui.profile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zia.app.domain.AppSession
 import com.zia.app.ui.theme.DS
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen() {
+fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    if (uiState.showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissDeleteConfirm() },
+            title = { Text("Delete Account") },
+            text = { Text("This will permanently delete all your data. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.deleteAccount() }) {
+                    Text("Delete", color = DS.Colors.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissDeleteConfirm() }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Profile", style = DS.Typography.title) }
+            title = { Text("Profile", style = DS.Typography.title) },
+            actions = {
+                IconButton(onClick = { viewModel.signOut() }) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Sign out")
+                }
+            }
         )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(DS.Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(DS.Spacing.md)
+        if (uiState.isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(DS.Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(DS.Spacing.md)
+            ) {
+                // Stats row
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)
+                    ) {
+                        StatCard(
+                            label = "Saved Plans",
+                            value = uiState.savedCount.toString(),
+                            icon = Icons.Default.Bookmark,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatCard(
+                            label = "AI Requests",
+                            value = (uiState.usage?.totalRequests ?: 0).toString(),
+                            icon = Icons.Default.AutoAwesome,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Household
+                item {
+                    SettingsSection(
+                        icon = Icons.Default.FamilyRestroom,
+                        title = "Household",
+                        subtitle = "Family members, ages, and preferences",
+                        onClick = { }
+                    )
+                }
+
+                // Saved artifacts
+                item {
+                    SettingsSection(
+                        icon = Icons.Default.Bookmark,
+                        title = "Saved Plans",
+                        subtitle = "Meal plans, routines, and chore schedules",
+                        onClick = { }
+                    )
+                }
+
+                // Notifications
+                item {
+                    SettingsSection(
+                        icon = Icons.Default.Notifications,
+                        title = "Notifications",
+                        subtitle = "Morning briefing, dinner reminders, bedtime",
+                        onClick = { }
+                    )
+                }
+
+                // Usage
+                item {
+                    SettingsSection(
+                        icon = Icons.Default.BarChart,
+                        title = "Usage",
+                        subtitle = "Tier: ${uiState.usage?.tier ?: "Free"} · ${uiState.usage?.remainingRequests ?: "—"} requests remaining",
+                        onClick = { }
+                    )
+                }
+
+                // Danger zone
+                item { Spacer(modifier = Modifier.height(DS.Spacing.xl)) }
+                item {
+                    TextButton(
+                        onClick = { viewModel.showDeleteConfirm() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Delete Account", color = DS.Colors.danger, style = DS.Typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(DS.Radius.md)
+    ) {
+        Column(
+            modifier = Modifier.padding(DS.Spacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(DS.Spacing.lg)) {
-                        Text("Household", style = DS.Typography.subtitle)
-                        Spacer(modifier = Modifier.height(DS.Spacing.sm))
-                        Text(
-                            "Set up your family profile to get personalized plans.",
-                            style = DS.Typography.body,
-                            color = DS.Colors.textSecondary
-                        )
-                    }
-                }
-            }
+            Icon(icon, contentDescription = null, tint = DS.Colors.textSecondary)
+            Spacer(modifier = Modifier.height(DS.Spacing.sm))
+            Text(value, style = DS.Typography.title)
+            Text(label, style = DS.Typography.caption, color = DS.Colors.textSecondary)
+        }
+    }
+}
 
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(DS.Spacing.lg)) {
-                        Text("Saved Plans", style = DS.Typography.subtitle)
-                        Spacer(modifier = Modifier.height(DS.Spacing.sm))
-                        Text(
-                            "Your saved meal plans, routines, and chore schedules.",
-                            style = DS.Typography.body,
-                            color = DS.Colors.textSecondary
-                        )
-                    }
-                }
+@Composable
+private fun SettingsSection(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(DS.Radius.md)
+    ) {
+        Row(
+            modifier = Modifier.padding(DS.Spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(DS.Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = DS.Colors.textSecondary)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = DS.Typography.labelLarge)
+                Text(subtitle, style = DS.Typography.caption, color = DS.Colors.textSecondary)
             }
-
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(DS.Spacing.lg)) {
-                        Text("Settings", style = DS.Typography.subtitle)
-                        Spacer(modifier = Modifier.height(DS.Spacing.sm))
-                        Text(
-                            "Notifications, usage, and account settings.",
-                            style = DS.Typography.body,
-                            color = DS.Colors.textSecondary
-                        )
-                    }
-                }
-            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = DS.Colors.textTertiary)
         }
     }
 }
