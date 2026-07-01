@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.zia.app.ui.components.VoiceInputButton
 import com.zia.app.ui.theme.DS
 
 private val missionChips = listOf(
@@ -152,6 +153,16 @@ fun ChatScreen(viewModel: ChatViewModel = hiltViewModel()) {
                         }
                     }),
                     shape = RoundedCornerShape(DS.Radius.lg)
+                )
+
+                VoiceInputButton(
+                    onResult = { text ->
+                        inputText = text
+                        if (text.isNotBlank() && !uiState.isStreaming) {
+                            viewModel.sendMessage(text)
+                            inputText = ""
+                        }
+                    }
                 )
 
                 if (uiState.isStreaming) {

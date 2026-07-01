@@ -15,3 +15,4 @@ dependencyResolution {
 
 rootProject.name = "Zia"
 include(":app")
+include(":widgets")
