@@ -21,7 +21,7 @@ import com.zia.app.ui.components.DSButton
 import com.zia.app.ui.components.DSButtonStyle
 import com.zia.app.ui.theme.DS
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     onComplete: (firstPlanChoice: String?) -> Unit,
@@ -160,6 +160,7 @@ private fun KidsStep(state: OnboardingState, viewModel: OnboardingViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AllergiesStep(state: OnboardingState, viewModel: OnboardingViewModel) {
     val commonAllergies = listOf("Peanuts", "Tree nuts", "Milk", "Eggs", "Wheat", "Soy", "Fish", "Shellfish", "Sesame", "Gluten")
