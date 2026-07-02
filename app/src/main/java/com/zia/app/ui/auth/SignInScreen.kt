@@ -101,5 +101,4 @@ fun SignInScreen(viewModel: AuthViewModel = hiltViewModel()) {
     }
 }
 
-// TODO: Replace with actual Google Cloud Console Web Client ID
-private const val GOOGLE_WEB_CLIENT_ID = "YOUR_GOOGLE_WEB_CLIENT_ID"
+private const val GOOGLE_WEB_CLIENT_ID = "946865924755-j44nfrm7n0rg5f6jpkst1efkjf8dqh3t.apps.googleusercontent.com"
