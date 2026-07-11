@@ -1,0 +1,7 @@
+int layout glance_default_loading_layout 0x0
+int string widget_briefing_desc 0x0
+int string widget_dinner_desc 0x0
+int string widget_streak_desc 0x0
+int xml daily_briefing_widget_info 0x0
+int xml routine_streak_widget_info 0x0
+int xml todays_dinner_widget_info 0x0

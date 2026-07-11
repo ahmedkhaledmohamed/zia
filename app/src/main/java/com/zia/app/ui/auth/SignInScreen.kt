@@ -72,8 +72,10 @@ fun SignInScreen(viewModel: AuthViewModel = hiltViewModel()) {
                                     .idToken
 
                                 viewModel.onGoogleIdToken(googleIdToken)
+                            } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                                // User cancelled — do nothing
                             } catch (e: Exception) {
-                                viewModel.clearError()
+                                viewModel.onSignInError(e.message ?: "Google Sign-In failed")
                             }
                         }
                     },

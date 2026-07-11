@@ -43,7 +43,7 @@ class SseClient @Inject constructor(
         val requestBody = json.toRequestBody("application/json".toMediaType())
 
         val requestBuilder = Request.Builder()
-            .url("${BASE_URL}$path")
+            .url("${BASE_URL}${path.removePrefix("/")}")
             .post(requestBody)
             .addHeader("Accept", "text/event-stream")
             .addHeader("X-Platform", "android")

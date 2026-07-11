@@ -1,0 +1,36 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.zia.app-mergeDebugResources-80:/values-v23/values-v23.xml",
+            "map": [
+                {
+                    "source": "/Users/ahmedm/.gradle/caches/8.11.1/transforms/faefc035998b957f48930ef59730cbb2/transformed/work-runtime-2.7.1/res/values-v23/values-v23.xml",
+                    "from": {
+                        "startLines": "2,3",
+                        "startColumns": "4,4",
+                        "startOffsets": "55,121",
+                        "endColumns": "65,62",
+                        "endOffsets": "116,179"
+                    }
+                },
+                {
+                    "source": "/Users/ahmedm/.gradle/caches/8.11.1/transforms/32b6c38b711488c213f84ebcfd55cd22/transformed/glance-appwidget-1.1.0/res/values-v23/values-v23.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "55",
+                        "endOffsets": "106"
+                    },
+                    "to": {
+                        "startLines": "4",
+                        "startColumns": "4",
+                        "startOffsets": "184",
+                        "endColumns": "55",
+                        "endOffsets": "235"
+                    }
+                }
+            ]
+        }
+    ]
+}

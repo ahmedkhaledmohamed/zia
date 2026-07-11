@@ -38,6 +38,10 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun onSignInError(message: String) {
+        _uiState.value = AuthUiState(error = message)
+    }
+
     fun clearError() {
         _uiState.value = _uiState.value.copy(error = null)
     }

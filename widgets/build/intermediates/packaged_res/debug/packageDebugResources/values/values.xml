@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_briefing_desc">Shows your daily family briefing</string>
+    <string name="widget_dinner_desc">Shows tonight\'s dinner from your meal plan</string>
+    <string name="widget_streak_desc">Shows your bedtime routine streak</string>
+</resources>

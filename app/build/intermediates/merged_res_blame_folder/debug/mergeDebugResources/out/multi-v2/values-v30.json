@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.zia.app-mergeDebugResources-80:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "/Users/ahmedm/.gradle/caches/8.11.1/transforms/671aa824c57b9f605583d01605fa662d/transformed/material3-release/res/values-v30/values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}

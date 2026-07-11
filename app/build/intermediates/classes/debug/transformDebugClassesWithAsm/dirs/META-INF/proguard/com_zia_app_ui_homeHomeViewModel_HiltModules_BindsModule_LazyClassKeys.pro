@@ -1,0 +1,3 @@
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.WeeklyReviewViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.WeeklyReviewViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.HomeViewModel

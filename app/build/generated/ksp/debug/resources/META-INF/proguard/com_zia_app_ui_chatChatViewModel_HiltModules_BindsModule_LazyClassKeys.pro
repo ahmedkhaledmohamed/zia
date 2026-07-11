@@ -1,0 +1,7 @@
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.WeeklyReviewViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.WeeklyReviewViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.HomeViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.home.HomeViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.chores.ChoresViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.chores.ChoresViewModel
+-keep,allowobfuscation,allowshrinking class com.zia.app.ui.chat.ChatViewModel
