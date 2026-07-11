@@ -1,9 +1,0 @@
-R_DEF: Internal format may change without notice
-local
-layout glance_default_loading_layout
-string widget_briefing_desc
-string widget_dinner_desc
-string widget_streak_desc
-xml daily_briefing_widget_info
-xml routine_streak_widget_info
-xml todays_dinner_widget_info
