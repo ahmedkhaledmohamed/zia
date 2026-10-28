@@ -1,0 +1,41 @@
+{
+  "id": 20,
+  "artifact_id": 12,
+  "status": "in_progress",
+  "started_at": null,
+  "completed_at": null,
+  "items": [
+    {
+      "name": "rice",
+      "quantity": 0.75,
+      "unit": "cup",
+      "aisle": "pantry",
+      "checked": false,
+      "checked_at": null,
+      "skipped": false
+    },
+    {
+      "name": "beans",
+      "quantity": 1.5,
+      "unit": "can",
+      "aisle": "pantry",
+      "checked": false,
+      "checked_at": null,
+      "skipped": false
+    },
+    {
+      "name": "salt to taste",
+      "quantity": null,
+      "unit": "",
+      "aisle": "pantry",
+      "checked": false,
+      "checked_at": null,
+      "skipped": false
+    }
+  ],
+  "items_total": 3,
+  "items_checked": 0,
+  "auto_add_to_pantry": true,
+  "store_name": null,
+  "notes": null
+}

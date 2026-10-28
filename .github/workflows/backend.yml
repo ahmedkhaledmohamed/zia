@@ -1,14 +1,20 @@
-name: CI
+name: Backend CI
 
 on:
   pull_request:
     branches: [main, develop]
+    paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
+    paths: ["backend/**", "contracts/**", ".github/workflows/backend.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
 
 jobs:
   lint:
@@ -125,8 +131,8 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/parenting
       REDIS_URL: redis://localhost:6379/0
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
       EMBEDDING_MODEL: openai/text-embedding-3-large
       MODEL_PLANNING: anthropic/claude-3-5-sonnet-20241022
       MODEL_SYNTHESIS: openai/gpt-4o-mini
@@ -144,7 +150,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('gateway/pyproject.toml') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('backend/gateway/pyproject.toml') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 

@@ -111,7 +111,7 @@ def test_generation_save_reload_shop_and_inventory_preserve_the_plan(workflow):
     stream = list(events(response.text))
     assert not any(e["event"] == "error" for e in stream)
     final = next(e["data"] for e in stream if e["event"] == "final")
-    golden = json.loads((Path(__file__).parent / "fixtures/meal_plan_contract.json").read_text())
+    golden = json.loads((Path(__file__).resolve().parents[3] / "contracts/fixtures/meal_plan_contract.json").read_text())
     assert final["meta"]["meal_plan"] == golden["meta"]["meal_plan"]
     plan = final["meta"]["meal_plan"]
     saved = client.post("/v1/artifacts", json={
@@ -125,6 +125,8 @@ def test_generation_save_reload_shop_and_inventory_preserve_the_plan(workflow):
     items = [{k: i[k] for k in ["name", "quantity", "unit", "aisle"]} for i in restored["groceries"]]
     session = client.post("/v1/grocery-sessions/start", json={"artifact_id": 12, "items": items})
     assert session.status_code == 200
+    shared_session = json.loads((Path(__file__).resolve().parents[3] / "contracts/fixtures/grocery_session_contract.json").read_text())
+    assert {key: session.json().get(key) for key in shared_session} == shared_session
     assert session.json()["items"][0]["quantity"] == 0.75
     assert session.json()["items"][-1]["quantity"] is None
     assert client.post("/v1/grocery-sessions/start", json={"artifact_id": 12, "items": items}).json()["id"] == 20

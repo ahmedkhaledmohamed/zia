@@ -1,14 +1,20 @@
-name: CI
+name: iOS CI
 
 on:
   pull_request:
     branches: [main, develop]
+    paths: ["apps/ios/**", "contracts/**", "scripts/prepare-contracts.py", ".github/workflows/ios.yml"]
   push:
     branches: [main]
+    paths: ["apps/ios/**", "contracts/**", "scripts/prepare-contracts.py", ".github/workflows/ios.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/ios
 
 jobs:
   model-tests:
@@ -16,6 +22,8 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare shared contract resources
+        run: python3 ../../scripts/prepare-contracts.py
       - name: Test shared app models without a simulator
         run: swift test
 

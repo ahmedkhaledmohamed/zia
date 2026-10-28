@@ -73,4 +73,20 @@ final class MealPlanContractTests: XCTestCase {
         XCTAssertTrue(result.days.isEmpty)
         XCTAssertNil(result.grocery?.sessionItems.first?.quantity)
     }
+
+    func testSharedGrocerySessionContractPreservesFractionsAndUnknowns() throws {
+        #if SWIFT_PACKAGE
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "grocery_session_contract",
+                                                  withExtension: "json", subdirectory: "Fixtures"))
+        #else
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/grocery_session_contract.json")
+        #endif
+        let session = try JSONDecoder().decode(GrocerySession.self, from: Data(contentsOf: url))
+        XCTAssertEqual(session.items.count, 3)
+        XCTAssertEqual(session.items[0].quantity, 0.75)
+        XCTAssertEqual(session.items[1].quantity, 1.5)
+        XCTAssertNil(session.items[2].quantity)
+        XCTAssertEqual(session.artifactId, 12)
+    }
 }

@@ -106,14 +106,24 @@ data class GrocerySessionCreateRequest(
 data class GroceryItemRequest(
     val name: String,
     val aisle: String? = null,
-    val quantity: String? = null,
+    val quantity: Double? = null,
     val unit: String? = null
+)
+
+data class GrocerySessionItem(
+    val name: String,
+    val aisle: String?,
+    val quantity: Double?,
+    val unit: String?,
+    val checked: Boolean,
+    @SerializedName("checked_at") val checkedAt: String?,
+    val skipped: Boolean
 )
 
 data class GrocerySessionResponse(
     val id: Int,
     val status: String,
-    val items: JsonObject?,
+    val items: List<GrocerySessionItem>?,
     @SerializedName("items_total") val itemsTotal: Int?,
     @SerializedName("items_checked") val itemsChecked: Int?
 )
@@ -125,7 +135,8 @@ data class ActiveGrocerySessionResponse(
 
 data class CheckItemRequest(
     @SerializedName("item_name") val itemName: String,
-    val checked: Boolean
+    val checked: Boolean,
+    val unit: String? = null
 )
 
 // Routine runs

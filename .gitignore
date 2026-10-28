@@ -51,3 +51,10 @@ test_production_eval.sh
 quick_eval.sh
 .vercel
 .do/production-secrets.txt
+
+# Local credentials and deployment state across native applications.
+.env.*
+!.env.example
+*.p8
+*.pem
+*.key
