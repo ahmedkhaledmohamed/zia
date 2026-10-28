@@ -80,7 +80,7 @@ class TestCallLlmChat:
     def test_unknown_provider_raises_error(self):
         """Unknown model provider should raise ValueError."""
         with pytest.raises(ValueError, match="Unknown model provider"):
-            call_llm_chat("together/llama-3", SAMPLE_MESSAGES)
+            call_llm_chat("unsupported/test-model", SAMPLE_MESSAGES)
 
 
 class TestRunPlanner:

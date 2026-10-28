@@ -25,13 +25,14 @@ def _mock_conn_with_returning(returning_value):
     ctx.__exit__ = MagicMock(return_value=False)
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = ctx
+    mock_conn.__enter__.return_value = mock_conn
     return mock_conn
 
 
 class TestStartRoutineRun:
     """Tests for start_routine_run."""
 
-    @patch("gateway.store.routine_runs.conn")
+    @patch("gateway.store.routine_runs.get_connection")
     def test_start_returns_run_id(self, mock_conn_fn):
         mock_conn_fn.return_value = _mock_conn_with_returning((101,))
 
@@ -48,7 +49,7 @@ class TestStartRoutineRun:
 class TestUpdateStepProgress:
     """Tests for update_step_progress."""
 
-    @patch("gateway.store.routine_runs.conn")
+    @patch("gateway.store.routine_runs.get_connection")
     def test_complete_step_increments_count(self, mock_conn_fn):
         # First fetchone returns current run state
         cur = MagicMock()
@@ -61,7 +62,7 @@ class TestUpdateStepProgress:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = update_step_progress(
             run_id=101, user_id=1, step_order=0, action="complete"
@@ -70,14 +71,14 @@ class TestUpdateStepProgress:
         assert result["steps_completed"] == 1
         assert result["status"] == "in_progress"
 
-    @patch("gateway.store.routine_runs.conn")
+    @patch("gateway.store.routine_runs.get_connection")
     def test_run_not_found_returns_error(self, mock_conn_fn):
         cur = MagicMock()
         cur.fetchone.return_value = None
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = update_step_progress(
             run_id=999, user_id=1, step_order=0, action="start"
@@ -85,7 +86,7 @@ class TestUpdateStepProgress:
 
         assert "error" in result
 
-    @patch("gateway.store.routine_runs.conn")
+    @patch("gateway.store.routine_runs.get_connection")
     def test_skip_step_marks_as_skipped(self, mock_conn_fn):
         cur = MagicMock()
         cur.fetchone.return_value = (
@@ -97,7 +98,7 @@ class TestUpdateStepProgress:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = update_step_progress(
             run_id=101, user_id=1, step_order=1, action="skip"
@@ -114,7 +115,7 @@ class TestCompleteRoutineRun:
     """Tests for complete_routine_run."""
 
     @patch("gateway.store.routine_runs.upsert_memory")
-    @patch("gateway.store.routine_runs.conn")
+    @patch("gateway.store.routine_runs.get_connection")
     def test_complete_returns_result(self, mock_conn_fn, mock_upsert):
         now = datetime.now(timezone.utc)
         cur = MagicMock()
@@ -122,7 +123,7 @@ class TestCompleteRoutineRun:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = complete_routine_run(run_id=101, user_id=1, rating=5, notes="Great!")
 
@@ -134,7 +135,7 @@ class TestCompleteRoutineRun:
 class TestGetRoutineStats:
     """Tests for get_routine_stats."""
 
-    @patch("gateway.store.routine_runs.conn")
+    @patch("gateway.store.routine_runs.get_connection")
     def test_stats_returns_structure(self, mock_conn_fn):
         cur = MagicMock()
         # First fetchone for aggregate stats
@@ -144,7 +145,7 @@ class TestGetRoutineStats:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = get_routine_stats(user_id=1, days=30)
 

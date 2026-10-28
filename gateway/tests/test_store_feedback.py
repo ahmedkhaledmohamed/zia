@@ -24,6 +24,7 @@ def _mock_conn_with_returning(returning_value):
     ctx.__exit__ = MagicMock(return_value=False)
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = ctx
+    mock_conn.__enter__.return_value = mock_conn
     return mock_conn
 
 
@@ -31,7 +32,7 @@ class TestSubmitFeedback:
     """Tests for submit_feedback."""
 
     @patch("gateway.store.feedback.upsert_memory")
-    @patch("gateway.store.feedback.conn")
+    @patch("gateway.store.feedback.get_connection")
     def test_submit_returns_feedback_id(self, mock_conn_fn, mock_upsert):
         mock_conn_fn.return_value = _mock_conn_with_returning((99,))
 
@@ -46,7 +47,7 @@ class TestSubmitFeedback:
         assert fb_id == 99
 
     @patch("gateway.store.feedback.upsert_memory")
-    @patch("gateway.store.feedback.conn")
+    @patch("gateway.store.feedback.get_connection")
     def test_submit_with_reason_tags(self, mock_conn_fn, mock_upsert):
         mock_conn_fn.return_value = _mock_conn_with_returning((100,))
 
@@ -74,7 +75,7 @@ class TestSubmitFeedback:
 class TestGetUserFeedbackStats:
     """Tests for get_user_feedback_stats."""
 
-    @patch("gateway.store.feedback.conn")
+    @patch("gateway.store.feedback.get_connection")
     def test_stats_returns_structure(self, mock_conn_fn):
         cur = MagicMock()
         # First call: totals
@@ -88,7 +89,7 @@ class TestGetUserFeedbackStats:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = get_user_feedback_stats(user_id=1)
 
@@ -103,7 +104,7 @@ class TestGetUserFeedbackStats:
 class TestGetFeedbackForArtifact:
     """Tests for get_feedback_for_artifact."""
 
-    @patch("gateway.store.feedback.conn")
+    @patch("gateway.store.feedback.get_connection")
     def test_returns_feedback_when_exists(self, mock_conn_fn):
         from datetime import datetime
         now = datetime.utcnow()
@@ -112,7 +113,7 @@ class TestGetFeedbackForArtifact:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = get_feedback_for_artifact(user_id=1, artifact_id=10)
 
@@ -120,14 +121,14 @@ class TestGetFeedbackForArtifact:
         assert result["id"] == 99
         assert result["feedback_type"] == "thumbs_up"
 
-    @patch("gateway.store.feedback.conn")
+    @patch("gateway.store.feedback.get_connection")
     def test_returns_none_when_no_feedback(self, mock_conn_fn):
         cur = MagicMock()
         cur.fetchone.return_value = None
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn_fn.return_value.cursor.return_value = ctx
+        mock_conn_fn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = get_feedback_for_artifact(user_id=1, artifact_id=999)
 

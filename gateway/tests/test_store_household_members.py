@@ -20,13 +20,14 @@ def _mock_conn(fetchone=None, fetchall=None):
     ctx.__exit__ = MagicMock(return_value=False)
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = ctx
+    mock_conn.__enter__.return_value = mock_conn
     return mock_conn
 
 
 class TestGetHouseholdUserIds:
     """Tests for get_household_user_ids."""
 
-    @patch("gateway.store.household_members.conn")
+    @patch("gateway.store.household_members.get_connection")
     def test_returns_all_household_members(self, mock_conn_fn):
         mock_conn_fn.return_value = _mock_conn(fetchall=[(1,), (2,), (3,)])
 
@@ -34,7 +35,7 @@ class TestGetHouseholdUserIds:
 
         assert result == [1, 2, 3]
 
-    @patch("gateway.store.household_members.conn")
+    @patch("gateway.store.household_members.get_connection")
     def test_returns_solo_when_no_household(self, mock_conn_fn):
         mock_conn_fn.return_value = _mock_conn(fetchall=[])
 
@@ -46,7 +47,7 @@ class TestGetHouseholdUserIds:
 class TestGetHouseholdIdForUser:
     """Tests for get_household_id_for_user."""
 
-    @patch("gateway.store.household_members.conn")
+    @patch("gateway.store.household_members.get_connection")
     def test_returns_household_id(self, mock_conn_fn):
         mock_conn_fn.return_value = _mock_conn(fetchone=(7,))
 
@@ -54,7 +55,7 @@ class TestGetHouseholdIdForUser:
 
         assert result == 7
 
-    @patch("gateway.store.household_members.conn")
+    @patch("gateway.store.household_members.get_connection")
     def test_returns_none_when_not_in_household(self, mock_conn_fn):
         mock_conn_fn.return_value = _mock_conn(fetchone=None)
 

@@ -35,12 +35,12 @@ class TestEnsureOnboardingDefaults:
 class TestGetOrCreateProfile:
     """Tests for get_or_create_profile."""
 
-    @patch("gateway.store.profile.conn")
+    @patch("gateway.store.profile.get_connection")
     def test_returns_defaults_when_no_row(self, mock_conn):
         cur = MagicMock()
         cur.fetchone.return_value = None
-        mock_conn.return_value.cursor.return_value.__enter__ = MagicMock(return_value=cur)
-        mock_conn.return_value.cursor.return_value.__exit__ = MagicMock(return_value=False)
+        mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__ = MagicMock(return_value=cur)
+        mock_conn.return_value.__enter__.return_value.cursor.return_value.__exit__ = MagicMock(return_value=False)
 
         result = get_or_create_profile(99)
 
@@ -49,7 +49,7 @@ class TestGetOrCreateProfile:
         assert result["pantry"]["items"] == []
         assert result["preferences"]["onboarding_completed"] is False
 
-    @patch("gateway.store.profile.conn")
+    @patch("gateway.store.profile.get_connection")
     def test_normalizes_none_fields(self, mock_conn):
         """Nullable JSONB columns that come back as None should become empty dicts/defaults."""
         # get_or_create_profile uses ONE with-block: touch + SELECT on same cursor
@@ -60,7 +60,7 @@ class TestGetOrCreateProfile:
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn.return_value.cursor.return_value = ctx
+        mock_conn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         result = get_or_create_profile(1)
 
