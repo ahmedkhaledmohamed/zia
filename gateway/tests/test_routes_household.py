@@ -1,7 +1,7 @@
 """Route-level tests for /v1/household endpoints.
 
 Uses a minimal FastAPI app with the household sharing router to avoid loading
-the full app. Database calls are mocked at the store/conn level.
+the full app. Database calls are mocked at the get_connection context-manager level.
 Dependencies are stubbed via conftest.py.
 """
 from unittest.mock import patch, MagicMock
@@ -28,7 +28,7 @@ class TestCreateInvite:
     """Tests for POST /v1/household/invite."""
 
     @patch("gateway.routes.household_sharing.analytics")
-    @patch("gateway.routes.household_sharing.conn")
+    @patch("gateway.routes.household_sharing.get_connection")
     @patch("gateway.routes.household_sharing._get_user_household")
     def test_create_invite_success(self, mock_household, mock_conn, mock_analytics):
         mock_household.return_value = {
@@ -37,8 +37,8 @@ class TestCreateInvite:
             "owner_user_id": FAKE_USER_ID,
         }
         cur = MagicMock()
-        mock_conn.return_value.cursor.return_value.__enter__ = MagicMock(return_value=cur)
-        mock_conn.return_value.cursor.return_value.__exit__ = MagicMock(return_value=False)
+        mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__ = MagicMock(return_value=cur)
+        mock_conn.return_value.__enter__.return_value.cursor.return_value.__exit__ = MagicMock(return_value=False)
 
         client = _make_client()
         resp = client.post("/v1/household/invite")
@@ -70,13 +70,13 @@ class TestCreateInvite:
 class TestPreviewInvite:
     """Tests for GET /v1/household/invite/{code} (no auth required)."""
 
-    @patch("gateway.routes.household_sharing.conn")
+    @patch("gateway.routes.household_sharing.get_connection")
     def test_preview_valid_invite(self, mock_conn):
         # Use naive datetime (no tzinfo) to match psycopg's default behaviour;
         # the route code adds tzinfo via .replace() when tzinfo is None.
         expires = datetime.utcnow() + timedelta(days=7)
 
-        # Each `with conn().cursor() as cur:` block gets its own cursor
+        # Each `with get_connection() as connection, connection.cursor() as cur:` block gets its own cursor
         cur1 = MagicMock()
         cur1.fetchone.return_value = (1, "pending", expires, FAKE_USER_ID, 1)
         cur2 = MagicMock()
@@ -89,10 +89,12 @@ class TestPreviewInvite:
         ctx2.__enter__ = MagicMock(return_value=cur2)
         ctx2.__exit__ = MagicMock(return_value=False)
 
-        # Each conn() call returns a fresh connection mock
+        # Each get_connection() call returns a fresh connection mock
         conn1 = MagicMock()
+        conn1.__enter__.return_value = conn1
         conn1.cursor.return_value = ctx1
         conn2 = MagicMock()
+        conn2.__enter__.return_value = conn2
         conn2.cursor.return_value = ctx2
         mock_conn.side_effect = [conn1, conn2]
 
@@ -103,14 +105,14 @@ class TestPreviewInvite:
         assert body["household_id"] == 1
         assert body["status"] == "pending"
 
-    @patch("gateway.routes.household_sharing.conn")
+    @patch("gateway.routes.household_sharing.get_connection")
     def test_preview_invite_not_found(self, mock_conn):
         cur = MagicMock()
         cur.fetchone.return_value = None
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
-        mock_conn.return_value.cursor.return_value = ctx
+        mock_conn.return_value.__enter__.return_value.cursor.return_value = ctx
 
         client = _make_client(authed=False)
         resp = client.get("/v1/household/invite/BADCODE")
@@ -122,14 +124,14 @@ class TestJoinHousehold:
 
     @patch("gateway.routes.household_sharing.analytics")
     @patch("gateway.routes.household_sharing._touch_household")
-    @patch("gateway.routes.household_sharing.conn")
+    @patch("gateway.routes.household_sharing.get_connection")
     @patch("gateway.routes.household_sharing._get_user_household", return_value=None)
     def test_join_success(self, mock_existing, mock_conn, mock_touch, mock_analytics):
         expires = datetime.now(timezone.utc) + timedelta(days=7)
         cur = MagicMock()
         cur.fetchone.return_value = (1, 5, "pending", expires)  # invite row
-        mock_conn.return_value.cursor.return_value.__enter__ = MagicMock(return_value=cur)
-        mock_conn.return_value.cursor.return_value.__exit__ = MagicMock(return_value=False)
+        mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__ = MagicMock(return_value=cur)
+        mock_conn.return_value.__enter__.return_value.cursor.return_value.__exit__ = MagicMock(return_value=False)
 
         client = _make_client()
         resp = client.post("/v1/household/join/ABCD1234")
