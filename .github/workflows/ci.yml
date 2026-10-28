@@ -88,10 +88,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install package
+      - name: Install Vercel runtime dependencies
         run: |
           pip install -U pip
-          pip install -e gateway[dev]
+          pip install -r api/requirements.txt
+          pip install --no-deps -e gateway
 
       - name: Python syntax check
         run: python -m py_compile gateway/gateway/main.py

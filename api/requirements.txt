@@ -1,6 +1,7 @@
 # Vercel Python runtime dependencies
 # Trimmed from gateway/pyproject.toml — excludes ingestion-only deps
-# (unstructured, pypdf, numpy) and gunicorn to reduce cold start time.
+# (unstructured, pypdf) and gunicorn to reduce cold start time.
+# NumPy is required by the routine agent at application startup.
 
 fastapi>=0.115
 uvicorn>=0.30
@@ -28,6 +29,7 @@ sentry-sdk[fastapi]>=2.0
 email-validator>=2.1
 python-multipart>=0.0.12
 pgvector>=0.3.2
+numpy>=1.26.4
 opentelemetry-sdk>=1.27
 opentelemetry-instrumentation-fastapi>=0.48b0
 opentelemetry-exporter-otlp>=1.27
