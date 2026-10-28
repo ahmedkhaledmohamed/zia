@@ -1,0 +1,112 @@
+╔═══════════════════════════════════════════════════════════════╗
+║  Parenting Assistant iOS - Quick Start Checklist            ║
+╚═══════════════════════════════════════════════════════════════╝
+
+📋 BEFORE YOU START:
+
+✅ Backend Running?
+   Terminal: cd ../parenting-assistant-platform && docker compose ps
+   Should show: api, db, redis (all Up)
+
+✅ Backend Healthy?
+   curl http://localhost:8000/v1/health
+   Should return: {"status":"healthy","database":"healthy"}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📱 XCODE PROJECT SETUP (2 min):
+
+1. Open Xcode
+   → File → New → Project
+
+2. Template
+   → iOS → App → Next
+
+3. Configure
+   Product Name: ParentingAssistant
+   Team: (Your team)
+   Organization ID: com.yourcompany
+   Interface: SwiftUI ✅
+   Language: Swift ✅
+   → Next
+
+4. Location
+   Navigate to: /Users/ahmedm/Developer/ParentingAssistant/parenting-assistant-ios/
+   → Create
+
+5. Delete Default Files
+   - Delete ContentView.swift
+   - Delete auto-generated ParentingAssistantApp.swift
+
+6. Add Our Files
+   Right-click ParentingAssistant folder
+   → Add Files to "ParentingAssistant"...
+   → Select ParentingAssistant folder
+   ✅ Copy items if needed
+   ✅ Create groups
+   ✅ Add to targets: ParentingAssistant
+   → Add
+
+7. Enable Sign in with Apple
+   Project → Target → Signing & Capabilities
+   → + Capability → Sign in with Apple
+
+8. Select Simulator
+   Top bar → iPhone 15 Pro
+
+9. Run!
+   ⌘R or ▶️ Play button
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 EXPECTED BEHAVIOR:
+
+1. Sign In Screen
+   - "Parenting Assistant" title
+   - "Continue with Apple" button
+
+2. Tap Button
+   - Apple ID dialog appears
+   - Sign in (simulator remembers)
+
+3. Meals Tab
+   - Tab bar at bottom
+   - "Plan Week" button
+
+4. Tap "Plan Week"
+   - Status: "Planning meals..."
+   - ~6-7 seconds wait
+   - Meal plan card appears
+   - "Open Grocery List" button
+
+5. Tap Grocery List
+   - See items by aisle
+   - Swipe back
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🚨 TROUBLESHOOTING:
+
+Backend Issues:
+  cd ../parenting-assistant-platform
+  make down && make up
+  make migrate
+  make seed_context
+  make ingest_recipes
+
+Build Errors:
+  Product → Clean Build Folder (⌘⇧K)
+  Restart Xcode
+
+Connection Failed:
+  Check AppConfig.swift → baseURL = http://localhost:8000
+
+Sign In Failed:
+  Verify "Sign in with Apple" capability enabled
+  Check bundle ID is unique
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📚 FULL DETAILS: See SETUP_XCODE.md
+
+🎉 Ready to test? Follow steps above!

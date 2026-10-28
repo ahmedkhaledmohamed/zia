@@ -1,0 +1,51 @@
+# SwiftLint Configuration for Parenting Assistant iOS
+
+# Paths to include
+included:
+  - ParentingAssistant
+
+# Paths to exclude
+excluded:
+  - .build
+  - .swiftpm
+  - DerivedData
+
+# Rules to disable
+disabled_rules:
+  - trailing_whitespace
+  - line_length
+  - type_body_length
+  - file_length
+  - function_body_length
+  - cyclomatic_complexity
+  - nesting
+  - identifier_name  # Allow short names like 'id', 'db'
+  - type_name  # Allow short type names like 'DS' and lowercase static vars
+  - large_tuple  # Allow larger tuples for complex return types
+
+# Rules to enable
+opt_in_rules:
+  - empty_count
+  - closure_spacing
+  - contains_over_first_not_nil
+  - fallthrough
+  - first_where
+  - force_unwrapping
+  - implicit_return
+  - overridden_super_call
+  - private_outlet
+  - redundant_nil_coalescing
+  - single_test_class
+
+# Rule configurations
+force_cast:
+  severity: warning
+
+force_try:
+  severity: warning
+
+force_unwrapping:
+  severity: warning
+
+# Reporter type (xcode, json, csv, checkstyle, github-actions-logging)
+reporter: github-actions-logging
