@@ -3,11 +3,11 @@ on:
   pull_request:
     branches: [ main ]
     paths:
-      - "docker/**"
-      - "gateway/**"
-      - "alembic/**"
-      - "pyproject.toml"
-      - "requirements.txt"
+      - "backend/**"
+      - ".github/workflows/docker-build.yml"
+defaults:
+  run:
+    working-directory: backend
 jobs:
   build:
     runs-on: ubuntu-latest
