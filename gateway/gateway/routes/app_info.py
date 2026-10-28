@@ -4,17 +4,17 @@ M3.4: Provides structured data the Next.js landing page can fetch
 to stay in sync with the backend (version, store URLs, features, etc.).
 """
 import os
+
 from fastapi import APIRouter
 from pydantic import BaseModel
-from typing import List, Optional
 
 router = APIRouter(prefix="/app-info", tags=["app-info"])
 
 APP_STORE_URL = os.getenv(
     "APP_STORE_URL",
-    "https://apps.apple.com/app/zia-ai-family-planner/id6738805193",
+    "https://apps.apple.com/app/zia-family-assistant/id6754940890",
 )
-APP_VERSION = "0.6.0"
+APP_VERSION = os.getenv("APP_VERSION", "1.6")
 
 
 class FeatureInfo(BaseModel):
@@ -29,13 +29,13 @@ class AppInfo(BaseModel):
     version: str
     app_store_url: str
     support_email: str
-    features: List[FeatureInfo]
+    features: list[FeatureInfo]
 
 
 class LegalContent(BaseModel):
     title: str
     last_updated: str
-    sections: List[dict]
+    sections: list[dict]
 
 
 @router.get("", response_model=AppInfo)

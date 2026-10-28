@@ -3,7 +3,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import asyncio, json, time, os, random
 from datetime import datetime, timezone
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from gateway.db.session import SessionLocal
 from gateway.db.models import RunMetric, AgentRun
@@ -84,7 +84,8 @@ class AssistIn(BaseModel):
     mode: Optional[str] = None  # "meals" | "chores" | "routines"
     budget_cents: Optional[int] = None
     conversation_id: Optional[int] = None  # Optional conversation ID for multi-turn
-    plan_duration: Optional[int] = None  # M2.3: Custom plan duration in days (premium)
+    plan_duration: int | None = Field(None, ge=1, le=14)
+    servings: int | None = Field(None, ge=1, le=24)
     # user_id is now obtained from JWT authentication, not request body
 
 @router.post("/assist/stream", dependencies=[Depends(rate_limiter)])
@@ -208,6 +209,8 @@ async def assist_stream(
     context["is_leftover_intent"] = is_leftover_intent
     if inp.plan_duration:
         context["plan_duration"] = inp.plan_duration
+    if inp.servings:
+        context["servings"] = inp.servings
 
     # Step 14: Experiment bucketing for model selection
     variant = "A"  # Default

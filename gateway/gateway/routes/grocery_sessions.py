@@ -15,6 +15,9 @@ from gateway.store.grocery_sessions import (
     get_shopping_stats,
 )
 from gateway.services import analytics
+from gateway.services.meal_plans import StructuredMealPlan, saved_plan_shopping_items
+from gateway.store.artifacts import get_artifact
+from gateway.store.profile import get_or_create_profile
 
 router = APIRouter(prefix="/grocery-sessions", tags=["grocery"])
 
@@ -24,7 +27,7 @@ router = APIRouter(prefix="/grocery-sessions", tags=["grocery"])
 class GroceryItem(BaseModel):
     name: str
     aisle: Optional[str] = "Other"
-    quantity: Optional[int] = 1
+    quantity: Optional[float] = Field(1, gt=0, allow_inf_nan=False)
     unit: Optional[str] = ""
 
 
@@ -33,15 +36,18 @@ class CreateSessionRequest(BaseModel):
     artifact_id: Optional[int] = None
     auto_add_to_pantry: bool = True
     store_name: Optional[str] = None
+    use_pantry: bool = False
 
 
 class CheckItemRequest(BaseModel):
     item_name: str
+    unit: str | None = None
     checked: bool = True
 
 
 class SkipItemRequest(BaseModel):
     item_name: str
+    unit: str | None = None
 
 
 class CompleteSessionRequest(BaseModel):
@@ -60,16 +66,31 @@ async def start_session(
 
     Returns the session_id and initial item list.
     """
-    # Check for existing active session
+    items = [item.model_dump() for item in req.items]
+    if req.artifact_id is not None:
+        artifact = get_artifact(req.artifact_id, user_id)
+        if not artifact:
+            raise HTTPException(status_code=404, detail="Saved plan not found")
+        try:
+            payload = artifact.get("payload")
+            if not isinstance(payload, dict):
+                raise TypeError("Saved plan payload is unavailable")
+            plan = StructuredMealPlan.model_validate(payload.get("meal_plan"))
+            items = saved_plan_shopping_items(plan, get_or_create_profile(user_id), req.use_pantry)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(status_code=400, detail="This saved plan needs review with your current household settings. Generate a new plan before shopping.") from exc
+
+    # Preserve checked items on a matching trip, after checking current exclusions.
     active = get_active_session(user_id)
     if active:
+        if req.artifact_id is not None and active.get("artifact_id") == req.artifact_id:
+            return active
         return {
             "error": "active_session_exists",
             "message": "You have an active shopping session. Complete or abandon it first.",
             "active_session": active,
         }
 
-    items = [item.model_dump() for item in req.items]
     session_id = create_grocery_session(
         user_id=user_id,
         items=items,
@@ -131,6 +152,7 @@ async def check_grocery_item(
         user_id=user_id,
         item_name=req.item_name,
         checked=req.checked,
+        unit=req.unit,
     )
 
     if "error" in result:
@@ -150,6 +172,7 @@ async def skip_grocery_item(
         session_id=session_id,
         user_id=user_id,
         item_name=req.item_name,
+        unit=req.unit,
     )
 
     if "error" in result:

@@ -32,8 +32,8 @@ def test_max_distance_filters_poor_matches():
     distances = [0.1, 0.5, 0.79, 0.81, 0.95]  # 3 below 0.8, 2 above
     fake_rows = _make_rows(distances)
 
-    with patch("gateway.rag.retrieve.connect") as mock_conn:
-        cur = mock_conn.return_value.cursor.return_value.__enter__.return_value
+    with patch("gateway.rag.retrieve.get_connection") as mock_conn:
+        cur = mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
         cur.fetchall.return_value = fake_rows
 
         results = search_by_embedding([0.0] * 3072, k=10)
@@ -50,8 +50,8 @@ def test_max_distance_custom_env():
     fake_rows = _make_rows(distances)
 
     with patch.dict(os.environ, {"RAG_MAX_DISTANCE": "0.6"}):
-        with patch("gateway.rag.retrieve.connect") as mock_conn:
-            cur = mock_conn.return_value.cursor.return_value.__enter__.return_value
+        with patch("gateway.rag.retrieve.get_connection") as mock_conn:
+            cur = mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
             cur.fetchall.return_value = fake_rows
 
             results = search_by_embedding([0.0] * 3072, k=10)
@@ -68,8 +68,8 @@ def test_empty_results_return_gracefully():
     """When DB returns no rows, search returns an empty list."""
     from gateway.rag.retrieve import search_by_embedding
 
-    with patch("gateway.rag.retrieve.connect") as mock_conn:
-        cur = mock_conn.return_value.cursor.return_value.__enter__.return_value
+    with patch("gateway.rag.retrieve.get_connection") as mock_conn:
+        cur = mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
         cur.fetchall.return_value = []
 
         results = search_by_embedding([0.0] * 3072, k=5)
@@ -84,8 +84,8 @@ def test_all_results_filtered_returns_empty():
     distances = [0.85, 0.9, 0.95]
     fake_rows = _make_rows(distances)
 
-    with patch("gateway.rag.retrieve.connect") as mock_conn:
-        cur = mock_conn.return_value.cursor.return_value.__enter__.return_value
+    with patch("gateway.rag.retrieve.get_connection") as mock_conn:
+        cur = mock_conn.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
         cur.fetchall.return_value = fake_rows
 
         results = search_by_embedding([0.0] * 3072, k=10)

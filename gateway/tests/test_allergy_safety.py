@@ -10,8 +10,9 @@ Agents tested:
 - SchoolAgent       (uses household.children[].dietary_restrictions)
 - EventAgent        (uses household.children[].dietary_restrictions)
 """
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock, AsyncMock
 
 # ---------------------------------------------------------------------------
 # Common allergens (FDA top 9)
@@ -43,149 +44,68 @@ def _make_routed_result(text="{}"):
 # MealPlannerAgent — allergy safety
 # ============================================================================
 class TestMealPlannerAllergens:
-    """Verify MealPlannerAgent includes allergens in LLM prompts."""
+    """Household exclusions constrain candidates before any model selection."""
+
+    @pytest.fixture
+    def meal_agent(self, monkeypatch):
+        from gateway.agents import meal_agent
+        safe = {"distance": 0.1, "meta": {
+            "recipe_id": "rice", "title": "Rice", "servings": 4,
+            "ingredients": ["2 cups rice"],
+            "instructions": ["Simmer rice in water until tender."],
+        }}
+        retrieve = AsyncMock(return_value=[safe])
+        llm = MagicMock(return_value=_make_routed_result(
+            '{"meals":[{"recipe_id":"rice","servings":4}]}'
+        ))
+        monkeypatch.setattr(meal_agent, "embed_and_retrieve", retrieve)
+        monkeypatch.setattr(meal_agent, "call_llm_chat", llm)
+        monkeypatch.setattr(meal_agent, "choose_model", lambda *args: "test/model")
+        return meal_agent.MealPlannerAgent(), retrieve, llm
 
     @pytest.mark.parametrize("allergen", COMMON_ALLERGENS)
     @pytest.mark.asyncio
-    async def test_single_allergen_appears_in_planning_prompt(self, allergen):
-        """The planning prompt must mention the allergen so the LLM can avoid it."""
-        profile = {
-            "household": {"kids": [{"name": "Child", "age_years": 5}], "children": []},
-            "preferences": {"diet": {"allergies": [allergen], "preferred_cuisines": []}},
-            "pantry": {"items": {}},
-        }
-        context = {"memories": [], "time": {}, "temporal_reference": {}}
-
-        captured_prompts = []
-
-        def fake_planner(intent, user_prompt, system, user_id, max_tokens):
-            captured_prompts.append(user_prompt)
-            return _make_routed_result('{"query": "test", "filters": {}}')
-
-        def fake_synthesis(intent, user_prompt, system, user_id, max_tokens):
-            captured_prompts.append(user_prompt)
-            return _make_routed_result("Meal plan.")
-
-        with patch("gateway.agents.meal_agent.run_planner_routed", side_effect=fake_planner), \
-             patch("gateway.agents.meal_agent.run_synthesis_routed", side_effect=fake_synthesis), \
-             patch("gateway.agents.meal_agent.embed_and_retrieve", new_callable=AsyncMock, return_value=[]), \
-             patch("gateway.agents.meal_agent.list_artifacts", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_pantry_items_list", return_value=[]), \
-             patch("gateway.agents.meal_agent.build_time_hints_for_meals", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_language_instruction", return_value=""):
-
-            from gateway.agents.meal_agent import MealPlannerAgent
-            agent = MealPlannerAgent()
-            await agent.run(user_id=1, prompt="Plan dinners", profile=profile, context=context)
-
-        all_text = " ".join(captured_prompts).lower()
-        assert allergen.lower() in all_text, (
-            f"Allergen '{allergen}' not found in MealPlannerAgent planning prompt"
-        )
+    async def test_allergen_is_excluded_from_model_candidates(self, meal_agent, allergen):
+        import json
+        agent, retrieve, llm = meal_agent
+        retrieve.return_value.append({"meta": {
+            "recipe_id": "excluded", "title": "Excluded recipe", "servings": 4,
+            "ingredients": [f"1 cup {allergen}"], "instructions": ["Stir ingredients together."],
+        }})
+        profile = {"preferences": {"diet": {"allergies": [allergen]}}}
+        result = await agent.run(1, "Plan dinner", profile, {"plan_duration": 1, "servings": 4})
+        request = json.loads(llm.call_args.kwargs["messages"][1]["content"])
+        assert request["profile"]["preferences"]["diet"]["allergies"] == [allergen]
+        assert [r["recipe_id"] for r in request["recipes"]] == ["rice"]
+        assert [m["recipe_id"] for m in result["meta"]["meal_plan"]["meals"]] == ["rice"]
 
     @pytest.mark.asyncio
-    async def test_multiple_allergens_all_appear(self):
-        """When profile has multiple allergens, every one must appear in prompts."""
+    async def test_multiple_allergens_all_appear(self, meal_agent):
+        import json
+        agent, _, llm = meal_agent
         allergens = ["peanuts", "milk", "shellfish"]
-        profile = {
-            "household": {"kids": [{"name": "Child", "age_years": 4}], "children": []},
-            "preferences": {"diet": {"allergies": allergens, "preferred_cuisines": []}},
-            "pantry": {"items": {}},
-        }
-        context = {"memories": [], "time": {}, "temporal_reference": {}}
-
-        captured = []
-
-        def fake_planner(intent, user_prompt, system, user_id, max_tokens):
-            captured.append(user_prompt)
-            return _make_routed_result('{"query": "test", "filters": {}}')
-
-        def fake_synthesis(intent, user_prompt, system, user_id, max_tokens):
-            captured.append(user_prompt)
-            return _make_routed_result("Plan.")
-
-        with patch("gateway.agents.meal_agent.run_planner_routed", side_effect=fake_planner), \
-             patch("gateway.agents.meal_agent.run_synthesis_routed", side_effect=fake_synthesis), \
-             patch("gateway.agents.meal_agent.embed_and_retrieve", new_callable=AsyncMock, return_value=[]), \
-             patch("gateway.agents.meal_agent.list_artifacts", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_pantry_items_list", return_value=[]), \
-             patch("gateway.agents.meal_agent.build_time_hints_for_meals", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_language_instruction", return_value=""):
-
-            from gateway.agents.meal_agent import MealPlannerAgent
-            agent = MealPlannerAgent()
-            await agent.run(user_id=1, prompt="Plan dinners", profile=profile, context=context)
-
-        all_text = " ".join(captured).lower()
-        for allergen in allergens:
-            assert allergen in all_text, (
-                f"Allergen '{allergen}' missing from MealPlannerAgent prompts"
-            )
+        await agent.run(1, "Dinner", {"preferences": {"diet": {"allergies": allergens}}},
+                        {"plan_duration": 1, "servings": 4})
+        request = json.loads(llm.call_args.kwargs["messages"][1]["content"])
+        assert request["profile"]["preferences"]["diet"]["allergies"] == allergens
 
     @pytest.mark.asyncio
-    async def test_empty_allergies_no_crash(self):
-        """Agent should not crash when allergies list is empty."""
-        profile = {
-            "household": {"kids": [{"name": "Child", "age_years": 5}], "children": []},
-            "preferences": {"diet": {"allergies": [], "preferred_cuisines": []}},
-            "pantry": {"items": {}},
-        }
-        context = {"memories": [], "time": {}, "temporal_reference": {}}
-
-        with patch("gateway.agents.meal_agent.run_planner_routed", return_value=_make_routed_result('{"query":"t","filters":{}}')), \
-             patch("gateway.agents.meal_agent.run_synthesis_routed", return_value=_make_routed_result("Plan.")), \
-             patch("gateway.agents.meal_agent.embed_and_retrieve", new_callable=AsyncMock, return_value=[]), \
-             patch("gateway.agents.meal_agent.list_artifacts", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_pantry_items_list", return_value=[]), \
-             patch("gateway.agents.meal_agent.build_time_hints_for_meals", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_language_instruction", return_value=""):
-
-            from gateway.agents.meal_agent import MealPlannerAgent
-            agent = MealPlannerAgent()
-            result = await agent.run(user_id=1, prompt="Plan dinners", profile=profile, context=context)
-
-        assert "text" in result
-        assert result["cost_usd"] >= 0
+    async def test_empty_allergies_no_crash(self, meal_agent):
+        agent, _, _ = meal_agent
+        result = await agent.run(1, "Dinner", {"preferences": {"diet": {"allergies": []}}},
+                                 {"plan_duration": 1, "servings": 4})
+        assert result["meta"]["meal_plan"]["meals"][0]["recipe_id"] == "rice"
 
     @pytest.mark.asyncio
-    async def test_legacy_children_dietary_restrictions_included(self):
-        """Allergies from household.children[].dietary_restrictions should also appear."""
-        profile = {
-            "household": {
-                "kids": [],
-                "children": [{"name": "Child", "age": 5, "dietary_restrictions": ["tree nuts"]}],
-            },
-            "preferences": {"diet": {"allergies": [], "preferred_cuisines": []}},
-            "pantry": {"items": {}},
-        }
-        context = {"memories": [], "time": {}, "temporal_reference": {}}
-
-        captured = []
-
-        def fake_planner(intent, user_prompt, system, user_id, max_tokens):
-            captured.append(user_prompt)
-            return _make_routed_result('{"query": "test", "filters": {}}')
-
-        def fake_synthesis(intent, user_prompt, system, user_id, max_tokens):
-            captured.append(user_prompt)
-            return _make_routed_result("Plan.")
-
-        with patch("gateway.agents.meal_agent.run_planner_routed", side_effect=fake_planner), \
-             patch("gateway.agents.meal_agent.run_synthesis_routed", side_effect=fake_synthesis), \
-             patch("gateway.agents.meal_agent.embed_and_retrieve", new_callable=AsyncMock, return_value=[]), \
-             patch("gateway.agents.meal_agent.list_artifacts", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_pantry_items_list", return_value=[]), \
-             patch("gateway.agents.meal_agent.build_time_hints_for_meals", return_value=[]), \
-             patch("gateway.agents.meal_agent.get_language_instruction", return_value=""):
-
-            from gateway.agents.meal_agent import MealPlannerAgent
-            agent = MealPlannerAgent()
-            await agent.run(user_id=1, prompt="Plan dinners", profile=profile, context=context)
-
-        all_text = " ".join(captured).lower()
-        assert "tree nuts" in all_text, (
-            "Legacy dietary_restrictions from children[] not propagated to prompt"
-        )
+    async def test_legacy_children_restrictions_exclude_candidates(self, meal_agent):
+        agent, retrieve, _ = meal_agent
+        retrieve.return_value.append({"meta": {
+            "recipe_id": "nuts", "title": "Almond rice", "servings": 4,
+            "ingredients": ["1 cup almonds"], "instructions": ["Combine with cooked rice."],
+        }})
+        profile = {"household": {"children": [{"dietary_restrictions": ["tree nuts"]}]}}
+        result = await agent.run(1, "Dinner", profile, {"plan_duration": 1, "servings": 4})
+        assert result["meta"]["num_recipes_retrieved"] == 1
 
 
 # ============================================================================

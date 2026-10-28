@@ -4,15 +4,16 @@ Not exposed to users — protected by CRON_SECRET verification.
 """
 
 import os
+import secrets
 
 import structlog
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from gateway.eval.queue import dequeue_eval
-from gateway.eval.scoring import llm_judge, weighted_score
 from gateway.db.session import SessionLocal
 from gateway.eval.models import EvalResult
+from gateway.eval.queue import dequeue_eval
+from gateway.eval.scoring import llm_judge, weighted_score
 
 logger = structlog.get_logger("internal")
 
@@ -24,16 +25,19 @@ BATCH_SIZE = 20
 def _verify_cron_secret(request: Request) -> bool:
     expected = os.getenv("CRON_SECRET")
     if not expected:
-        return True
-    return request.headers.get("authorization") == f"Bearer {expected}"
+        return False
+    return secrets.compare_digest(
+        request.headers.get("authorization", "").encode(), f"Bearer {expected}".encode()
+    )
 
 
+@router.get("/internal/process-evals")
 @router.post("/internal/process-evals")
 async def process_evals(request: Request):
     """
     Process queued online eval items.
 
-    Called by Vercel Cron Job every 2 minutes. Dequeues up to BATCH_SIZE
+    Called by the daily Vercel Cron Job. Dequeues up to BATCH_SIZE
     items and scores each with LLM judge.
     """
     if not _verify_cron_secret(request):
@@ -49,7 +53,7 @@ async def process_evals(request: Request):
             break
 
         try:
-            scores, raw = llm_judge(
+            scores, _raw = llm_judge(
                 item["answer"],
                 {"prompt": item["prompt"], "expect": item.get("expect", {})},
                 judge_model,
@@ -78,6 +82,6 @@ async def process_evals(request: Request):
 
         except Exception as e:
             errors += 1
-            logger.error("eval_processing_error", err=str(e))
+            logger.exception("eval_processing_error", err=str(e))
 
     return {"processed": processed, "errors": errors}

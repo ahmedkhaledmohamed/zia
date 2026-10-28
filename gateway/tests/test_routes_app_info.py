@@ -25,7 +25,8 @@ class TestAppInfo:
         assert resp.status_code == 200
         body = resp.json()
         assert body["name"] == "Zia"
-        assert "version" in body
+        assert body["version"] == "1.6"
+        assert body["app_store_url"].endswith("/id6754940890")
         assert len(body["features"]) > 0
 
     def test_app_info_no_auth_required(self):
