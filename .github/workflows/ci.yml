@@ -11,6 +11,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  model-tests:
+    name: Meal Plan and Grocery Contracts
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test shared app models without a simulator
+        run: swift test
+
   build:
     name: Build
     runs-on: macos-14

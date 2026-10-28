@@ -166,8 +166,8 @@ struct GrocerySnippetView: View {
                             .font(DS.Typography.body.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        if item.quantity > 1 {
-                            Text("x\(item.quantity)")
+                        if let quantity = item.quantity, quantity != 1 {
+                            Text("x\(quantity.formatted())")
                                 .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         }

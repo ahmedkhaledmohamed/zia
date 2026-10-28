@@ -6,6 +6,8 @@ struct AssistRequest: Codable {
     let goal: String
     let mode: String?  // Optional: nil for generic agent, "meals"/"chores"/"routines" for specific agents
     let conversation_id: Int?  // Optional: for multi-turn conversation support
+    var plan_duration: Int?
+    var servings: Int?
 }
 
 /// High-level client for interacting with the /v1/assist/stream endpoint
@@ -243,9 +245,11 @@ final class AssistClient: ObservableObject {
     ///   - completion: Called with the result (success with meal plan or failure with error)
     func generateMealPlan(
         goal: String,
+        days: Int? = nil,
+        servings: Int? = nil,
         conversationId: Int? = nil,
         onProgress: @escaping (String) -> Void,
-        completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?, missingGrocery: GroceryList?), Error>) -> Void
+        completion: @escaping (Result<(planText: String, meals: [MealPlanDay], grocery: GroceryList?, missingGrocery: GroceryList?, mealPlan: StructuredMealPlan?), Error>) -> Void
     ) {
         guard userId != nil else {
             completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])))
@@ -253,16 +257,15 @@ final class AssistClient: ObservableObject {
         }
 
         let request = AssistRequest(
-            goal: goal,
-            mode: AssistMode.meals,
-            conversation_id: conversationId
+            goal: goal, mode: AssistMode.meals, conversation_id: conversationId,
+            plan_duration: days, servings: servings
         )
-
-        let collectedMeals: [MealPlanDay] = []  // TODO: Parse from backend when available
+        var collectedMeals: [MealPlanDay] = []
         var collectedGrocery: GroceryList?
         var collectedMissingGrocery: GroceryList?
+        var collectedPlan: StructuredMealPlan?
         var planText = ""
-        var hasCompleted = false  // Prevent double-completion
+        var hasCompleted = false
 
         sseClient.postStream(path: "/v1/assist/stream", body: request, jwt: jwt) { event in
             Task { @MainActor in
@@ -277,43 +280,19 @@ final class AssistClient: ObservableObject {
                     if let text = data["plan_text"] as? String {
                         planText = text
 
-                        // Try to parse structured meal data from meta
                         if let meta = data["meta"] as? [String: Any] {
-                            // Parse regular grocery list - handle both [String] and [Any] arrays
-                            if let groceryData = meta["grocery"] as? [String: Any],
-                               let aislesRaw = groceryData["aisles"] as? [String: Any] {
-                                var aisles: [String: [String]] = [:]
-                                for (aisle, items) in aislesRaw {
-                                    if let stringItems = items as? [String] {
-                                        aisles[aisle] = stringItems
-                                    } else if let anyItems = items as? [Any] {
-                                        aisles[aisle] = anyItems.compactMap { $0 as? String }
-                                    }
-                                }
-                                if !aisles.isEmpty {
-                                    collectedGrocery = GroceryList(aisles: aisles)
-                                }
-                            }
-
-                            // Parse pantry-filtered grocery list
-                            if let missingGroceryData = meta["missing_grocery"] as? [String: Any],
-                               let aislesRaw = missingGroceryData["aisles"] as? [String: Any] {
-                                var aisles: [String: [String]] = [:]
-                                for (aisle, items) in aislesRaw {
-                                    if let stringItems = items as? [String] {
-                                        aisles[aisle] = stringItems
-                                    } else if let anyItems = items as? [Any] {
-                                        aisles[aisle] = anyItems.compactMap { $0 as? String }
-                                    }
-                                }
-                                if !aisles.isEmpty {
-                                    collectedMissingGrocery = GroceryList(aisles: aisles)
-                                }
+                            do {
+                                let metaData = try JSONSerialization.data(withJSONObject: meta)
+                                let response = try JSONDecoder().decode(MealPlanResponse.self, from: metaData)
+                                collectedMeals = response.days
+                                collectedGrocery = response.grocery
+                                collectedMissingGrocery = response.missingGrocery
+                                collectedPlan = response.mealPlan
+                            } catch {
+                                hasCompleted = true
+                                completion(.failure(error))
                             }
                         }
-
-                        // TODO: Parse meals from meta if backend provides structured meal data
-                        // For now, we'll rely on planText only
                     }
                 case .refusal(let message):
                     hasCompleted = true
@@ -329,8 +308,13 @@ final class AssistClient: ObservableObject {
                     completion(.failure(NSError(domain: "AssistClient", code: 401, userInfo: [NSLocalizedDescriptionKey: "Authentication failed"])))
                 case .done(_):
                     hasCompleted = true
+                    guard !planText.isEmpty else {
+                        completion(.failure(NSError(domain: "AssistClient", code: 502,
+                            userInfo: [NSLocalizedDescriptionKey: "The meal plan did not finish. Please try again."])))
+                        return
+                    }
                     // Stream complete, return results
-                    completion(.success((planText: planText, meals: collectedMeals, grocery: collectedGrocery, missingGrocery: collectedMissingGrocery)))
+                    completion(.success((planText: planText, meals: collectedMeals, grocery: collectedGrocery, missingGrocery: collectedMissingGrocery, mealPlan: collectedPlan)))
                 default:
                     break
                 }

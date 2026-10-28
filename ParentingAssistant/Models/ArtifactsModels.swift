@@ -38,3 +38,11 @@ struct ArtifactCreateRequest: Codable {
         case payload
     }
 }
+
+extension Artifact {
+    var structuredMealPlan: StructuredMealPlan? {
+        guard let value = payload["meal_plan"],
+              let data = try? JSONEncoder().encode(value) else { return nil }
+        return try? JSONDecoder().decode(StructuredMealPlan.self, from: data)
+    }
+}

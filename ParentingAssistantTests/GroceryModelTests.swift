@@ -1,5 +1,9 @@
 import XCTest
+#if canImport(ZiaModels)
+@testable import ZiaModels
+#else
 @testable import ParentingAssistant
+#endif
 
 final class GroceryModelTests: XCTestCase {
 
@@ -31,7 +35,7 @@ final class GroceryModelTests: XCTestCase {
 
     func testGrocerySessionItemIdentity() {
         let item = GrocerySessionItem(name: "Eggs", aisle: "Dairy")
-        XCTAssertEqual(item.id, "Eggs") // id is the name
+        XCTAssertEqual(item.id, "Eggs|")
     }
 
     func testGrocerySessionDecodingFromJSON() throws {

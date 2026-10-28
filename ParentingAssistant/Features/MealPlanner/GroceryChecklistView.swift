@@ -3,6 +3,7 @@ import SwiftUI
 /// Interactive grocery checklist view for shopping (Step 43)
 struct GroceryChecklistView: View {
     @StateObject private var sessionClient = GrocerySessionClient()
+    @State private var updatingItems: Set<String> = []
     @State private var session: GrocerySession?
     @State private var showCompletionSheet = false
     @State private var showAbandonAlert = false
@@ -12,11 +13,13 @@ struct GroceryChecklistView: View {
 
     let initialItems: [GrocerySessionItem]
     let artifactId: Int?
+    let usePantry: Bool
     let onComplete: () -> Void
 
-    init(items: [GrocerySessionItem], artifactId: Int? = nil, onComplete: @escaping () -> Void = {}) {
+    init(items: [GrocerySessionItem], artifactId: Int? = nil, usePantry: Bool = false, onComplete: @escaping () -> Void = {}) {
         self.initialItems = items
         self.artifactId = artifactId
+        self.usePantry = usePantry
         self.onComplete = onComplete
     }
 
@@ -53,16 +56,17 @@ struct GroceryChecklistView: View {
                     LazyVStack(spacing: DS.Spacing.md, pinnedViews: .sectionHeaders) {
                         ForEach(sortedAisles, id: \.self) { aisle in
                             Section {
-                                ForEach(session.items.filter { $0.aisle == aisle }, id: \.name) { item in
+                                ForEach(session.items.filter { $0.aisle == aisle }, id: \.id) { item in
                                     GroceryItemRow(
                                         item: item,
                                         onCheck: { checked in
-                                            checkItem(item.name, checked: checked)
+                                            checkItem(item, checked: checked)
                                         },
                                         onSkip: {
-                                            skipItem(item.name)
+                                            skipItem(item)
                                         }
                                     )
+                                    .disabled(updatingItems.contains(item.id))
                                 }
                             } header: {
                                 aisleHeader(aisle)
@@ -249,55 +253,53 @@ struct GroceryChecklistView: View {
             session = try await sessionClient.startSession(
                 items: initialItems,
                 artifactId: artifactId,
-                autoAddToPantry: true
+                autoAddToPantry: true,
+                usePantry: usePantry
             )
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    private func checkItem(_ name: String, checked: Bool) {
-        guard let sessionId = session?.id else { return }
+    private func checkItem(_ item: GrocerySessionItem, checked: Bool) {
+        updateItem(item, checked: checked)
+    }
 
-        // Optimistic update
-        if let index = session?.items.firstIndex(where: { $0.name == name }) {
-            session?.items[index].checked = checked
-            session?.items[index].skipped = false
-            session?.itemsChecked += checked ? 1 : -1
-        }
+    private func skipItem(_ item: GrocerySessionItem) {
+        updateItem(item, checked: nil)
+    }
 
-        // Sync with server (fire and forget)
+    private func updateItem(_ item: GrocerySessionItem, checked: Bool?) {
+        guard let sessionId = session?.id, !updatingItems.contains(item.id),
+              let index = session?.items.firstIndex(where: { $0.id == item.id }) else { return }
+        let previous = session?.items[index]
+        updatingItems.insert(item.id)
+        session?.items[index].checked = checked ?? false
+        session?.items[index].skipped = checked == nil
+        recountItems()
         Task {
+            defer { updatingItems.remove(item.id) }
             do {
-                try await sessionClient.checkItem(sessionId: sessionId, itemName: name, checked: checked)
-            } catch {
-                // Revert on failure
-                if let index = session?.items.firstIndex(where: { $0.name == name }) {
-                    session?.items[index].checked = !checked
-                    session?.itemsChecked += checked ? -1 : 1
+                if let checked {
+                    try await sessionClient.checkItem(sessionId: sessionId, itemName: item.name,
+                                                      unit: item.unit, checked: checked)
+                } else {
+                    try await sessionClient.skipItem(sessionId: sessionId, itemName: item.name, unit: item.unit)
                 }
-                errorMessage = "Failed to update item"
+            } catch {
+                if let previous,
+                   let current = session?.items.firstIndex(where: { $0.id == item.id }) {
+                    session?.items[current] = previous
+                    recountItems()
+                }
+                errorMessage = "Failed to update item. Please try again."
             }
         }
     }
 
-    private func skipItem(_ name: String) {
-        guard let sessionId = session?.id else { return }
-
-        // Optimistic update
-        if let index = session?.items.firstIndex(where: { $0.name == name }) {
-            let wasChecked = session?.items[index].checked ?? false
-            session?.items[index].skipped = true
-            session?.items[index].checked = false
-            if wasChecked {
-                session?.itemsChecked -= 1
-            }
-        }
-
-        // Sync with server
-        Task {
-            try? await sessionClient.skipItem(sessionId: sessionId, itemName: name)
-        }
+    private func recountItems() {
+        let count = session?.items.filter { $0.checked }.count ?? 0
+        session?.itemsChecked = count
     }
 
     private func completeSession() {
@@ -357,7 +359,7 @@ struct GroceryItemRow: View {
                     .foregroundColor(itemTextColor)
                     .strikethrough(item.checked || item.skipped)
 
-                if item.quantity > 1 || !item.unit.isEmpty {
+                if item.quantity != 1 || !item.unit.isEmpty {
                     Text(quantityText)
                         .font(DS.Typography.caption.font)
                         .foregroundColor(DS.Colors.textTertiary)
@@ -409,11 +411,9 @@ struct GroceryItemRow: View {
     }
 
     private var quantityText: String {
-        if item.unit.isEmpty {
-            return "x\(item.quantity)"
-        } else {
-            return "\(item.quantity) \(item.unit)"
-        }
+        guard let quantity = item.quantity else { return "Check quantity" }
+        let number = quantity.formatted(.number.precision(.fractionLength(0...3)))
+        return item.unit.isEmpty ? "x\(number)" : "\(number) \(item.unit)"
     }
 }
 

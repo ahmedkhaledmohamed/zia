@@ -38,6 +38,7 @@ final class GrocerySessionClient: ObservableObject {
         items: [GrocerySessionItem],
         artifactId: Int? = nil,
         autoAddToPantry: Bool = true,
+        usePantry: Bool = false,
         storeName: String? = nil
     ) async throws -> GrocerySession {
         guard let jwt = jwt else {
@@ -59,10 +60,11 @@ final class GrocerySessionClient: ObservableObject {
             "items": items.map { [
                 "name": $0.name,
                 "aisle": $0.aisle,
-                "quantity": $0.quantity,
+                "quantity": $0.quantity.map { $0 as Any } ?? NSNull(),
                 "unit": $0.unit
             ]},
-            "auto_add_to_pantry": autoAddToPantry
+            "auto_add_to_pantry": autoAddToPantry,
+            "use_pantry": usePantry
         ]
         if let artifactId = artifactId {
             body["artifact_id"] = artifactId
@@ -89,39 +91,22 @@ final class GrocerySessionClient: ObservableObject {
         }
         #endif
 
-        // Check for "active session exists" error FIRST (backend returns 200 for this)
+        // A different trip may contain checked items or belong to a partner.
+        // Starting a plan must never silently discard that progress.
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let error = json["error"] as? String,
-           error == "active_session_exists",
-           let activeSessionData = json["active_session"] as? [String: Any],
-           let sessionId = activeSessionData["id"] as? Int {
-            // Abandon the old session
-            #if DEBUG
-            print("[GrocerySessionClient] >>> Found existing session \(sessionId), abandoning it...")
-            #endif
-            do {
-                try await abandonSession(sessionId: sessionId)
-                #if DEBUG
-                print("[GrocerySessionClient] >>> Abandon succeeded, retrying...")
-                #endif
-            } catch {
-                #if DEBUG
-                print("[GrocerySessionClient] >>> Abandon failed: \(error)")
-                #endif
-                throw error
-            }
-            // Retry starting a new session
-            #if DEBUG
-            print("[GrocerySessionClient] >>> Creating new session with \(items.count) items...")
-            #endif
-            return try await startSession(items: items, artifactId: artifactId, autoAddToPantry: autoAddToPantry, storeName: storeName)
+           json["error"] as? String == "active_session_exists" {
+            throw NSError(domain: "GrocerySessionClient", code: 409,
+                          userInfo: [NSLocalizedDescriptionKey:
+                            "Finish your current shopping trip before starting another. You can reopen it from Home."])
         }
 
         guard let httpResponse = response as? HTTPURLResponse,
               httpResponse.statusCode == 200 else {
             let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let message = body?["detail"] as? String ?? "Failed to start session (HTTP \(statusCode))"
             throw NSError(domain: "GrocerySessionClient", code: statusCode,
-                         userInfo: [NSLocalizedDescriptionKey: "Failed to start session (HTTP \(statusCode))"])
+                          userInfo: [NSLocalizedDescriptionKey: message])
         }
 
         do {
@@ -171,7 +156,7 @@ final class GrocerySessionClient: ObservableObject {
     // MARK: - Check Item
 
     /// Check or uncheck a grocery item
-    func checkItem(sessionId: Int, itemName: String, checked: Bool = true) async throws {
+    func checkItem(sessionId: Int, itemName: String, unit: String? = nil, checked: Bool = true) async throws {
         guard let jwt = jwt else { return }
 
         let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/\(sessionId)/check")
@@ -180,7 +165,8 @@ final class GrocerySessionClient: ObservableObject {
         request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let body: [String: Any] = ["item_name": itemName, "checked": checked]
+        var body: [String: Any] = ["item_name": itemName, "checked": checked]
+        if let unit { body["unit"] = unit }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -198,7 +184,7 @@ final class GrocerySessionClient: ObservableObject {
         }
 
         // Update item in local list
-        if let index = activeSession?.items.firstIndex(where: { $0.name.lowercased() == itemName.lowercased() }) {
+        if let index = activeSession?.items.firstIndex(where: { $0.name.lowercased() == itemName.lowercased() && (unit == nil || $0.unit == unit) }) {
             activeSession?.items[index].checked = checked
             activeSession?.items[index].skipped = false
         }
@@ -207,7 +193,7 @@ final class GrocerySessionClient: ObservableObject {
     // MARK: - Skip Item
 
     /// Mark an item as skipped (not available / decided not to buy)
-    func skipItem(sessionId: Int, itemName: String) async throws {
+    func skipItem(sessionId: Int, itemName: String, unit: String? = nil) async throws {
         guard let jwt = jwt else { return }
 
         let url = AppConfig.baseURL.appendingPathComponent("/v1/grocery-sessions/\(sessionId)/skip")
@@ -216,7 +202,8 @@ final class GrocerySessionClient: ObservableObject {
         request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let body: [String: Any] = ["item_name": itemName]
+        var body: [String: Any] = ["item_name": itemName]
+        if let unit { body["unit"] = unit }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (_, response) = try await URLSession.shared.data(for: request)
@@ -228,7 +215,7 @@ final class GrocerySessionClient: ObservableObject {
         }
 
         // Update local state
-        if let index = activeSession?.items.firstIndex(where: { $0.name.lowercased() == itemName.lowercased() }) {
+        if let index = activeSession?.items.firstIndex(where: { $0.name.lowercased() == itemName.lowercased() && (unit == nil || $0.unit == unit) }) {
             activeSession?.items[index].skipped = true
             activeSession?.items[index].checked = false
         }

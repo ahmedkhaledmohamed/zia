@@ -241,6 +241,7 @@ struct ArtifactDetailView: View {
     @State private var isAddingToCalendar = false
     @State private var errorMessage: String?
     @State private var successMessage: String?
+    @State private var showShopping = false
 
     var body: some View {
         ScrollView {
@@ -321,6 +322,12 @@ struct ArtifactDetailView: View {
                         .padding(DS.Spacing.md)
                         .background(DS.Colors.surface)
                         .cornerRadius(DS.Radius.md)
+                }
+
+                if let plan = artifact.structuredMealPlan, !plan.groceries.isEmpty {
+                    DSButton("Start Shopping", icon: "cart.fill", style: .primary) {
+                        showShopping = true
+                    }
                 }
 
                 // Show grocery list if meal plan
@@ -548,6 +555,12 @@ struct ArtifactDetailView: View {
         .background(DS.Colors.background)
         .navigationTitle(artifact.title)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showShopping) {
+            if let plan = artifact.structuredMealPlan {
+                GroceryChecklistView(items: plan.groceryList.sessionItems, artifactId: artifact.id,
+                                     onComplete: { showShopping = false })
+            }
+        }
         .onAppear {
             calendarManager.checkAuthorizationStatus()
         }

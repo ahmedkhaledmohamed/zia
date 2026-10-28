@@ -28,11 +28,14 @@ struct MealPlannerView: View {
     // Dynamic meal data from backend
     @State private var meals: [MealPlanDay] = []
     @State private var planText: String = ""
+    @State private var savedArtifactId: Int?
+    @State private var structuredPlan: StructuredMealPlan?
     @State private var groceryList: GroceryList?
     @State private var missingGroceryList: GroceryList?  // Pantry-filtered list
 
     // User inputs for meal generation - presets
     @State private var selectedDays: Int = 5
+    @State private var selectedServings = 4
     @State private var selectedEffort: String = "balanced"
     @State private var selectedCuisine: String = "mixed"
     @State private var usePantry = true  // Use pantry by default
@@ -88,6 +91,8 @@ struct MealPlannerView: View {
                                 options: daysOptions,
                                 selection: $selectedDays
                             )
+
+                            Stepper("Servings per dinner: \(selectedServings)", value: $selectedServings, in: 1...24)
 
                             PresetChipGroup(
                                 label: "Effort Level",
@@ -290,7 +295,7 @@ struct MealPlannerView: View {
                             ) {
                                 regenerateMeals()
                             }
-                            .disabled(isGenerating)
+                            .disabled(isGenerating || isSaving)
                         }
 
                         // Show grocery list buttons only if we have grocery data
@@ -305,23 +310,12 @@ struct MealPlannerView: View {
                                 }
 
                                 DSButton(
-                                    "Start Shopping",
-                                    icon: "cart.fill",
-                                    style: .primary
+                                    structuredPlan != nil && savedArtifactId == nil ? "Save & Shop" : "Start Shopping",
+                                    icon: "cart.fill", style: .primary
                                 ) {
-                                    // Debug: Print grocery list contents
-                                    print("[MealPlannerView] groceryList aisles: \(grocery.aisles)")
-                                    if let missing = missingGroceryList {
-                                        print("[MealPlannerView] missingGroceryList aisles: \(missing.aisles)")
-                                    }
-                                    print("[MealPlannerView] usePantry: \(usePantry)")
-
-                                    // Convert grocery list to session items
-                                    let sourceList = usePantry && missingGroceryList != nil ? missingGroceryList! : grocery
-                                    let items = convertToSessionItems(sourceList)
-                                    print("[MealPlannerView] Converted to \(items.count) items, setting state...")
-                                    groceryChecklistItems = items
+                                    startShopping(grocery)
                                 }
+                                .disabled(isSaving || isGenerating)
                             }
                         }
 
@@ -395,7 +389,8 @@ struct MealPlannerView: View {
                 NavigationStack {
                     GroceryChecklistView(
                         items: items,
-                        artifactId: nil,
+                        artifactId: structuredPlan == nil ? nil : savedArtifactId,
+                        usePantry: usePantry,
                         onComplete: {
                             groceryChecklistItems = nil
                         }
@@ -418,8 +413,9 @@ struct MealPlannerView: View {
     }
 
     private func regenerateMeals() {
-        guard !isGenerating else { return }
+        guard !isGenerating && !isSaving else { return }
 
+        savedArtifactId = nil
         isGenerating = true
         statusMessage = ""
         streamingText = ""  // Reset streaming text
@@ -457,6 +453,8 @@ struct MealPlannerView: View {
         // Call MealPlanner agent via AssistClient
         assistClient.generateMealPlan(
             goal: goal,
+            days: selectedDays,
+            servings: selectedServings,
             onProgress: { progress in
                 // Accumulate streaming tokens for real-time display
                 streamingText += progress
@@ -472,6 +470,7 @@ struct MealPlannerView: View {
                     // Update UI with meal plan data
                     planText = data.planText
                     meals = data.meals
+                    structuredPlan = data.mealPlan
                     groceryList = data.grocery
                     missingGroceryList = data.missingGrocery
                     errorMessage = nil
@@ -480,6 +479,7 @@ struct MealPlannerView: View {
                     // Show error message
                     errorMessage = "Could not generate meal plan: \(error.localizedDescription)"
                     meals = []
+                    structuredPlan = nil
                     groceryList = nil
                     missingGroceryList = nil
                 }
@@ -488,41 +488,12 @@ struct MealPlannerView: View {
     }
 
     private func saveCurrentMealPlan() {
-        guard !planText.isEmpty else { return }
+        guard !planText.isEmpty && !isSaving && !isGenerating else { return }
         Analytics.capture("meal_plan_saved")
 
         isSaving = true
         errorMessage = nil
         saveSuccessMessage = nil
-
-        // Build payload with plan text and structured data
-        var payload: [String: AnyCodable] = [:]
-        payload["plan_text"] = AnyCodable(planText)
-
-        // Add grocery list if available
-        if let grocery = groceryList {
-            var groceryDict: [String: AnyCodable] = [:]
-            var aislesDict: [String: AnyCodable] = [:]
-            for (aisle, items) in grocery.aisles {
-                aislesDict[aisle] = AnyCodable(items.map { AnyCodable($0) })
-            }
-            groceryDict["aisles"] = AnyCodable(aislesDict)
-            payload["grocery"] = AnyCodable(groceryDict)
-        }
-
-        // Add meals if available
-        if !meals.isEmpty {
-            let mealsArray = meals.map { meal -> [String: AnyCodable] in
-                var mealDict: [String: AnyCodable] = [:]
-                mealDict["title"] = AnyCodable(meal.title)
-                mealDict["description"] = AnyCodable(meal.description)
-                if let meta = meal.metadata {
-                    mealDict["metadata"] = AnyCodable(meta)
-                }
-                return mealDict
-            }
-            payload["meals"] = AnyCodable(mealsArray.map { AnyCodable($0) })
-        }
 
         // Generate title with date
         let formatter = DateFormatter()
@@ -531,11 +502,7 @@ struct MealPlannerView: View {
 
         Task {
             do {
-                _ = try await artifactsClient.saveArtifact(
-                    type: .mealPlan,
-                    title: title,
-                    payload: payload
-                )
+                _ = try await persistCurrentPlan()
                 isSaving = false
                 saveSuccessMessage = "Meal plan saved successfully!"
 
@@ -576,6 +543,45 @@ struct MealPlannerView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save meal plan: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func persistCurrentPlan() async throws -> Int {
+        if let savedArtifactId { return savedArtifactId }
+        let payload: [String: AnyCodable]
+        if let structuredPlan {
+            payload = try structuredPlan.artifactPayload(planText: planText)
+        } else {
+            var legacy = ["plan_text": AnyCodable(planText)]
+            if let groceryList {
+                legacy["grocery"] = try JSONDecoder().decode(
+                    AnyCodable.self, from: JSONEncoder().encode(groceryList)
+                )
+            }
+            payload = legacy
+        }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        let saved = try await artifactsClient.saveArtifact(
+            type: .mealPlan, title: "Meal Plan - \(formatter.string(from: Date()))", payload: payload
+        )
+        savedArtifactId = saved.id
+        return saved.id
+    }
+
+    private func startShopping(_ grocery: GroceryList) {
+        guard !isSaving && !isGenerating else { return }
+        isSaving = true
+        errorMessage = nil
+        Task {
+            defer { isSaving = false }
+            do {
+                if structuredPlan != nil { _ = try await persistCurrentPlan() }
+                let source = usePantry ? (missingGroceryList ?? grocery) : grocery
+                groceryChecklistItems = convertToSessionItems(source)
+            } catch {
+                errorMessage = "Could not save this plan for shopping: \(error.localizedDescription)"
             }
         }
     }
@@ -718,19 +724,9 @@ struct MealPlannerView: View {
 
     /// Convert GroceryList to session items for interactive checklist
     private func convertToSessionItems(_ grocery: GroceryList) -> [GrocerySessionItem] {
-        var items: [GrocerySessionItem] = []
-        for (aisle, itemNames) in grocery.aisles {
-            for name in itemNames {
-                items.append(GrocerySessionItem(
-                    name: name,
-                    aisle: aisle.capitalized,
-                    quantity: 1,
-                    unit: ""
-                ))
-            }
-        }
-        return items
+        grocery.sessionItems
     }
+
 }
 
 // MARK: - Grocery List Sheet

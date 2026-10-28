@@ -111,7 +111,7 @@ struct PantryView: View {
                             .foregroundColor(DS.Colors.textPrimary)
 
                         if let quantity = item.quantity, let unit = item.unit {
-                            Text("\(Int(quantity)) \(unit)")
+                            Text("\(quantity.formatted()) \(unit)")
                                 .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         } else if let unit = item.unit {
@@ -299,7 +299,7 @@ private struct EditItemForm: View {
         }
         .onAppear {
             name = item.name
-            quantity = item.quantity != nil ? String(Int(item.quantity!)) : ""
+            quantity = item.quantity.map { String($0) } ?? ""
             unit = item.unit ?? ""
         }
     }

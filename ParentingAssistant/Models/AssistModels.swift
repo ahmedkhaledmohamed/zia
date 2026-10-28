@@ -49,31 +49,6 @@ struct QuotaExceededData: Codable {
 
 // MARK: - Structured Response Models
 
-/// Meal plan response from MealPlanner agent
-/// Parsed from meta field in final event
-struct MealPlanResponse: Codable {
-    let days: [MealPlanDay]
-    let grocery: GroceryList?
-    let missingGrocery: GroceryList?  // Pantry-filtered grocery list
-
-    enum CodingKeys: String, CodingKey {
-        case days
-        case grocery
-        case missingGrocery = "missing_grocery"
-    }
-}
-
-struct MealPlanDay: Codable, Identifiable {
-    var id: String { title }
-    let title: String
-    let description: String
-    let metadata: String?
-}
-
-struct GroceryList: Codable {
-    let aisles: [String: [String]]
-}
-
 // Note: RoutineStep and RoutineResponse are defined in RoutinesModels.swift
 
 // MARK: - Agent Mode Constants
