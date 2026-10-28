@@ -77,21 +77,22 @@ class TestPaywallConfig:
         assert "features" in data
         assert len(data["features"]) > 0
         assert "tiers" in data
-        assert "plus" in data["tiers"]
-        assert "pro" in data["tiers"]
+        assert data["tiers"] == {}
+        assert data["purchases_enabled"] is False
+        assert data["all_features_included"] is True
 
     def test_config_contains_legal_urls(self):
         resp = client.get("/v1/subscription/config")
         data = resp.json()
         assert "terms_url" in data and data["terms_url"].startswith("http")
         assert "privacy_url" in data and data["privacy_url"].startswith("http")
-        assert "apple_disclosure" in data and len(data["apple_disclosure"]) > 50
+        assert data["apple_disclosure"] == ""
 
     def test_config_contains_display_fields(self):
         resp = client.get("/v1/subscription/config")
         data = resp.json()
-        assert data["default_plan"] == "annual"
-        assert data["default_tier"] == "plus"
+        assert data["default_plan"] == ""
+        assert data["default_tier"] == "free"
         assert "headline" in data
         assert "subheadline" in data
         assert "cta_text" in data
@@ -222,7 +223,7 @@ class TestPreflight:
             assert resp.status_code == 200
             data = resp.json()
             assert data["tier"] == "free"
-            assert data["is_premium"] is False
+            assert data["is_premium"] is True
             assert "ai_plans" in data["quotas"]
             assert "chat_messages" in data["quotas"]
             assert "saved_artifacts" in data["quotas"]

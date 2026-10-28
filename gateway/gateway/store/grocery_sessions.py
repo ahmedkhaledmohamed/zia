@@ -138,6 +138,7 @@ def check_item(
     user_id: int,
     item_name: str,
     checked: bool = True,
+    unit: str | None = None,
 ) -> Dict[str, Any]:
     """
     Check or uncheck a grocery item.
@@ -152,13 +153,18 @@ def check_item(
         return {"error": "Session is not in progress"}
 
     items = session["items"]
+    matches = [item for item in items if item["name"].lower() == item_name.lower()
+               and (unit is None or item.get("unit", "") == unit)]
+    if len(matches) != 1:
+        return {"error": "Item not found or ambiguous; specify its unit."}
+
     now = datetime.now(timezone.utc).isoformat()
     items_checked = 0
 
     # Find and update the item
     item_found = False
     for item in items:
-        if item["name"].lower() == item_name.lower():
+        if item is matches[0]:
             item["checked"] = checked
             item["checked_at"] = now if checked else None
             item["skipped"] = False  # Unmark skipped if checking
@@ -194,6 +200,7 @@ def skip_item(
     session_id: int,
     user_id: int,
     item_name: str,
+    unit: str | None = None,
 ) -> Dict[str, Any]:
     """
     Mark an item as skipped (not available / decided not to buy).
@@ -206,10 +213,15 @@ def skip_item(
         return {"error": "Session is not in progress"}
 
     items = session["items"]
+    matches = [item for item in items if item["name"].lower() == item_name.lower()
+               and (unit is None or item.get("unit", "") == unit)]
+    if len(matches) != 1:
+        return {"error": "Item not found or ambiguous; specify its unit."}
+
     item_found = False
 
     for item in items:
-        if item["name"].lower() == item_name.lower():
+        if item is matches[0]:
             item["skipped"] = True
             item["checked"] = False
             item["checked_at"] = None
@@ -325,13 +337,17 @@ def _add_items_to_pantry(user_id: int, items: List[Dict[str, Any]]) -> List[str]
 
     for item in items:
         item_name = item["name"].lower().strip()
-        quantity = item.get("quantity", 1)
+        quantity = item.get("quantity")
+        if quantity is None:
+            continue  # A checked item with unknown amount cannot update inventory.
         unit = item.get("unit", "")
 
         # Check if item already exists in pantry
         found = False
         for pantry_item in pantry_items:
-            if pantry_item.get("name", "").lower() == item_name:
+            if (pantry_item.get("name", "").lower() == item_name
+                    and pantry_item.get("unit", "") == unit
+                    and isinstance(pantry_item.get("quantity"), (int, float))):
                 # Increment quantity
                 pantry_item["quantity"] = pantry_item.get("quantity", 0) + quantity
                 found = True

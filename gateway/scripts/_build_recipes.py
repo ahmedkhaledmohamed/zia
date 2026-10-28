@@ -10,7 +10,47 @@ RECIPES = []
 def slug(title):
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
 
+# Specific methods for existing plant-based recipes. These are project-authored
+# instructions, not kitchen-tested or externally certified recipes.
+SPECIFIC_INSTRUCTIONS = {
+    "Turkish Lentil Soup": [
+        "Rinse the red lentils and drain them. Reserve a little of the measured vegetable broth.",
+        "Warm the olive oil in a large pot over medium heat. Soften the onion and carrots for 5 minutes, stirring. Add garlic, cumin and turmeric and stir for 1 minute.",
+        "Add lentils and the remaining broth. Bring to a boil, then cover loosely and simmer for 20-25 minutes, stirring occasionally, until lentils and carrots are soft.",
+        "Remove from heat. Blend carefully with an immersion blender if a smooth soup is wanted; otherwise leave it chunky. Use the reserved broth to loosen the soup if needed.",
+        "Finish with lemon juice and mint to taste. Check the temperature before serving to children.",
+    ],
+    "Moroccan Chickpea Stew": [
+        "Drain and rinse the chickpeas. Peel and cut the sweet potato into small, even cubes. Mince the garlic.",
+        "In a covered pot, soften the onion and garlic over medium heat with a little of the measured vegetable broth for 5 minutes. Stir occasionally so they do not stick.",
+        "Add cumin, cinnamon and turmeric, followed by tomatoes, sweet potato and the remaining broth. Bring to a simmer and cook, partly covered, for 20 minutes.",
+        "Add chickpeas and simmer for 10 minutes or until the sweet potato is tender throughout. Stir occasionally and lower the heat if the stew catches on the bottom.",
+        "Prepare couscous according to its package directions. Serve the stew with couscous and cilantro; check serving temperatures for children.",
+    ],
+    "Vegetable Stir-Fry with Tofu": [
+        "Press the tofu and cut it into bite-sized cubes. Cut the mixed vegetables into similarly sized pieces. Prepare rice according to its package directions.",
+        "Whisk soy sauce, sesame oil and cornstarch together. If necessary, loosen with a splash of water so the mixture pours.",
+        "Heat vegetable oil in a large skillet over medium-high heat. Cook tofu for 8-10 minutes, turning gently, until the surfaces are golden. Transfer tofu to a plate.",
+        "Add vegetables, garlic and ginger to the skillet. Stir-fry for 5-8 minutes until vegetables are cooked to your preferred tenderness.",
+        "Return tofu to the skillet. Stir the sauce again, add it and toss for 1-2 minutes until it thickens and everything is hot. Serve with rice.",
+    ],
+    "Lentil Dal": [
+        "Rinse and drain the red lentils. Put onion, garlic and ginger in a pot with a little of the measured vegetable broth. Cover and soften over medium heat for 5 minutes.",
+        "Stir in turmeric, cumin and garam masala. Add lentils, coconut milk and the remaining broth. Bring to a gentle boil.",
+        "Reduce heat and simmer, partly covered, for 20-30 minutes until lentils are soft. Stir frequently. If liquid is absorbed before the lentils soften, add water a little at a time.",
+        "Prepare rice according to its package directions. Serve the dal with rice and cilantro, checking serving temperatures for children.",
+    ],
+    "Coconut Chickpea Curry": [
+        "Drain and rinse chickpeas. Finely dice the onion and mince the garlic. Prepare rice according to its package directions.",
+        "Put onion, garlic and a little of the canned tomato liquid in a covered saucepan. Soften over medium heat for 5-7 minutes, stirring so it does not stick.",
+        "Add curry powder, turmeric and garam masala. Stir in the rest of the tomatoes, coconut milk and chickpeas.",
+        "Simmer gently, uncovered, for 15-20 minutes, stirring occasionally, until onion is tender and the sauce thickens. Lower the heat if the sauce starts to stick.",
+        "Serve with rice and cilantro. Let portions cool to a suitable serving temperature for children.",
+    ],
+}
+
 def add(title, ingredients, instructions, cuisine, prep, cook, servings, tags, dietary, difficulty, desc):
+    instructions = SPECIFIC_INSTRUCTIONS.get(title, instructions)
     RECIPES.append({
         "id": f"exp-{slug(title)}",
         "title": title,
@@ -243,6 +283,15 @@ for r in RECIPES:
 import os
 out = os.path.join(os.path.dirname(__file__), "..", "gateway", "data", "recipes_expanded.json")
 os.makedirs(os.path.dirname(out), exist_ok=True)
+# Other ingestion work can extend the seed collection. Rebuilding the base
+# recipes must not remove those additional records.
+if os.path.exists(out):
+    with open(out) as existing_file:
+        for existing in json.load(existing_file):
+            key = existing["title"].lower().strip()
+            if key not in seen:
+                seen.add(key)
+                unique.append(existing)
 with open(out, "w") as f:
     json.dump(unique, f, indent=2, ensure_ascii=False)
 print(f"Generated {len(unique)} recipes -> {out}")

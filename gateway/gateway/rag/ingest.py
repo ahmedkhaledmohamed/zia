@@ -227,7 +227,7 @@ def ingest_recipes_json(conn, json_path: str) -> int:
 
         # Include optional expanded fields in metadata
         for field in ("cuisine", "description", "prep_time", "cook_time",
-                      "servings", "dietary_notes", "difficulty"):
+                      "servings", "instructions", "dietary_notes", "difficulty"):
             if field in recipe:
                 meta[field] = recipe[field]
 

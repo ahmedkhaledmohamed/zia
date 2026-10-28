@@ -1,6 +1,7 @@
 """Shared test fixtures for gateway tests."""
 import os
 import sys
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -32,6 +33,7 @@ sys.modules["gateway.db.session"] = _session_mod
 
 # Also stub gateway.db so its __init__ doesn't re-import session.
 _db_mod = _types.ModuleType("gateway.db")
+_db_mod.__path__ = [str(Path(__file__).parents[1] / "gateway" / "db")]
 _db_mod.SessionLocal = _session_mod.SessionLocal
 _db_mod.engine = _session_mod.engine
 _db_mod.Base = MagicMock()

@@ -33,59 +33,26 @@ def get_db():
 
 # --- Paywall Configuration (server-driven) ---
 
-# Feature list shown on the paywall screen (per-tier)
+# All features are included. Retain the response shape for older clients,
+# but expose no purchase products or obsolete paid feature comparisons.
 PAYWALL_FEATURES = [
-    {"icon": "fork.knife", "title": "Meal plans per week", "free": "5", "plus": "25", "pro": "Unlimited"},
-    {"icon": "bubble.left.and.bubble.right.fill", "title": "Chat messages per week", "free": "10", "plus": "50", "pro": "Unlimited"},
-    {"icon": "bookmark.fill", "title": "Saved artifacts per week", "free": "5", "plus": "25", "pro": "Unlimited"},
-    {"icon": "paintpalette.fill", "title": "All 8 agents", "free": "3 core", "plus": "All 8", "pro": "All 8"},
-    {"icon": "figure.run", "title": "Routine Run Mode", "free": None, "plus": "check", "pro": "check"},
-    {"icon": "cart.fill", "title": "Grocery Shopping Mode", "free": None, "plus": "check", "pro": "check"},
-    {"icon": "calendar.badge.clock", "title": "Weekly Review", "free": None, "plus": "check", "pro": "check"},
-    {"icon": "lightbulb.fill", "title": "Proactive Suggestions", "free": None, "plus": "check", "pro": "check"},
-    {"icon": "brain.head.profile", "title": "Priority AI (Claude)", "free": None, "plus": None, "pro": "check"},
-    {"icon": "doc.text.fill", "title": "PDF Export", "free": None, "plus": None, "pro": "check"},
-    {"icon": "calendar", "title": "Calendar Sync", "free": None, "plus": None, "pro": "check"},
+    {"icon": "fork.knife", "title": "Meal planning", "free": "Included"},
+    {"icon": "cart.fill", "title": "Grocery shopping", "free": "Included"},
+    {"icon": "figure.run", "title": "Routine Run Mode", "free": "Included"},
+    {"icon": "bubble.left.and.bubble.right.fill", "title": "Family assistance", "free": "Included"},
 ]
-
-# Tier pricing for paywall display
-TIER_PRICING = {
-    "plus": {
-        "monthly_price": "$4.99",
-        "annual_price": "$39.99",
-        "annual_savings": "33%",
-        "product_ids": {"monthly": "zia_plus_monthly", "annual": "zia_plus_annual"},
-    },
-    "pro": {
-        "monthly_price": "$9.99",
-        "annual_price": "$79.99",
-        "annual_savings": "33%",
-        "product_ids": {"monthly": "zia_pro_monthly", "annual": "zia_pro_annual"},
-    },
-    "founder": {
-        "lifetime_price": "$79.99",
-        "product_ids": {"lifetime": "zia_founder_lifetime"},
-    },
-}
+TIER_PRICING = {}
 
 # Legal URLs required by Apple
 TERMS_URL = os.getenv(
     "TERMS_URL",
-    "https://parenting-assistant-platform-39b47.ondigitalocean.app/support"
+    "https://parenting-assistant-api.vercel.app/support"
 )
 PRIVACY_URL = os.getenv(
     "PRIVACY_URL",
-    "https://parenting-assistant-platform-39b47.ondigitalocean.app/privacy"
+    "https://parenting-assistant-api.vercel.app/privacy"
 )
 
-# Apple-required disclosure text
-APPLE_DISCLOSURE = (
-    "Payment will be charged to your Apple ID account at confirmation of purchase. "
-    "Subscription automatically renews unless it is canceled at least 24 hours before "
-    "the end of the current period. Your account will be charged for renewal within "
-    "24 hours prior to the end of the current period. You can manage and cancel your "
-    "subscriptions by going to your account settings on the App Store after purchase."
-)
 
 
 class PaywallFeature(BaseModel):
@@ -110,8 +77,10 @@ class PaywallConfigResponse(BaseModel):
     terms_url: str
     privacy_url: str
     apple_disclosure: str
-    default_plan: str  # "annual" or "monthly"
-    default_tier: str  # "plus" — the recommended tier
+    purchases_enabled: bool = False
+    all_features_included: bool = True
+    default_plan: str
+    default_tier: str
     cta_text: str
     restore_text: str
     headline: str
@@ -153,13 +122,13 @@ async def get_paywall_config():
         tiers={k: TierPricing(**v) for k, v in TIER_PRICING.items()},
         terms_url=TERMS_URL,
         privacy_url=PRIVACY_URL,
-        apple_disclosure=APPLE_DISCLOSURE,
-        default_plan="annual",
-        default_tier="plus",
+        apple_disclosure="",
+        default_plan="",
+        default_tier="free",
         cta_text="Continue",
-        restore_text="Restore Purchases",
-        headline="Unlock Zia",
-        subheadline="All 8 agents, unlimited plans, and more",
+        restore_text="",
+        headline="All Features Included",
+        subheadline="Zia is free to use. No subscription is required.",
     )
 
 

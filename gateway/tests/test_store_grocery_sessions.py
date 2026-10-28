@@ -32,13 +32,14 @@ def _mock_conn_with_returning(returning_value):
     ctx.__exit__ = MagicMock(return_value=False)
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = ctx
+    mock_conn.__enter__.return_value = mock_conn
     return mock_conn
 
 
 class TestCreateGrocerySession:
     """Tests for create_grocery_session."""
 
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     def test_create_session_returns_id(self, mock_conn_fn):
         mock_conn_fn.return_value = _mock_conn_with_returning((42,))
 
@@ -46,7 +47,7 @@ class TestCreateGrocerySession:
 
         assert session_id == 42
 
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     def test_create_session_normalizes_items(self, mock_conn_fn):
         """Items should get checked=False and skipped=False defaults."""
         conn_obj = _mock_conn_with_returning((1,))
@@ -80,7 +81,7 @@ class TestCheckItem:
         }
 
     @patch("gateway.store.grocery_sessions.get_household_user_ids", return_value=[1])
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     @patch("gateway.store.grocery_sessions.get_session")
     def test_check_item_increments_count(self, mock_get, mock_conn_fn, _hh):
         mock_get.return_value = self._session_dict()
@@ -92,7 +93,7 @@ class TestCheckItem:
         assert result["progress_percent"] == 50.0
 
     @patch("gateway.store.grocery_sessions.get_household_user_ids", return_value=[1])
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     @patch("gateway.store.grocery_sessions.get_session")
     def test_uncheck_item(self, mock_get, mock_conn_fn, _hh):
         items = [
@@ -120,7 +121,7 @@ class TestCompleteSession:
 
     @patch("gateway.store.grocery_sessions._add_items_to_pantry", return_value=["Milk"])
     @patch("gateway.store.grocery_sessions.get_household_user_ids", return_value=[1])
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     @patch("gateway.store.grocery_sessions.get_session")
     def test_complete_marks_status(self, mock_get, mock_conn_fn, _hh, _pantry):
         mock_get.return_value = {
@@ -154,7 +155,7 @@ class TestAbandonSession:
     """Tests for abandon_session."""
 
     @patch("gateway.store.grocery_sessions.get_household_user_ids", return_value=[1])
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     def test_abandon_returns_status(self, mock_conn_fn, _hh):
         mock_conn_fn.return_value = _mock_conn_with_returning((3, 5))
 
@@ -165,7 +166,7 @@ class TestAbandonSession:
         assert result["items_total"] == 5
 
     @patch("gateway.store.grocery_sessions.get_household_user_ids", return_value=[1])
-    @patch("gateway.store.grocery_sessions.conn")
+    @patch("gateway.store.grocery_sessions.get_connection")
     def test_abandon_missing_session_returns_error(self, mock_conn_fn, _hh):
         mock_conn_fn.return_value = _mock_conn_with_returning(None)
         # fetchone returns None => row is None
