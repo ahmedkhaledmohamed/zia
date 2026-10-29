@@ -71,12 +71,10 @@ struct RootView: View {
             } else if week.needsFoodReview {
                 NavigationStack {
                     HouseholdContextEditor(task: .meals) {
-                        week.needsFoodReview = false
-                        week.notice = "Household details saved. Review the dinner dates or change again."
-                        Task { await week.refresh() }
+                        week.finishFoodReview(saved: true)
                     }
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { week.needsFoodReview = false } } }
-                }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { week.finishFoodReview() } } }
+                }.interactiveDismissDisabled()
             } else if week.panel != nil || week.pending != nil {
                 MealWeekChangeView().environmentObject(week)
             } else {
@@ -88,7 +86,7 @@ struct RootView: View {
                 }
             }
         })
-        .alert("Week saved", isPresented: Binding(get: { week.notice != nil }, set: { if !$0 { week.notice = nil } })) {
+        .alert("Meal planning update", isPresented: Binding(get: { week.notice != nil }, set: { if !$0 { week.notice = nil } })) {
             Button("OK") { week.notice = nil }
         } message: { Text(week.notice ?? "") }
     }

@@ -10,6 +10,7 @@ final class MealWeekClient: ObservableObject {
     @Published var notice: String?
     @Published var conflict = false
     @Published var needsFoodReview = false
+    private var contextReturnPanel: String?
     @Published var today = MealWeekCalendar.string(Date())
     @Published var timezone = TimeZone.current.identifier
     @Published var current: MealWeekSnapshot?
@@ -252,11 +253,31 @@ final class MealWeekClient: ObservableObject {
     private func foodContextReviewed() async throws -> Bool {
         let profile: UserProfileDTO = try await request("/v1/memory/profile")
         guard profile.contextReviews?["meals"] == true else {
+            if let panel {
+                contextReturnPanel = panel
+            } else if pending?.kind == "assign" {
+                contextReturnPanel = "assign"
+            } else {
+                let operation = pending?.body["operation"]?.value as? String
+                contextReturnPanel = ["replace", "move"].contains(operation ?? "") ? operation : nil
+            }
             if pending?.attempted != true { try storePending(nil) }
-            panel = nil; error = nil; needsFoodReview = true
+            recipes = []; panel = nil; error = nil; needsFoodReview = true
             return false
         }
         return true
+    }
+
+    func finishFoodReview(saved: Bool = false) {
+        let resume = contextReturnPanel
+        contextReturnPanel = nil; needsFoodReview = false; panel = resume
+        if saved {
+            if resume == nil { notice = "Household details saved. Review the dinner dates or change again." }
+            Task {
+                if resume == "replace" { await searchRecipes() }
+                await refresh()
+            }
+        }
     }
 
     func dismissPanel() {
