@@ -1,6 +1,7 @@
 package com.zia.app
 
 import android.os.Bundle
+import com.zia.app.ui.onboarding.householdContextSaveExists
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,10 +30,12 @@ class MainActivity : ComponentActivity() {
             ZiaTheme {
                 val isAuthenticated by appSession.isAuthenticated.collectAsState()
                 val userId by appSession.userId.collectAsState()
-                var showOnboarding by remember { mutableStateOf(!appSession.hasCompletedOnboarding) }
+                fun needsSetup() = !appSession.hasCompletedOnboarding ||
+                    householdContextSaveExists(noBackupFilesDir, userId)
+                var showOnboarding by remember(userId) { mutableStateOf(needsSetup()) }
                 var initialMission by rememberSaveable { mutableStateOf<String?>(null) }
-                LaunchedEffect(isAuthenticated) {
-                    showOnboarding = !appSession.hasCompletedOnboarding
+                LaunchedEffect(isAuthenticated, userId) {
+                    showOnboarding = needsSetup()
                 }
 
                 when {

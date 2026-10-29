@@ -26,6 +26,8 @@ data class MealWeekState(
     val error: String? = null,
     val notice: String? = null,
     val conflict: Boolean = false,
+    val needsFoodReview: Boolean = false,
+    val contextReturnPanel: String? = null,
     val today: String = LocalDate.now().toString(),
     val timezone: String = ZoneId.systemDefault().id,
     val current: MealWeekSnapshot? = null,
@@ -208,6 +210,7 @@ class MealWeekViewModel @Inject constructor(
     }
 
     fun previewAssignment() = task("Couldn't preview these dates. Check the selected dinners and try again.") {
+        if (!foodReviewed()) return@task
         val s = _state.value
         val source = requireNotNull(s.source)
         val existing = api.getMealWeek(s.assignmentStart).week
@@ -234,6 +237,7 @@ class MealWeekViewModel @Inject constructor(
     fun editServings(value: Int) { if (value in 1..24) _state.value = _state.value.copy(editServings = value, recipes = emptyList()) }
 
     fun searchRecipes() = task("Couldn't load recipe alternatives. Retry the search.") {
+        if (!foodReviewed()) return@task
         val s = _state.value
         val result = api.getWeekRecipes(s.editServings, s.recipeQuery)
         val existing = s.editDate?.let { s.editingWeek?.mealOn(it) }
@@ -258,10 +262,37 @@ class MealWeekViewModel @Inject constructor(
     }
 
     private fun previewEdit(body: JsonObject, base: MealWeekSnapshot? = _state.value.editingWeek) = task("Couldn't preview this dinner change. Retry.") {
+        if (!foodReviewed()) return@task
         val week = requireNotNull(base)
         val preview = api.previewWeekEdit(week.artifact.id, body)
         pending(PendingWeekChange("edit", week.artifact.id, body, preview, UUID.randomUUID().toString(), previousWeek = week))
         _state.value = _state.value.copy(panel = null)
+    }
+
+    private suspend fun foodReviewed(): Boolean {
+        val profile = api.getProfile()
+        if (profile.contextReviews?.get("meals") == true) return true
+        val current = _state.value
+        val resume = current.panel ?: when {
+            current.pending?.kind == "assign" -> "assign"
+            current.pending?.request?.get("operation")?.asString == "replace" -> "replace"
+            current.pending?.request?.get("operation")?.asString == "move" -> "move"
+            else -> null
+        }
+        if (current.pending?.attempted != true) pending(null)
+        _state.value = _state.value.copy(panel = null, needsFoodReview = true, contextReturnPanel = resume,
+            recipes = emptyList(), error = null)
+        return false
+    }
+
+    fun dismissFoodReview(saved: Boolean = false) {
+        val resume = _state.value.contextReturnPanel
+        _state.value = _state.value.copy(needsFoodReview = false, panel = resume, contextReturnPanel = null,
+            notice = if (saved) "Household details saved. Review the dinner dates or change again." else _state.value.notice)
+        if (saved) {
+            if (resume == "replace") searchRecipes()
+            refresh()
+        }
     }
 
     fun acknowledgeOverlap(value: Boolean) { _state.value = _state.value.copy(overlapAcknowledged = value) }
@@ -269,10 +300,11 @@ class MealWeekViewModel @Inject constructor(
     fun savePreview() {
         val change = _state.value.pending ?: return
         if (_state.value.working || (change.overlappingWeek != null && !_state.value.overlapAcknowledged && !change.attempted)) return
-        pending(change.copy(attempted = true))
         _state.value = _state.value.copy(working = true, error = null)
         viewModelScope.launch {
             try {
+                if (!change.attempted && !foodReviewed()) { _state.value = _state.value.copy(working = false); return@launch }
+                pending(change.copy(attempted = true))
                 val result = if (change.kind == "assign") api.saveMealWeek(change.commitBody())
                     else api.saveWeekEdit(requireNotNull(change.baseArtifactId), change.commitBody())
                 require(result.artifact.id > 0 && result.artifact.payload.structuredMealPlan() != null)

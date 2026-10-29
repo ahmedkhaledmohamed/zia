@@ -25,9 +25,9 @@ class ProfileRepository @Inject constructor(
         }
     }
 
-    suspend fun updateProfile(patch: ProfilePatch): Result<ProfileResponse> {
+    suspend fun updateProfile(patch: ProfilePatch, jwt: String? = null): Result<ProfileResponse> {
         return try {
-            val profile = apiClient.updateProfile(patch)
+            val profile = apiClient.updateProfile(patch, jwt?.let { "Bearer $it" })
             cachedProfile = profile
             Result.success(profile)
         } catch (e: Exception) {

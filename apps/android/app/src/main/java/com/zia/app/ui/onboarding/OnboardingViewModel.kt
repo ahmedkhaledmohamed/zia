@@ -1,190 +1,187 @@
 package com.zia.app.ui.onboarding
 
+import android.content.Context
+import android.util.AtomicFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.zia.app.data.api.models.ProfileResponse
-import com.zia.app.data.api.models.SetupStage
-import com.zia.app.data.api.models.setupStages
-import com.zia.app.data.api.models.SetupChild
-import com.zia.app.data.api.models.householdDetails
-import com.zia.app.data.api.models.setupPatch
+import com.zia.app.data.api.models.*
 import com.zia.app.data.repository.ProfileRepository
 import com.zia.app.domain.AppSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class OnboardingState(
-    val currentStep: Int = 0,
-    val adultCount: Int = 1,
-    val kids: List<SetupChild> = emptyList(),
-    val allergies: List<String> = emptyList(),
-    val avoidIngredients: List<String> = emptyList(),
-    val exclusionsConfirmed: Boolean = false,
-    val weekdayBedtime: String = "8:00 PM",
-    val weekendBedtime: String = "8:30 PM",
-    val firstPlanChoice: String? = null,
+    val task: HouseholdContextTask? = null,
+    val draft: HouseholdContextDraft? = null,
+    val retainedDraft: HouseholdContextDraft? = null,
+    val pending: PendingHouseholdContextSave? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val alreadyCompleted: Boolean = false,
+    val saved: Boolean = false,
+    val conflict: Boolean = false,
+    val recoveryFailed: Boolean = false,
+    val loadFailed: Boolean = false,
+    val notice: String? = null,
     val error: String? = null
 ) {
-    val stages: List<SetupStage> get() = setupStages(firstPlanChoice)
-    val stage: SetupStage get() = stages[currentStep]
-    val isLastStep: Boolean get() = currentStep == stages.lastIndex
+    val canEdit get() = !isLoading && !isSaving && pending == null && !conflict && !recoveryFailed && !loadFailed
 }
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
-    private val appSession: AppSession
+    private val appSession: AppSession,
+    @ApplicationContext context: Context
 ) : ViewModel() {
+    private val accountId = appSession.userId.value
+    private val directory = context.noBackupFilesDir
+    private val journal = AtomicFile(File(directory, "household-context/account-$accountId.json"))
+    private val gson = apiGson()
     private val _state = MutableStateFlow(OnboardingState())
-    val state: StateFlow<OnboardingState> = _state.asStateFlow()
-    private var loadedProfile: ProfileResponse? = null
+    val state = _state.asStateFlow()
+    private var configured = false
+    private var onboarding = false
+    private var requestedTask: HouseholdContextTask? = null
 
-    init { load() }
+    fun configure(task: HouseholdContextTask?, onboarding: Boolean) {
+        if (configured) { if (_state.value.draft == null) load(); return }
+        configured = true; this.onboarding = onboarding; requestedTask = task
+        try {
+            val pending = if (householdContextSaveExists(directory, accountId)) journal.openRead().use {
+                PendingHouseholdContextSave.decode(it.reader().readText())
+            } else null
+            pending?.let { requireNotNull(it.request.requestId); requireNotNull(it.request.expectedContextRevision) }
+            _state.value = _state.value.copy(task = pending?.task ?: task, pending = pending)
+        } catch (_: Exception) {
+            _state.value = _state.value.copy(task = task ?: HouseholdContextTask.all, recoveryFailed = true,
+                error = "Couldn't read an earlier local save. Reload saved details before editing.")
+        }
+        load()
+    }
 
-    fun load() {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true, error = null)
+    fun consumeSaved() { _state.value = _state.value.copy(saved = false, draft = null) }
+
+    private fun sameAccount() { check(accountId != null && appSession.userId.value == accountId && appSession.jwt != null) }
+    private fun store(value: PendingHouseholdContextSave?) {
+        if (value == null) { journal.delete(); check(!householdContextSaveExists(directory, accountId)) } else {
+            check(journal.baseFile.parentFile!!.isDirectory || journal.baseFile.parentFile!!.mkdirs())
+            val output = journal.startWrite()
+            val bytes = gson.toJson(value).toByteArray(Charsets.UTF_8)
             try {
-                val profile = profileRepository.getProfile(forceRefresh = true).getOrThrow()
-                loadedProfile = profile
-                if (profile.preferences?.get("onboarding_completed")?.let {
-                        it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean
-                    } == true) {
-                    appSession.hasCompletedOnboarding = true
-                    _state.value = _state.value.copy(isLoading = false, alreadyCompleted = true)
-                    return@launch
+                output.write(bytes); journal.finishWrite(output)
+                check(journal.openRead().use { it.readBytes() }.contentEquals(bytes))
+            }
+            catch (e: Exception) { journal.failWrite(output); throw e }
+        }
+        _state.value = _state.value.copy(pending = value)
+    }
+
+    fun selectTask(task: HouseholdContextTask) {
+        if (!_state.value.canEdit) return
+        requestedTask = task; _state.value = _state.value.copy(task = task)
+        load()
+    }
+
+    fun load(preserveDraft: Boolean = false, discardRecovery: Boolean = false) {
+        if (_state.value.isSaving) return
+        viewModelScope.launch {
+            val prior = _state.value.draft
+            _state.value = _state.value.copy(isLoading = true, saved = false, error = null)
+            try {
+                sameAccount()
+                val profile = profileRepository.getProfile(forceRefresh = true).getOrThrow(); sameAccount()
+                if (discardRecovery) {
+                    store(null); _state.value = _state.value.copy(recoveryFailed = false, task = requestedTask)
                 }
-                val details = profile.householdDetails()
-                val originals = profile.household?.get("kids")?.takeIf { it.isJsonArray }?.asJsonArray
-                    ?.filter { it.isJsonObject }?.map { it.asJsonObject }
-                _state.value = _state.value.copy(
-                    adultCount = details.adultCount ?: 1,
-                    kids = details.children.mapIndexed { index, child ->
-                        SetupChild(child.name.orEmpty(), child.ageYears, originals?.getOrNull(index)?.deepCopy()
-                            ?: com.google.gson.JsonObject())
-                    },
-                    allergies = details.allergies,
-                    avoidIngredients = details.avoidIngredients,
-                    weekdayBedtime = details.weekdayBedtime ?: "8:00 PM",
-                    weekendBedtime = details.weekendBedtime ?: "8:30 PM",
-                    isLoading = false
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                loadedProfile = null
-                _state.value = _state.value.copy(isLoading = false, error = "Couldn't load your family details. Retry before continuing.")
+                val s = _state.value
+                if (onboarding && s.pending == null && s.task == null && completed(profile)) {
+                    appSession.hasCompletedOnboarding = true
+                    _state.value = s.copy(isLoading = false, alreadyCompleted = true); return@launch
+                }
+                val task = s.task
+                val request = s.pending?.request
+                val shown = if (request == null) profile else profile.copy(
+                    household = request.household ?: profile.household,
+                    preferences = merge(profile.preferences, request.preferences), schedule = merge(profile.schedule, request.schedule))
+                val draft = task?.let { HouseholdContextDraft.from(shown, it) }
+                _state.value = s.copy(isLoading = false, draft = draft, conflict = false, loadFailed = false,
+                    retainedDraft = if (preserveDraft) prior else s.retainedDraft,
+                    notice = if (preserveDraft) "Latest details loaded. Compare your previous entries before saving." else s.notice)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                _state.value = _state.value.copy(isLoading = false, loadFailed = true,
+                    error = "Couldn't load editable household details. Retry before saving; saved details have not been replaced.")
             }
         }
     }
 
-    fun nextStep() {
+    fun edit(update: (HouseholdContextDraft) -> HouseholdContextDraft) {
         val s = _state.value
-        if (s.isLoading || s.isSaving || loadedProfile == null) return
-        if (s.stage == SetupStage.Choice && s.firstPlanChoice == null) return
-        if (s.stage == SetupStage.Exclusions && !s.exclusionsConfirmed) {
-            _state.value = s.copy(error = "Review ingredients to avoid before continuing, including if there are none.")
-            return
-        }
-        if (s.stage == SetupStage.Household && (s.adultCount + s.kids.size !in 1..24 || s.kids.any { it.age == null || it.age !in 0..120 })) {
-            _state.value = s.copy(error = "Add at least one household member and enter a valid age for each child.")
-            return
-        }
-        if (!s.isLastStep) _state.value = s.copy(currentStep = s.currentStep + 1, error = null)
+        if (s.canEdit && s.draft != null) _state.value = s.copy(draft = update(s.draft), error = null)
     }
 
-    fun previousStep() {
+    fun save() {
         val s = _state.value
-        if (!s.isSaving && s.currentStep > 0) _state.value = s.copy(currentStep = s.currentStep - 1, error = null)
-    }
-
-    fun setAdultCount(count: Int) {
-        if (count in 0..24) _state.value = _state.value.copy(adultCount = count)
-    }
-
-    fun addKid() { _state.value = _state.value.copy(kids = _state.value.kids + SetupChild()) }
-
-    fun updateKidName(index: Int, name: String) {
-        _state.value = _state.value.copy(kids = _state.value.kids.mapIndexed { i, kid -> if (i == index) kid.copy(name = name) else kid })
-    }
-
-    fun updateKidAge(index: Int, age: String) {
-        _state.value = _state.value.copy(kids = _state.value.kids.mapIndexed { i, kid -> if (i == index) kid.copy(age = age.toIntOrNull()) else kid })
-    }
-
-    fun removeKid(index: Int) { _state.value = _state.value.copy(kids = _state.value.kids.filterIndexed { i, _ -> i != index }) }
-
-    fun toggleAllergy(allergy: String) {
-        val current = _state.value.allergies
-        _state.value = _state.value.copy(exclusionsConfirmed = false, allergies = if (current.any { it.equals(allergy, ignoreCase = true) })
-            current.filterNot { it.equals(allergy, ignoreCase = true) } else current + allergy)
-    }
-
-    fun addExclusion(value: String) {
-        val name = value.trim()
-        if (name.isNotEmpty()) _state.value = _state.value.copy(exclusionsConfirmed = false,
-            avoidIngredients = (_state.value.avoidIngredients + name).distinctBy { it.lowercase() })
-    }
-
-    fun removeAvoidIngredient(name: String) {
-        _state.value = _state.value.copy(exclusionsConfirmed = false,
-            avoidIngredients = _state.value.avoidIngredients.filterNot { it.equals(name, ignoreCase = true) })
-    }
-
-    fun confirmExclusions(confirmed: Boolean) { _state.value = _state.value.copy(exclusionsConfirmed = confirmed) }
-
-    fun setBedtime(weekday: String? = null, weekend: String? = null) {
-        _state.value = _state.value.copy(weekdayBedtime = weekday ?: _state.value.weekdayBedtime,
-            weekendBedtime = weekend ?: _state.value.weekendBedtime)
-    }
-
-    fun selectFirstPlan(choice: String) {
-        if (choice in listOf("meals", "routines", "chores") && !_state.value.isSaving) {
-            _state.value = _state.value.copy(firstPlanChoice = choice, currentStep = 0, error = null)
-        }
-    }
-
-    fun completeOnboarding(onSaved: () -> Unit) {
-        val s = _state.value
-        if (s.isSaving || s.isLoading || loadedProfile == null || !s.isLastStep || s.firstPlanChoice == null) return
-        if (s.firstPlanChoice == "meals" && !s.exclusionsConfirmed) {
-            _state.value = s.copy(error = "Review ingredients to avoid before saving.")
-            return
-        }
-        _state.value = s.copy(isSaving = true, error = null)
+        if (s.isLoading || s.isSaving || s.conflict || s.recoveryFailed || s.loadFailed) return
+        _state.value = s.copy(isSaving = true, error = null, notice = null)
         viewModelScope.launch {
             try {
-                // Merge with the latest profile so unrelated preferences and schedule survive.
-                val current = profileRepository.getProfile(forceRefresh = true).getOrThrow()
-                val patch = current.setupPatch(s.adultCount, s.kids,
-                    allergies = s.allergies.takeIf { s.firstPlanChoice == "meals" },
-                    weekdayBedtime = s.weekdayBedtime.takeIf { s.firstPlanChoice == "routines" },
-                    weekendBedtime = s.weekendBedtime.takeIf { s.firstPlanChoice == "routines" },
-                    avoidIngredients = s.avoidIngredients.takeIf { s.firstPlanChoice == "meals" })
-                val saved = profileRepository.updateProfile(patch).getOrThrow()
-                check(saved.preferences?.get("onboarding_completed")?.let {
-                    it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean
-                } == true)
-                appSession.hasCompletedOnboarding = true
-                _state.value = _state.value.copy(isSaving = false)
-                onSaved()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: IllegalArgumentException) {
-                _state.value = _state.value.copy(isSaving = false,
-                    error = "Some family details need review before setup can be saved. Check household members and exclusions.")
-            } catch (_: Exception) {
-                _state.value = _state.value.copy(isSaving = false,
-                    error = "Your setup wasn't saved. Check your connection and try again. Your entries are still here.")
-            }
+                sameAccount()
+                val jwt = requireNotNull(appSession.jwt)
+                val change = s.pending ?: run {
+                    val draft = requireNotNull(s.draft)
+                    PendingHouseholdContextSave(draft.task, draft.patch(UUID.randomUUID().toString(), onboarding || !completed(draft.original)))
+                }
+                store(change) // Freeze and persist the revision + operation identity BEFORE the request.
+                val result = profileRepository.updateProfile(change.request, jwt).getOrThrow(); sameAccount()
+                val receipt = requireNotNull(result.contextWriteReceipt)
+                check(receipt.requestId == change.request.requestId)
+                store(null)
+                val task = requestedTask ?: change.task
+                if (!receipt.isCurrent || change.task != task) {
+                    _state.value = _state.value.copy(task = task, draft = HouseholdContextDraft.from(result, task), retainedDraft = s.draft,
+                        notice = "Earlier save recovered. Review the latest details before continuing.")
+                } else {
+                    check(change.request.reviewContext.orEmpty().all { result.contextReviews?.get(it) == true })
+                    check(!onboarding || completed(result))
+                    if (completed(result)) appSession.hasCompletedOnboarding = true
+                    _state.value = _state.value.copy(saved = true)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                val status = (e as? HttpException)?.code()
+                if (status == 409 || (status != null && status in 400..499 && status !in listOf(408, 429))) {
+                    try { store(null) } catch (_: Exception) { _state.value = _state.value.copy(recoveryFailed = true) }
+                }
+                _state.value = _state.value.copy(conflict = status == 409, error = when {
+                    status == 409 -> "Household details changed elsewhere. Reload the latest details; your entries remain available to compare."
+                    _state.value.pending != null -> "Save isn't confirmed. Retry this same save to recover its result."
+                    else -> "Check household members, ages, exclusions confirmation and bedtime before saving."
+                })
+            } finally { _state.value = _state.value.copy(isSaving = false) }
         }
     }
+}
+
+private fun completed(profile: ProfileResponse): Boolean = profile.preferences?.get("onboarding_completed")?.let {
+    it.isJsonPrimitive && ((it.asJsonPrimitive.isBoolean && it.asBoolean) ||
+        (it.asJsonPrimitive.isNumber && it.asInt != 0))
+} == true
+private fun merge(original: com.google.gson.JsonObject?, patch: com.google.gson.JsonObject?): com.google.gson.JsonObject? {
+    if (patch == null) return original
+    return (original?.deepCopy() ?: com.google.gson.JsonObject()).apply { patch.entrySet().forEach { add(it.key, it.value.deepCopy()) } }
+}
+
+fun householdContextSaveExists(directory: File, accountId: Int?): Boolean {
+    val base = File(directory, "household-context/account-$accountId.json")
+    return listOf(base, File(base.path + ".bak"), File(base.path + ".new")).any { it.exists() }
 }

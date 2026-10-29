@@ -18,7 +18,7 @@ interface ApiClient {
     suspend fun getProfile(): ProfileResponse
 
     @PATCH("v1/memory/profile")
-    suspend fun updateProfile(@Body body: ProfilePatch): ProfileResponse
+    suspend fun updateProfile(@Body body: ProfilePatch, @Header("Authorization") authorization: String? = null): ProfileResponse
 
     // Conversations
     @GET("v1/conversations/active")

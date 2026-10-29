@@ -1,6 +1,7 @@
 package com.zia.app.ui.navigation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -43,7 +44,9 @@ import com.zia.app.ui.meals.WeekShopScreen
 import com.zia.app.ui.meals.MealWeekDialogs
 import com.zia.app.ui.profile.ProfileScreen
 import com.zia.app.ui.profile.ProfileViewModel
-import com.zia.app.ui.profile.HouseholdDetailsScreen
+import com.zia.app.ui.onboarding.HouseholdContextScreen
+import com.zia.app.ui.onboarding.HouseholdContextGate
+import com.zia.app.data.api.models.HouseholdContextTask
 import com.zia.app.ui.profile.UsageScreen
 import com.zia.app.ui.profile.SavedArtifactsScreen
 import com.zia.app.ui.routines.BedtimeRoutineScreen
@@ -185,10 +188,12 @@ fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> U
             // Feature screens
             composable("${Routes.MEAL_PLANNER}?artifactId={artifactId}",
                 arguments = listOf(navArgument("artifactId") { type = NavType.IntType; defaultValue = -1 })) {
+                HouseholdContextGate(HouseholdContextTask.meals, accountId, onBack = { navController.popBackStack() }) {
                 MealPlannerScreen(onBack = { navController.popBackStack() },
                     onUseDates = { id -> weekViewModel.assignSaved(id); openTab(ZiaTab.Week) }, onShopping = { id, usePantry ->
                     navController.navigate("${Routes.GROCERY_CHECKLIST}?artifactId=$id&usePantry=$usePantry") { launchSingleTop = true }
                 })
+                }
             }
             composable("${Routes.GROCERY_CHECKLIST}?artifactId={artifactId}&usePantry={usePantry}",
                 arguments = listOf(navArgument("artifactId") { type = NavType.IntType; defaultValue = -1 },
@@ -196,7 +201,9 @@ fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> U
                 GroceryChecklistScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.BEDTIME_ROUTINE) {
-                BedtimeRoutineScreen(onBack = { navController.popBackStack() })
+                HouseholdContextGate(HouseholdContextTask.routines, accountId, onBack = { navController.popBackStack() }) {
+                    BedtimeRoutineScreen(onBack = { navController.popBackStack() })
+                }
             }
             composable(Routes.CHORES) {
                 ChoresScreen(onBack = { navController.popBackStack() })
@@ -210,11 +217,9 @@ fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> U
             composable(Routes.WEEKLY_REVIEW) {
                 WeeklyReviewScreen(onBack = { navController.popBackStack() })
             }
-            composable(Routes.HOUSEHOLD) { entry ->
-                val profileEntry = remember(entry) { navController.getBackStackEntry(ZiaTab.Profile.route) }
-                val viewModel: ProfileViewModel = hiltViewModel(profileEntry)
-                val state by viewModel.uiState.collectAsState()
-                HouseholdDetailsScreen(state, onBack = { navController.popBackStack() }, onRetry = viewModel::loadProfile)
+            composable(Routes.HOUSEHOLD) {
+                HouseholdContextScreen(HouseholdContextTask.all, accountId,
+                    onBack = { navController.popBackStack() }, onSaved = { weekViewModel.refresh(); navController.popBackStack() })
             }
             composable(Routes.USAGE) { entry ->
                 val profileEntry = remember(entry) { navController.getBackStackEntry(ZiaTab.Profile.route) }
@@ -222,6 +227,13 @@ fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> U
                 val state by viewModel.uiState.collectAsState()
                 UsageScreen(state, onBack = { navController.popBackStack() }, onRetry = viewModel::loadProfile)
             }
+        }
+    }
+    if (weekState.needsFoodReview) androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(
+        dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            HouseholdContextScreen(HouseholdContextTask.meals, accountId, onBack = { weekViewModel.dismissFoodReview() },
+                onSaved = { weekViewModel.dismissFoodReview(saved = true) })
         }
     }
     MealWeekDialogs(weekViewModel)

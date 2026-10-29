@@ -13,14 +13,14 @@ class AuthInterceptor @Inject constructor(
         val original = chain.request()
 
         val request = original.newBuilder().apply {
-            appSession.jwt?.let { addHeader("Authorization", "Bearer $it") }
+            if (original.header("Authorization") == null) appSession.jwt?.let { header("Authorization", "Bearer $it") }
             addHeader("X-Platform", "android")
             addHeader("X-App-Version", "1.6.0")
         }.build()
 
         val response = chain.proceed(request)
 
-        if (response.code == 401) {
+        if (response.code == 401 && request.header("Authorization") == appSession.jwt?.let { "Bearer $it" }) {
             appSession.signOut()
         }
 
