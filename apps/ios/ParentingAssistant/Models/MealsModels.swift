@@ -451,3 +451,24 @@ struct MealWeekAssignment {
         return body
     }
 }
+
+extension DatedDinnerCalendar {
+    static func project(owner: Int, timezone: String, snapshots: [MealWeekSnapshot]) -> Self {
+        let valid = snapshots.filter(\.hasValidDates)
+        let dates = Set(valid.flatMap { snapshot in
+            (0..<7).compactMap { MealWeekCalendar.adding($0, to: snapshot.startsOn) }
+        })
+        let entries: [DatedDinnerEntry] = dates.sorted().compactMap { date in
+            let covering = valid.filter { snapshot in
+                date >= snapshot.startsOn && date <= (MealWeekCalendar.adding(6, to: snapshot.startsOn) ?? "")
+            }.max { first, second in
+                if first.startsOn != second.startsOn { return first.startsOn < second.startsOn }
+                if first.revision != second.revision { return first.revision < second.revision }
+                return first.artifact.id < second.artifact.id
+            }
+            guard let snapshot = covering, let meal = snapshot.meal(on: date) else { return nil }
+            return DatedDinnerEntry(date: date, title: meal.title, servings: meal.servings, artifactId: snapshot.artifact.id)
+        }
+        return Self(ownerId: owner, timezone: timezone, entries: entries)
+    }
+}

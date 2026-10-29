@@ -135,6 +135,7 @@ struct MealWeekPage: View {
             Button("Choose a saved plan") { Task { await model.chooseSource() } }
             Button("Create a meal plan", action: createPlan)
         }.disabled(model.working || model.pending != nil || model.error != nil)
+        Section { DinnerReminderSettings() }
     }
 
     @ViewBuilder private var shopContent: some View {
@@ -352,6 +353,45 @@ struct MealWeekChangeView: View {
                 Toggle("I reviewed the overlapping dates", isOn: $model.overlapAcknowledged)
                     .disabled(change.attempted)
             }
+        }
+    }
+}
+
+struct DinnerReminderSettings: View {
+    @EnvironmentObject private var notifications: NotificationManager
+    @AppStorage("dinnerReminderEnabled") private var enabled = false
+    @AppStorage("dinnerReminderHour") private var hour = 16
+    @AppStorage("dinnerReminderMinute") private var minute = 30
+    @State private var time = Date()
+    @State private var status: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("Assigned dinner reminders", isOn: $enabled)
+                .onChange(of: enabled) { _, value in
+                    Task {
+                        guard value else { notifications.cancelDinnerReminder(); status = nil; return }
+                        let allowed = await notifications.requestAuthorizationIfNeeded()
+                        guard allowed, enabled else {
+                            enabled = false; status = "Enable notifications in Settings to receive reminders."; return
+                        }
+                        let count = await notifications.scheduleDinnerReminder(hour: hour, minute: minute)
+                        if enabled { status = count == 0 ? "Assign upcoming dinners to dates in Week to receive reminders." : "Reminders follow your assigned dinner dates." }
+                    }
+                }
+            if enabled {
+                DatePicker("Reminder time", selection: $time, displayedComponents: .hourAndMinute)
+                    .onChange(of: time) { _, value in
+                        hour = Calendar.current.component(.hour, from: value)
+                        minute = Calendar.current.component(.minute, from: value)
+                        Task { await notifications.scheduleDinnerReminder(hour: hour, minute: minute) }
+                    }
+            }
+            Text("Scheduled on this device for dinners assigned in Week, using the household timezone. Dates without a dinner get no reminder.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let status { Text(status).font(.caption).foregroundStyle(.secondary) }
+        }.onAppear {
+            time = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
         }
     }
 }

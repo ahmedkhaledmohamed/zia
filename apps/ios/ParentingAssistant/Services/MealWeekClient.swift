@@ -133,6 +133,13 @@ final class MealWeekClient: ObservableObject {
             let trip: Active = try await request("/v1/grocery-sessions/active")
             today = localToday; timezone = zone; current = lookup.week; week = viewed
             activeTrip = trip.has_active_session ? trip.session : nil
+            DatedDinnerCalendar.project(owner: accountId, timezone: zone,
+                snapshots: [lookup.week, viewed].compactMap { $0 }).store()
+            if UserDefaults.standard.bool(forKey: "dinnerReminderEnabled") {
+                let hour = UserDefaults.standard.object(forKey: "dinnerReminderHour") as? Int ?? 16
+                let minute = UserDefaults.standard.object(forKey: "dinnerReminderMinute") as? Int ?? 30
+                await NotificationManager.shared.scheduleDinnerReminder(hour: hour, minute: minute)
+            }
         } catch { self.error = "Couldn't refresh your saved dinners and shopping trip. Retry before making changes." }
     }
 

@@ -19,6 +19,7 @@ struct NotificationSettingsView: View {
 
     // Meal reminder settings
     @State private var mealReminderEnabled = false
+    @State private var isLoadingPreferences = false
     @State private var mealReminderTime = Calendar.current.date(from: DateComponents(hour: 16, minute: 30)) ?? Date()
 
     // Chore reminder settings
@@ -126,22 +127,17 @@ struct NotificationSettingsView: View {
                             }
                     }
 
-                    Toggle(isOn: $mealReminderEnabled) {
-                        HStack {
-                            Image(systemName: "fork.knife")
-                                .foregroundColor(DS.Colors.badgeFresh)
-                            Text("Dinner Prep")
-                        }
-                    }
-                    .onChange(of: mealReminderEnabled) { _, newValue in
-                        updateMealReminder(enabled: newValue)
-                    }
+                    DinnerReminderSettings()
 
+                    Toggle("Daily dinner prompt (account)", isOn: Binding(get: { mealReminderEnabled }, set: { value in
+                        mealReminderEnabled = value
+                        syncPreferencesToBackend(dinnerOnly: true)
+                    })).disabled(isLoadingPreferences || isSyncing)
                     if mealReminderEnabled {
-                        DatePicker("Time", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
-                            .onChange(of: mealReminderTime) { _, _ in
-                                updateMealReminder(enabled: true)
-                            }
+                        DatePicker("Daily prompt time", selection: Binding(get: { mealReminderTime }, set: { value in
+                            mealReminderTime = value
+                            syncPreferencesToBackend(dinnerOnly: true)
+                        }), displayedComponents: .hourAndMinute).disabled(isLoadingPreferences || isSyncing)
                     }
 
                     Toggle(isOn: $choreReminderEnabled) {
@@ -318,18 +314,6 @@ struct NotificationSettingsView: View {
         }
     }
 
-    private func updateMealReminder(enabled: Bool) {
-        if enabled {
-            let components = Calendar.current.dateComponents([.hour, .minute], from: mealReminderTime)
-            notificationManager.scheduleMealReminder(
-                hour: components.hour ?? 16,
-                minute: components.minute ?? 30
-            )
-        } else {
-            notificationManager.cancelMealReminder()
-        }
-    }
-
     private func updateChoreReminder(enabled: Bool) {
         if enabled {
             let components = Calendar.current.dateComponents([.hour, .minute], from: choreReminderTime)
@@ -352,11 +336,11 @@ struct NotificationSettingsView: View {
 
     // MARK: - Backend Sync
 
-    private func syncPreferencesToBackend() {
+    private func syncPreferencesToBackend(dinnerOnly: Bool = false) {
         guard !isSyncing else { return }
+        isSyncing = true
 
         Task {
-            isSyncing = true
             defer { isSyncing = false }
 
             guard let jwt = AppSession.shared.jwt,
@@ -375,7 +359,7 @@ struct NotificationSettingsView: View {
             let quietStartComponents = Calendar.current.dateComponents([.hour, .minute], from: quietStartTime)
             let quietEndComponents = Calendar.current.dateComponents([.hour, .minute], from: quietEndTime)
 
-            let body: [String: Any] = [
+            var body: [String: Any] = [
                 "enabled": notificationManager.isAuthorized,
                 "morning_briefing": morningBriefingEnabled,
                 "morning_briefing_time": String(format: "%02d:%02d", morningComponents.hour ?? 7, morningComponents.minute ?? 0),
@@ -388,6 +372,11 @@ struct NotificationSettingsView: View {
                 "quiet_start": String(format: "%02d:%02d", quietStartComponents.hour ?? 21, quietStartComponents.minute ?? 30),
                 "quiet_end": String(format: "%02d:%02d", quietEndComponents.hour ?? 7, quietEndComponents.minute ?? 0)
             ]
+
+            if dinnerOnly {
+                body = ["dinner_reminder": mealReminderEnabled,
+                        "dinner_reminder_time": String(format: "%02d:%02d", mealComponents.hour ?? 16, mealComponents.minute ?? 30)]
+            }
 
             do {
                 request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -405,7 +394,9 @@ struct NotificationSettingsView: View {
     }
 
     private func loadPreferencesFromBackend() {
+        isLoadingPreferences = true
         Task {
+            defer { isLoadingPreferences = false }
             guard let jwt = AppSession.shared.jwt,
                   let url = URL(string: "\(AppConfig.baseURL.absoluteString)/v1/push/preferences") else {
                 return

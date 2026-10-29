@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 
 // MARK: - MealPlannerView
 
@@ -64,10 +63,6 @@ struct MealPlannerView: View {
         ("asian", "Asian"),
         ("comfort", "Comfort Food")
     ]
-
-    // Notification reminder toggle
-    @State private var mealReminderEnabled = false
-    @State private var mealReminderTime = Date()
 
     var body: some View {
         HouseholdContextGate(task: .meals) { content }
@@ -240,46 +235,11 @@ struct MealPlannerView: View {
                     .cornerRadius(DS.Radius.md)
                 }
 
-                // Reminder Toggle (show if we have a meal plan)
-                if !meals.isEmpty || !planText.isEmpty {
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        // Time picker (always show)
-                        HStack {
-                            Text("Reminder Time")
-                                .font(DS.Typography.bodyMedium)
-                                .foregroundColor(DS.Colors.textSecondary)
-
-                            Spacer()
-
-                            DatePicker("", selection: $mealReminderTime, displayedComponents: .hourAndMinute)
-                                .labelsHidden()
-                        }
-
-                        // Toggle to enable/disable reminder
-                        Toggle(isOn: $mealReminderEnabled) {
-                            HStack(spacing: DS.Spacing.sm) {
-                                Image(systemName: "bell.fill")
-                                    .foregroundColor(mealReminderEnabled ? DS.Colors.featureMeals : DS.Colors.textTertiary)
-
-                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                    Text("Dinner Prep Reminder")
-                                        .font(DS.Typography.titleSmall)
-                                        .foregroundColor(DS.Colors.textPrimary)
-
-                                    Text("Get reminded on weekdays to start dinner")
-                                        .font(DS.Typography.bodySmall)
-                                        .foregroundColor(DS.Colors.textSecondary)
-                                }
-                            }
-                        }
-                        .tint(DS.Colors.featureMeals)
-                        .onChange(of: mealReminderEnabled) { _, newValue in
-                            handleMealReminderToggle(newValue)
-                        }
-                    }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.md)
+                if hasContent {
+                    DinnerReminderSettings()
+                        .padding(DS.Spacing.md)
+                        .background(DS.Colors.surface)
+                        .cornerRadius(DS.Radius.md)
                 }
 
                 // Action Buttons (only show when we have content)
@@ -528,33 +488,6 @@ struct MealPlannerView: View {
                 // Track for App Store review prompt
                 ReviewManager.shared.recordMealPlanSaved()
 
-                // M1.1: Write meal data to widget
-                let mealData = WidgetMealData(
-                    mealName: title,
-                    mealDescription: String(planText.prefix(100)),
-                    planDate: Date()
-                )
-                WidgetDataStore.write(mealData, forKey: WidgetDataKey.mealData)
-                WidgetCenter.shared.reloadTimelines(ofKind: "TodaysDinner")
-
-                // M1.2: Store dinner info for content-aware notifications
-                let dinnerName = meals.first?.title ?? title
-                UserDefaults.standard.set(dinnerName, forKey: "todaysDinnerName")
-                UserDefaults.standard.set(nil, forKey: "todaysDinnerPrepTime")
-
-                // Re-schedule dinner reminder with meal name if reminder is enabled
-                if mealReminderEnabled {
-                    let calendar = Calendar.current
-                    let hour = calendar.component(.hour, from: mealReminderTime)
-                    let minute = calendar.component(.minute, from: mealReminderTime)
-                    NotificationManager.shared.scheduleDinnerReminder(
-                        hour: hour,
-                        minute: minute,
-                        mealName: dinnerName,
-                        prepTime: nil
-                    )
-                }
-
                 // Clear success message after 3 seconds
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                     saveSuccessMessage = nil
@@ -602,61 +535,6 @@ struct MealPlannerView: View {
                 groceryChecklistItems = convertToSessionItems(source)
             } catch {
                 errorMessage = "Could not save this plan for shopping: \(error.localizedDescription)"
-            }
-        }
-    }
-
-    private func handleMealReminderToggle(_ enabled: Bool) {
-        Task {
-            // Request authorization if needed
-            let authorized = await notificationManager.requestAuthorizationIfNeeded()
-
-            guard authorized else {
-                // Revert toggle if not authorized
-                await MainActor.run {
-                    mealReminderEnabled = false
-                    errorMessage = "Please enable notifications in Settings to receive reminders."
-                }
-                return
-            }
-
-            if enabled {
-                // Extract hour and minute from selected time
-                let calendar = Calendar.current
-                let hour = calendar.component(.hour, from: mealReminderTime)
-                let minute = calendar.component(.minute, from: mealReminderTime)
-
-                // M1.2: Schedule content-aware dinner reminder with meal name
-                let dinnerName = UserDefaults.standard.string(forKey: "todaysDinnerName")
-                let prepTime = UserDefaults.standard.string(forKey: "todaysDinnerPrepTime")
-                notificationManager.scheduleDinnerReminder(
-                    hour: hour,
-                    minute: minute,
-                    mealName: dinnerName,
-                    prepTime: prepTime
-                )
-
-                // Format time for display
-                let formatter = DateFormatter()
-                formatter.timeStyle = .short
-                let timeString = formatter.string(from: mealReminderTime)
-
-                await MainActor.run {
-                    saveSuccessMessage = "Reminder set for \(timeString) on weekdays"
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                        saveSuccessMessage = nil
-                    }
-                }
-            } else {
-                // Cancel meal reminder
-                notificationManager.cancelMealReminder()
-
-                await MainActor.run {
-                    saveSuccessMessage = "Reminder cancelled"
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                        saveSuccessMessage = nil
-                    }
-                }
             }
         }
     }

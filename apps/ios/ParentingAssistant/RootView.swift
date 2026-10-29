@@ -41,6 +41,7 @@ struct RootView: View {
         .environmentObject(week)
         .tint(DS.Colors.primary)
         .task {
+            NotificationManager.shared.clearLegacyDinnerReminders()
             contextRecovery = HouseholdContextViewModel.recoveryTask()
             await week.refresh()
             handleHandoff()

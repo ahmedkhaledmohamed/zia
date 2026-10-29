@@ -26,6 +26,7 @@ class NotificationManager: NSObject, ObservableObject {
     @Published var isTokenRegistered: Bool = false
 
     private let center = UNUserNotificationCenter.current()
+    private var dinnerScheduleGeneration = 0
 
     override private init() {
         super.init()
@@ -237,59 +238,67 @@ class NotificationManager: NSObject, ObservableObject {
 
     // MARK: - Content-Aware Dinner Reminder
 
-    /// Schedule a content-aware dinner prep reminder with meal name
-    /// - Parameters:
-    ///   - hour: Hour in 24-hour format (0-23)
-    ///   - minute: Minute (0-59)
-    ///   - mealName: Tonight's meal name, or nil for generic reminder
-    ///   - prepTime: Estimated prep time string, or nil
-    func scheduleDinnerReminder(hour: Int, minute: Int, mealName: String?, prepTime: String?) {
-        let title: String
-        let body: String
-
-        if let name = mealName {
-            title = "Tonight: \(name)"
-            if let prep = prepTime {
-                body = "Start prepping — about \(prep) to table."
-            } else {
-                body = "Time to start dinner prep!"
+    /// One dated reminder per assigned dinner; never repeat a meal name on other dates.
+    @discardableResult
+    func scheduleDinnerReminder(hour: Int, minute: Int) async -> Int {
+        dinnerScheduleGeneration += 1
+        let generation = dinnerScheduleGeneration
+        let owner = AppSession.shared.userId
+        let pending = await center.pendingNotificationRequests()
+        guard generation == dinnerScheduleGeneration, owner == AppSession.shared.userId else { return 0 }
+        center.removePendingNotificationRequests(withIdentifiers: pending.filter { Self.isDinnerRequest($0.identifier) }.map(\.identifier))
+        guard let owner, let calendar = DatedDinnerCalendar.read(owner: owner) else { return 0 }
+        let scope = UUID().uuidString
+        var added: [String] = []
+        for (dinner, fireDate) in calendar.reminders(hour: hour, minute: minute, after: Date(), owner: owner) {
+            guard generation == dinnerScheduleGeneration, owner == AppSession.shared.userId else {
+                center.removePendingNotificationRequests(withIdentifiers: added); return 0
             }
-        } else {
-            title = "Dinner Time"
-            body = "No dinner planned yet — want me to suggest something?"
+            let content = UNMutableNotificationContent()
+            content.title = "Tonight: \(dinner.title)"
+            content.body = "Open your saved dinner and recipe."
+            content.sound = .default
+            content.categoryIdentifier = NotificationCategory.dinnerReminder.rawValue
+            content.threadIdentifier = "meals"
+            content.userInfo = ["deep_link": "zia://home", "data": ["type": "dinner_reminder"]]
+            var clock = Calendar(identifier: .gregorian)
+            clock.timeZone = TimeZone(identifier: calendar.timezone) ?? .current
+            var components = clock.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fireDate)
+            components.timeZone = clock.timeZone
+            let identifier = "dinner_date_\(scope)_\(dinner.date)"
+            let request = UNNotificationRequest(identifier: identifier, content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
+            do { try await center.add(request); added.append(identifier) } catch { continue }
+            if generation != dinnerScheduleGeneration || owner != AppSession.shared.userId {
+                center.removePendingNotificationRequests(withIdentifiers: added); return 0
+            }
         }
+        return added.count
+    }
 
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        content.categoryIdentifier = NotificationCategory.dinnerReminder.rawValue
-        content.threadIdentifier = "meals"
-        content.userInfo = ["deep_link": "zia://meals", "data": ["type": "dinner_reminder"]]
+    private static func isDinnerRequest(_ id: String) -> Bool {
+        id.hasPrefix("dinner_date_") || id.hasPrefix("dinner_weekday_") || id.hasPrefix("meal_weekday_")
+    }
 
-        // Schedule for each weekday (Mon-Fri)
-        for weekday in 2...6 {
-            var dateComponents = DateComponents()
-            dateComponents.hour = hour
-            dateComponents.minute = minute
-            dateComponents.weekday = weekday
+    func clearLegacyDinnerReminders() {
+        let ids = (2...6).flatMap { ["meal_weekday_\($0)", "dinner_weekday_\($0)"] }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+    }
 
-            let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
-            let id = "dinner_weekday_\(weekday)"
-            let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
-
-            center.add(request) { error in
-                if let error = error {
-                    print("Failed to schedule dinner reminder for weekday \(weekday): \(error)")
-                }
-            }
+    func cancelDinnerReminder() {
+        dinnerScheduleGeneration += 1
+        let generation = dinnerScheduleGeneration
+        Task {
+            let pending = await center.pendingNotificationRequests()
+            guard generation == dinnerScheduleGeneration else { return }
+            center.removePendingNotificationRequests(withIdentifiers: pending.filter { Self.isDinnerRequest($0.identifier) }.map(\.identifier))
         }
     }
 
-    /// Cancel dinner reminders
-    func cancelDinnerReminder() {
-        let identifiers = (2...6).map { "dinner_weekday_\($0)" }
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    func clearUserNotifications() {
+        dinnerScheduleGeneration += 1
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
     }
 
     // MARK: - Streak Protection
@@ -698,12 +707,7 @@ class NotificationManager: NSObject, ObservableObject {
             )
 
         case "dinner_reminder":
-            // Navigate to meal planner
-            DeepLinkManager.shared.pendingDestination = .mealPlanner
-            NotificationCenter.default.post(
-                name: Notification.Name("NavigateToMeals"),
-                object: nil
-            )
+            DeepLinkManager.shared.pendingDestination = .home
 
         case "bedtime_reminder":
             // Navigate to routines with run mode if has routine

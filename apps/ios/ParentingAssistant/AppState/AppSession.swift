@@ -18,7 +18,17 @@ final class AppSession: ObservableObject {
         }
     }
 
+    private func clearDinnerState() {
+        UserDefaults.standard.removeObject(forKey: DatedDinnerCalendar.storageKey)
+        UserDefaults.standard.set(false, forKey: "dinnerReminderEnabled")
+        UserDefaults.standard.removeObject(forKey: "todaysDinnerName")
+        UserDefaults.standard.removeObject(forKey: "todaysDinnerPrepTime")
+        AppGroupConfig.sharedDefaults?.removeObject(forKey: WidgetDataKey.mealData)
+        NotificationManager.shared.clearUserNotifications()
+    }
+
     func signIn(userId: Int, jwt: String) {
+        if self.userId != userId { clearDinnerState() }
         self.userId = userId
         self.jwt = jwt
         self.isAuthenticated = true
@@ -30,6 +40,7 @@ final class AppSession: ObservableObject {
     }
 
     func signOut() {
+        clearDinnerState()
         Analytics.reset()
         ErrorTracking.clearUser()
         SubscriptionService.shared.logout()
