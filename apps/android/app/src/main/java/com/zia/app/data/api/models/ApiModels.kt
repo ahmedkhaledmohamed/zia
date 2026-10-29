@@ -24,7 +24,10 @@ data class ProfileResponse(
     val household: JsonObject?,
     val pantry: JsonObject?,
     val schedule: JsonObject?,
-    val preferences: JsonObject?
+    val preferences: JsonObject?,
+    @SerializedName("context_revision") val contextRevision: String? = null,
+    @SerializedName("context_reviews") val contextReviews: Map<String, Boolean>? = null,
+    @SerializedName("context_write_receipt") val contextWriteReceipt: ContextWriteReceipt? = null
 )
 
 data class ProfilePatch(
@@ -32,7 +35,16 @@ data class ProfilePatch(
     val pantry: JsonObject? = null,
     val schedule: JsonObject? = null,
     val preferences: JsonObject? = null,
-    @SerializedName("consent_ai") val consentAi: Boolean? = null
+    @SerializedName("consent_ai") val consentAi: Boolean? = null,
+    @SerializedName("expected_context_revision") val expectedContextRevision: String? = null,
+    @SerializedName("request_id") val requestId: String? = null,
+    @SerializedName("review_context") val reviewContext: List<String>? = null
+)
+
+data class ContextWriteReceipt(
+    @SerializedName("request_id") val requestId: String,
+    @SerializedName("applied_revision") val appliedRevision: String,
+    @SerializedName("is_current") val isCurrent: Boolean
 )
 
 // Conversations

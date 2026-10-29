@@ -7,53 +7,109 @@ struct HouseholdProfile: Codable {
     var adults: [Adult] = []
     var kids: [Kid] = []
     var notes: String?
+    private var original: [String: AnyCodable] = [:]
 
-    // Custom decoder to handle missing fields
     init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.adults = try container.decodeIfPresent([Adult].self, forKey: .adults) ?? []
-        self.kids = try container.decodeIfPresent([Kid].self, forKey: .kids) ?? []
-        self.notes = try container.decodeIfPresent(String.self, forKey: .notes)
+        original = try [String: AnyCodable](from: decoder)
+        if let value = original["adults"], !(value.value is NSNull) {
+            if let count = value.value as? Int, !(value.value is Bool), (0...24).contains(count) {
+                adults = (0..<count).map { _ in Adult(name: "", role: "") }
+            } else {
+                adults = try JSONDecoder().decode([Adult].self, from: JSONEncoder().encode(value))
+            }
+        }
+        if let value = original["kids"] ?? original["children"], !(value.value is NSNull) {
+            kids = try JSONDecoder().decode([Kid].self, from: JSONEncoder().encode(value))
+        }
+        notes = try profileText(original["notes"])
     }
 
     init(adults: [Adult] = [], kids: [Kid] = [], notes: String? = nil) {
-        self.adults = adults
-        self.kids = kids
-        self.notes = notes
+        self.adults = adults; self.kids = kids; self.notes = notes
     }
 
-    enum CodingKeys: String, CodingKey {
-        case adults
-        case kids
-        case notes
+    func encode(to encoder: Encoder) throws {
+        var values = original
+        if let count = original["adults"]?.value as? Int, count == adults.count,
+           adults.allSatisfy({ $0.name.isEmpty && $0.role.isEmpty }) {
+            values["adults"] = AnyCodable(count)
+        } else {
+            values["adults"] = try profileJSON(adults)
+        }
+        values["kids"] = try profileJSON(kids)
+        if original["children"] != nil { values["children"] = AnyCodable([AnyCodable]()) }
+        if notes != nil || original["notes"] != nil { values["notes"] = AnyCodable(notes as Any? ?? NSNull()) }
+        try values.encode(to: encoder)
     }
 }
 
-/// Adult member of the household
 struct Adult: Codable, Identifiable {
-    var id: UUID = UUID()
+    var id = UUID()
     var name: String
-    var role: String  // "parent", "caregiver", etc.
+    var role: String
+    private var original: [String: AnyCodable] = [:]
 
-    enum CodingKeys: String, CodingKey {
-        case name
-        case role
-        // 'id' is omitted - client-side only for Identifiable
+    init(name: String, role: String) { self.name = name; self.role = role }
+    init(from decoder: Decoder) throws {
+        original = try [String: AnyCodable](from: decoder)
+        name = try profileText(original["name"]) ?? ""
+        role = try profileText(original["role"]) ?? ""
+    }
+    func encode(to encoder: Encoder) throws {
+        var values = original
+        if !name.isEmpty || original["name"] != nil { values["name"] = AnyCodable(name) }
+        if !role.isEmpty || original["role"] != nil { values["role"] = AnyCodable(role) }
+        try values.encode(to: encoder)
     }
 }
 
-/// Child member of the household
 struct Kid: Codable, Identifiable {
-    var id: UUID = UUID()
+    var id = UUID()
     var name: String
     var ageYears: Int
     var bedtime: String?
+    private var original: [String: AnyCodable] = [:]
+    private var originalAge: Double?
+    private var decoded = false
 
-    enum CodingKeys: String, CodingKey {
-        case name
-        case ageYears = "age_years"
-        case bedtime
+    init(name: String, ageYears: Int, bedtime: String? = nil) {
+        self.name = name; self.ageYears = ageYears; self.bedtime = bedtime
     }
+    init(from decoder: Decoder) throws {
+        original = try [String: AnyCodable](from: decoder)
+        decoded = true
+        name = try profileText(original["name"]) ?? ""
+        let age = original["age_years"] ?? original["age"]
+        if let age, !(age.value is NSNull) {
+            guard !(age.value is Bool), let number = (age.value as? Double) ?? (age.value as? Int).map(Double.init),
+                  number.isFinite, (0...120).contains(number) else {
+                throw ProfileModelError.invalidValue
+            }
+            originalAge = number
+        }
+        ageYears = originalAge.map(Int.init) ?? 0
+        bedtime = try profileText(original["bedtime"])
+    }
+    func encode(to encoder: Encoder) throws {
+        var values = original
+        if !name.isEmpty || original["name"] != nil { values["name"] = AnyCodable(name) }
+        if !decoded || originalAge.map({ Int($0) != ageYears }) == true || (originalAge == nil && ageYears != 0) {
+            values["age_years"] = AnyCodable(ageYears)
+            values.removeValue(forKey: "age")
+        }
+        if bedtime != nil || original["bedtime"] != nil { values["bedtime"] = AnyCodable(bedtime as Any? ?? NSNull()) }
+        try values.encode(to: encoder)
+    }
+}
+
+private enum ProfileModelError: Error { case invalidValue }
+private func profileText(_ value: AnyCodable?) throws -> String? {
+    guard let value, !(value.value is NSNull) else { return nil }
+    guard let string = value.value as? String else { throw ProfileModelError.invalidValue }
+    return string
+}
+private func profileJSON<T: Encodable>(_ value: T) throws -> AnyCodable {
+    try JSONDecoder().decode(AnyCodable.self, from: JSONEncoder().encode(value))
 }
 
 // MARK: - Dietary Preferences
@@ -99,12 +155,18 @@ struct UserProfileDTO: Codable {
     var userId: Int
     var consentAI: Bool
     var consentAnalytics: Bool
+    var contextRevision: String?
+    var contextReviews: [String: Bool]?
+    var contextWriteReceipt: ContextWriteReceipt?
     var household: HouseholdProfile?
     var pantry: [String: AnyCodable]?
     var schedule: [String: AnyCodable]?
     var preferences: [String: AnyCodable]?
 
     enum CodingKeys: String, CodingKey {
+        case contextRevision = "context_revision"
+        case contextReviews = "context_reviews"
+        case contextWriteReceipt = "context_write_receipt"
         case userId = "user_id"
         case consentAI = "consent_ai"
         case consentAnalytics = "consent_analytics"
@@ -125,13 +187,30 @@ struct ProfileUpdateRequest: Codable {
     var preferences: [String: AnyCodable]?
     var consentAI: Bool?
     var consentAnalytics: Bool?
+    var expectedContextRevision: String?
+    var requestId: UUID?
+    var reviewContext: [String]?
 
     enum CodingKeys: String, CodingKey {
+        case expectedContextRevision = "expected_context_revision"
+        case requestId = "request_id"
+        case reviewContext = "review_context"
         case household
         case pantry
         case schedule
         case preferences
         case consentAI = "consent_ai"
         case consentAnalytics = "consent_analytics"
+    }
+}
+
+struct ContextWriteReceipt: Codable {
+    let requestId: String
+    let appliedRevision: String
+    let isCurrent: Bool
+    enum CodingKeys: String, CodingKey {
+        case requestId = "request_id"
+        case appliedRevision = "applied_revision"
+        case isCurrent = "is_current"
     }
 }

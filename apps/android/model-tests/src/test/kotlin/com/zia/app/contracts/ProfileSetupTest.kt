@@ -135,4 +135,19 @@ class ProfileSetupTest {
         profile.setupPatch(1, emptyList(), emptyList(), avoidIngredients = emptyList())
     }
 
+
+    @Test
+    fun contextReviewReceiptAndRetryBodyUseCanonicalProducerFields() {
+        val fixture = javaClass.classLoader.getResourceAsStream("profile_context_contract.json")!!.bufferedReader().use { gson.fromJson(it, com.google.gson.JsonObject::class.java) }
+        val response = gson.fromJson(fixture.get("after"), ProfileResponse::class.java)
+        assertEquals(mapOf("meals" to true, "routines" to false), response.contextReviews)
+        assertEquals(response.contextRevision, response.contextWriteReceipt!!.appliedRevision)
+        assertTrue(response.contextWriteReceipt!!.isCurrent)
+        val raw = fixture.getAsJsonObject("request")
+        val request = gson.fromJson(raw, com.zia.app.data.api.models.ProfilePatch::class.java)
+        assertEquals(raw, gson.toJsonTree(request))
+        assertNull(request.household)
+        assertNull(request.schedule)
+        assertEquals(2, response.householdDetails().adultCount)
+    }
 }

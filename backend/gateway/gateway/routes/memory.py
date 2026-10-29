@@ -5,23 +5,26 @@ Includes consent gates and authentication.
 
 Step 40: Added onboarding completion tracking with metrics.
 """
+from typing import Any, Dict, List, Literal, Optional
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
-from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field, model_validator
 
 from gateway.auth.dependencies import get_current_user
-from gateway.store.profile import (
-    get_or_create_profile,
-    update_profile,
-    upsert_memory,
-    query_memories,
-    delete_memory,
-)
+from gateway.observability.logging import get_logger
 from gateway.observability.metrics import (
     onboarding_completed_total,
 )
-from gateway.observability.logging import get_logger
 from gateway.services import analytics
+from gateway.services.profile_review import ContextConflict
+from gateway.store.profile import (
+    delete_memory,
+    get_or_create_profile,
+    query_memories,
+    update_profile,
+    upsert_memory,
+)
 
 logger = get_logger(__name__)
 
@@ -38,6 +41,19 @@ class ProfilePatch(BaseModel):
     pantry: Optional[Dict[str, Any]] = None
     schedule: Optional[Dict[str, Any]] = None
     preferences: Optional[Dict[str, Any]] = None
+    expected_context_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    request_id: UUID | None = None
+    review_context: list[Literal["meals", "routines"]] = Field(default_factory=list, max_length=2)
+
+    @model_validator(mode="after")
+    def guarded_context(self):
+        if (self.request_id is None) != (self.expected_context_revision is None):
+            raise ValueError("A context revision and save identifier must be supplied together.")
+        if self.review_context and self.request_id is None:
+            raise ValueError("Context reviews require a revision and save identifier.")
+        if self.request_id is not None and (self.pantry is not None or self.consent_ai is not None or self.consent_analytics is not None):
+            raise ValueError("Save household context separately from pantry or consent changes.")
+        return self
 
 
 class MemoryUpsert(BaseModel):
@@ -79,7 +95,17 @@ def api_patch_profile(
     was_onboarded = current_profile.get("preferences", {}).get("onboarding_completed", False)
 
     # Perform the update
-    prof = update_profile(user_id, patch.model_dump(exclude_none=True))
+    body = patch.model_dump(exclude_none=True, exclude={"expected_context_revision", "request_id", "review_context"})
+    try:
+        if patch.request_id is None:
+            prof = update_profile(user_id, body)
+        else:
+            prof = update_profile(user_id, body, expected_revision=patch.expected_context_revision,
+                                  request_id=patch.request_id, reviewed=patch.review_context)
+    except ContextConflict as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
 
     # Check if onboarding just completed
     new_preferences = prof.get("preferences", {})

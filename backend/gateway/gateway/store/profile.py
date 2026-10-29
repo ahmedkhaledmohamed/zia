@@ -13,13 +13,14 @@ Pantry structure:
     "last_updated": "2025-11-27T10:15:00Z"
 }
 """
-import os
-import json
 import datetime as dt
-from typing import Any, Dict, Optional, List
+import json
+import os
+from typing import Any, Dict, List, Optional
 
-from gateway.crypto.field_enc import maybe_encrypt, maybe_decrypt
+from gateway.crypto.field_enc import maybe_decrypt, maybe_encrypt
 from gateway.db.connection import get_connection
+from gateway.services.profile_review import merge_context, snapshot
 
 TTL_DAYS = int(os.getenv("MEMORY_TTL_DAYS", "90"))
 
@@ -41,7 +42,7 @@ def get_or_create_profile(user_id: int) -> Dict[str, Any]:
 
     if not row:
         # Should not happen after touch, but handle gracefully
-        return {
+        return snapshot({
             "user_id": user_id,
             "consent_ai": True,
             "consent_analytics": True,
@@ -49,19 +50,16 @@ def get_or_create_profile(user_id: int) -> Dict[str, Any]:
             "pantry": {"items": [], "last_updated": None},
             "schedule": {},
             "preferences": _ensure_onboarding_defaults({}),
-        }
+        })
 
-    # Ensure onboarding defaults are present in preferences
-    preferences = _ensure_onboarding_defaults(row[6] or {})
+    return snapshot(_profile_row(row))
 
+
+def _profile_row(row):
     return {
-        "user_id": row[0],
-        "consent_ai": row[1],
-        "consent_analytics": row[2],
-        "household": row[3] or {},
-        "pantry": row[4] or {},
-        "schedule": row[5] or {},
-        "preferences": preferences,
+        "user_id": row[0], "consent_ai": row[1], "consent_analytics": row[2],
+        "household": row[3] or {}, "pantry": row[4] or {}, "schedule": row[5] or {},
+        "preferences": _ensure_onboarding_defaults(row[6] or {}),
     }
 
 
@@ -75,50 +73,33 @@ def _ensure_onboarding_defaults(preferences: Dict[str, Any]) -> Dict[str, Any]:
     return preferences
 
 
-def update_profile(user_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:
-    """Update user profile with partial data.
-
-    For JSONB fields (household, pantry, schedule, preferences), this performs
-    a shallow merge with existing values rather than replacing entirely.
-    This preserves fields like onboarding_completed when only updating timezone.
-    """
+def update_profile(user_id: int, patch: Dict[str, Any], *, expected_revision=None,
+                   request_id=None, reviewed=()) -> Dict[str, Any]:
+    """Merge against the locked current row; optionally reject stale context edits."""
     allowed = {"consent_ai", "consent_analytics", "household", "pantry", "schedule", "preferences"}
-    jsonb_fields = {"household", "pantry", "schedule", "preferences"}
-    sets = []
-    vals = []
-
-    # Get current profile to merge JSONB fields
-    current = get_or_create_profile(user_id)
-
-    for k, v in patch.items():
-        if k in allowed:
-            if k in jsonb_fields and isinstance(v, dict):
-                # Merge with existing JSONB field instead of replacing
-                existing = current.get(k, {}) or {}
-                merged = {**existing, **v}
-                sets.append(f"{k}=%s")
-                vals.append(json.dumps(merged))
-            elif isinstance(v, (dict, list)):
-                sets.append(f"{k}=%s")
-                vals.append(json.dumps(v))
-            else:
-                sets.append(f"{k}=%s")
-                vals.append(v)
-
-    if not sets:
-        # No valid fields to update
-        return get_or_create_profile(user_id)
-
-    # Add updated_at
-    sets.append("updated_at=NOW()")
-
-    q = f"UPDATE user_profiles SET {', '.join(sets)} WHERE user_id=%s"
-    vals.append(user_id)
-
-    with get_connection() as _conn, _conn.cursor() as cur:
-        cur.execute(q, tuple(vals))
-
-    return get_or_create_profile(user_id)
+    patch = {key: value for key, value in patch.items() if key in allowed}
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        cur.execute("SELECT touch_user_profile(%s)", (user_id,))
+        cur.execute("""
+            SELECT user_id, consent_ai, consent_analytics, household, pantry, schedule, preferences
+            FROM user_profiles WHERE user_id=%s FOR UPDATE
+        """, (user_id,))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("Household profile was not found.")
+        current = _profile_row(row)
+        updated, receipt, write = merge_context(current, patch, reviewed, request_id, expected_revision)
+        if write:
+            keys = set(patch)
+            if updated["preferences"] != current["preferences"]:
+                keys.add("preferences")
+            if keys:
+                ordered = sorted(keys)
+                values = [json.dumps(updated[key]) if key not in ("consent_ai", "consent_analytics")
+                          else updated[key] for key in ordered]
+                cur.execute("UPDATE user_profiles SET " + ", ".join(key + "=%s" for key in ordered)
+                            + ", updated_at=NOW() WHERE user_id=%s", (*values, user_id))
+        return snapshot(updated, receipt)
 
 
 # -------- Memories --------

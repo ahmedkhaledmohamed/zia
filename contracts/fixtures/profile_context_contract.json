@@ -1,0 +1,129 @@
+{
+  "before": {
+    "user_id": 1,
+    "consent_ai": true,
+    "consent_analytics": false,
+    "household": {
+      "adults": 2,
+      "kids": [
+        {
+          "name": "Synthetic child",
+          "age": 0.5,
+          "bedtime": "19:00",
+          "extra": "preserve"
+        }
+      ],
+      "notes": "Synthetic note",
+      "extra": "preserve"
+    },
+    "pantry": {
+      "items": []
+    },
+    "schedule": {
+      "weekday_bedtime": "8:00 PM",
+      "weekend_bedtime": "8:30 PM",
+      "school": "08:00"
+    },
+    "preferences": {
+      "onboarding_completed": false,
+      "onboarding_version": 0,
+      "allergies": [
+        "Peanuts"
+      ],
+      "diet": {
+        "avoid_ingredients": [
+          "sesame"
+        ],
+        "preferred_cuisines": [
+          "mixed"
+        ]
+      },
+      "theme": "dark"
+    },
+    "context_revision": "5008cb6dd23d9eee8c56f304515402c42f691ec04af341723070091c4cd3bbde",
+    "context_reviews": {
+      "meals": false,
+      "routines": false
+    }
+  },
+  "request": {
+    "preferences": {
+      "onboarding_completed": true
+    },
+    "expected_context_revision": "5008cb6dd23d9eee8c56f304515402c42f691ec04af341723070091c4cd3bbde",
+    "request_id": "00000000-0000-4000-8000-000000000031",
+    "review_context": [
+      "meals"
+    ]
+  },
+  "after": {
+    "user_id": 1,
+    "consent_ai": true,
+    "consent_analytics": false,
+    "household": {
+      "adults": 2,
+      "kids": [
+        {
+          "name": "Synthetic child",
+          "age": 0.5,
+          "bedtime": "19:00",
+          "extra": "preserve"
+        }
+      ],
+      "notes": "Synthetic note",
+      "extra": "preserve"
+    },
+    "pantry": {
+      "items": []
+    },
+    "schedule": {
+      "weekday_bedtime": "8:00 PM",
+      "weekend_bedtime": "8:30 PM",
+      "school": "08:00"
+    },
+    "preferences": {
+      "onboarding_completed": true,
+      "onboarding_version": 0,
+      "allergies": [
+        "Peanuts"
+      ],
+      "diet": {
+        "avoid_ingredients": [
+          "sesame"
+        ],
+        "preferred_cuisines": [
+          "mixed"
+        ]
+      },
+      "theme": "dark"
+    },
+    "context_revision": "8edb07c49618063968b1724a2675b0df4f716cb2f27584f72fc84416cb003a2e",
+    "context_reviews": {
+      "meals": true,
+      "routines": false
+    },
+    "context_write_receipt": {
+      "request_id": "00000000-0000-4000-8000-000000000031",
+      "applied_revision": "8edb07c49618063968b1724a2675b0df4f716cb2f27584f72fc84416cb003a2e",
+      "is_current": true
+    }
+  },
+  "canonical_household": {
+    "adults": [
+      {
+        "name": "Synthetic adult",
+        "role": "caregiver",
+        "extra": "preserve"
+      },
+      {}
+    ],
+    "kids": [
+      {
+        "name": "Synthetic child",
+        "age_years": 6,
+        "extra": "preserve"
+      }
+    ],
+    "extra": "preserve"
+  }
+}
