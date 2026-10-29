@@ -70,6 +70,10 @@ struct MealPlannerView: View {
     @State private var mealReminderTime = Date()
 
     var body: some View {
+        HouseholdContextGate(task: .meals) { content }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                 // Error message

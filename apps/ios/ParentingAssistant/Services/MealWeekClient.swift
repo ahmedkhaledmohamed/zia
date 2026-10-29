@@ -9,6 +9,7 @@ final class MealWeekClient: ObservableObject {
     @Published var error: String?
     @Published var notice: String?
     @Published var conflict = false
+    @Published var needsFoodReview = false
     @Published var today = MealWeekCalendar.string(Date())
     @Published var timezone = TimeZone.current.identifier
     @Published var current: MealWeekSnapshot?
@@ -209,6 +210,7 @@ final class MealWeekClient: ObservableObject {
 
     func previewAssignment() async {
         await task {
+            guard try await foodContextReviewed() else { return }
             guard let source else { throw URLError(.cannotParseResponse) }
             let existing: MealWeekLookup = try await request("/v1/meal-weeks/\(assignmentStart)")
             let covering: MealWeekLookup = try await request(path("/v1/meal-weeks/covering", ["on": assignmentStart]))
@@ -230,6 +232,7 @@ final class MealWeekClient: ObservableObject {
 
     func searchRecipes() async {
         await task {
+            guard try await foodContextReviewed() else { return }
             let result: WeekRecipeResults = try await request(path("/v1/meal-weeks/recipes", ["servings": String(editServings), "query": query]))
             let old = editDate.flatMap { editingWeek?.meal(on: $0) }
             recipes = result.recipes.filter { $0.recipe_id != old?.recipe_id || editServings != old?.servings }
@@ -238,11 +241,22 @@ final class MealWeekClient: ObservableObject {
 
     func previewEdit(_ values: [String: AnyCodable], in snapshot: MealWeekSnapshot) async {
         await task {
+            guard try await foodContextReviewed() else { return }
             let preview: MealWeekPreview = try await request("/v1/meal-weeks/\(snapshot.artifact.id)/preview", body: values)
             try storePending(PendingMealWeekChange(kind: "edit", baseArtifactId: snapshot.artifact.id,
                 body: values, preview: preview, requestId: UUID(), previousWeek: snapshot, overlappingWeek: nil))
             panel = nil
         }
+    }
+
+    private func foodContextReviewed() async throws -> Bool {
+        let profile: UserProfileDTO = try await request("/v1/memory/profile")
+        guard profile.contextReviews?["meals"] == true else {
+            if pending?.attempted != true { try storePending(nil) }
+            panel = nil; error = nil; needsFoodReview = true
+            return false
+        }
+        return true
     }
 
     func dismissPanel() {
@@ -256,6 +270,7 @@ final class MealWeekClient: ObservableObject {
         working = true; error = nil
         defer { working = false }
         do {
+            if !change.attempted { guard try await foodContextReviewed() else { return } }
             change.attempted = true
             try storePending(change) // Persist operation identity before sending, including after relaunch.
             let path: String

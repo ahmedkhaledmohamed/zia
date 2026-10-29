@@ -1,194 +1,150 @@
 import SwiftUI
 import Combine
 
-/// ViewModel for managing onboarding flow state and submission
 @MainActor
-final class OnboardingViewModel: ObservableObject {
-    // MARK: - Published State
+final class HouseholdContextViewModel: ObservableObject {
+    @Published var draft: HouseholdContextDraft?
+    @Published var retainedDraft: HouseholdContextDraft?
+    @Published var loading = true
+    @Published var saving = false
+    @Published var error: String?
+    @Published var notice: String?
+    @Published var conflict = false
+    @Published var pending: PendingHouseholdContextSave?
+    @Published var task: HouseholdContextTask
+    @Published var saved = false
+    private let requestedTask: HouseholdContextTask
+    private let onboarding: Bool
+    private let accountId: Int
+    private let directory: URL?
+    private var profile: UserProfileDTO?
+    private var recoveryFailed = false
 
-    @Published var currentStep: Int {
-        didSet { UserDefaults.standard.set(currentStep, forKey: "onboarding_step") }
-    }
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-    @Published var showChoiceSheet = false
-    @Published var onboardingComplete = false
-
-    // Step 2: Kids
-    @Published var kids: [Kid] {
-        didSet { persistKids() }
-    }
-
-    // Step 3: Allergies
-    @Published var allergies: [String] {
-        didSet { UserDefaults.standard.set(allergies, forKey: "onboarding_allergies") }
-    }
-
-    // Step 4: Bedtime
-    @Published var weekdayBedtime: Date = Calendar.current.date(
-        bySettingHour: 20,
-        minute: 0,
-        second: 0,
-        of: Date()
-    ) ?? Date()
-    @Published var windDownMinutes: Int = 30
-
-    // MARK: - Init (Restore Persisted State)
-
-    init() {
-        let savedStep = UserDefaults.standard.integer(forKey: "onboarding_step")
-        self.currentStep = savedStep > 0 ? savedStep : 1
-        self.allergies = UserDefaults.standard.stringArray(forKey: "onboarding_allergies") ?? []
-        self.kids = Self.loadPersistedKids()
-    }
-
-    // MARK: - Dependencies
-
-    private let profileClient = ProfileClient()
-
-    // MARK: - Computed Properties
-
-    var formattedBedtime: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: weekdayBedtime)
-    }
-
-    var canProceedFromKids: Bool {
-        !kids.isEmpty
-    }
-
-    // MARK: - Actions
-
-    /// Submit all onboarding data to the backend
-    func submitOnboarding() async {
-        isLoading = true
-        errorMessage = nil
-
+    init(task: HouseholdContextTask, onboarding: Bool = false, directory: URL? = nil) {
+        self.task = task; requestedTask = task; self.onboarding = onboarding
+        accountId = AppSession.shared.userId ?? 0; self.directory = directory
         do {
-            // Build the profile update payload
-            let household = HouseholdProfile(
-                adults: [Adult(name: "Me", role: "parent")],
-                kids: kids
-            )
+            let url = try journalURL()
+            if FileManager.default.fileExists(atPath: url.path) {
+                pending = try JSONDecoder().decode(PendingHouseholdContextSave.self, from: Data(contentsOf: url))
+                self.task = pending?.task ?? task
+            }
+        } catch { recoveryFailed = true; self.error = "Couldn't read an earlier local save. Reload saved details before editing." }
+    }
 
-            // Build schedule preferences
-            let schedule: [String: AnyCodable] = [
-                "bedtime": AnyCodable([
-                    "weekday": formattedBedtime,
-                    "weekend": formattedBedtime, // Same for now
-                    "wind_down_minutes": windDownMinutes
-                ])
-            ]
+    static func recoveryTask() -> HouseholdContextTask? {
+        let recovery = HouseholdContextViewModel(task: .all)
+        return recovery.pending?.task ?? (recovery.needsRecoveryReset ? .all : nil)
+    }
 
-            // Build diet preferences within a larger preferences object
-            let preferences: [String: AnyCodable] = [
-                "diet": AnyCodable([
-                    "allergies": allergies,
-                    "avoid_ingredients": [] as [String]
-                ]),
-                "onboarding_completed": AnyCodable(true),
-                "onboarding_version": AnyCodable(1)
-            ]
+    private func journalURL() throws -> URL {
+        var folder = try directory ?? FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("PendingHouseholdContext", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues(); values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        return folder.appendingPathComponent("account-\(accountId).json")
+    }
 
-            // First update household
-            _ = try await profileClient.updateHousehold(household)
+    private func store(_ value: PendingHouseholdContextSave?) throws {
+        let url = try journalURL()
+        if let value {
+            try JSONEncoder().encode(value).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } else if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        pending = value
+    }
 
-            // Then update schedule
-            _ = try await updateSchedule(schedule)
+    func load(preserveDraft: Bool = false, discardRecovery: Bool = false) async {
+        guard !saving else { return }
+        loading = true; saved = false
+        if !recoveryFailed { error = nil }
+        defer { loading = false }
+        do {
+            guard AppSession.shared.userId == accountId else { throw URLError(.userAuthenticationRequired) }
+            let fresh = try await ProfileClient().fetchProfile()
+            guard AppSession.shared.userId == accountId else { throw URLError(.userAuthenticationRequired) }
+            if discardRecovery {
+                try store(nil); recoveryFailed = false; task = requestedTask
+            }
+            if preserveDraft { retainedDraft = draft }
+            profile = fresh
+            var displayed = fresh
+            if let request = pending?.request {
+                displayed.household = request.household ?? fresh.household
+                if let prefs = request.preferences { displayed.preferences = (fresh.preferences ?? [:]).merging(prefs) { _, new in new } }
+                if let schedule = request.schedule { displayed.schedule = (fresh.schedule ?? [:]).merging(schedule) { _, new in new } }
+            }
+            draft = try HouseholdContextDraft(profile: displayed, task: task)
+            conflict = false
+            error = nil
+            if preserveDraft { notice = "Latest details loaded. Compare your previous entries before saving." }
+        } catch { self.error = "Couldn't load editable household details. Retry before saving; existing details have not been replaced." }
+    }
 
-            // Finally update preferences (including onboarding_completed flag)
-            _ = try await profileClient.updatePreferences(preferences)
-
-            isLoading = false
-            // Advance to first-plan step instead of choice sheet
-            currentStep = 5
-
+    func save() async {
+        guard !saving, !loading, !recoveryFailed, !conflict else { return }
+        saving = true; error = nil; notice = nil
+        defer { saving = false }
+        do {
+            guard AppSession.shared.userId == accountId, let jwt = AppSession.shared.jwt else { throw URLError(.userAuthenticationRequired) }
+            let change: PendingHouseholdContextSave
+            if let pending { change = pending } else {
+                guard let draft, let profile else { throw URLError(.cannotParseResponse) }
+                let complete = onboarding || !Self.completed(profile)
+                change = PendingHouseholdContextSave(task: task,
+                    request: try draft.patch(task: task, completeOnboarding: complete, requestId: UUID()))
+            }
+            var attempted = change; attempted.attempted = true
+            try store(attempted)
+            let request = try APIClient(jwt: jwt).makeRequest(path: "/v1/memory/profile", method: "PATCH", body: change.request)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard AppSession.shared.userId == accountId, let http = response as? HTTPURLResponse else { throw URLError(.userAuthenticationRequired) }
+            try APIClient.handleHTTP(http, data: data)
+            let result = try JSONDecoder().decode(UserProfileDTO.self, from: data)
+            guard let receipt = result.contextWriteReceipt,
+                  UUID(uuidString: receipt.requestId) == change.request.requestId else { throw URLError(.cannotParseResponse) }
+            try store(nil)
+            profile = result
+            NotificationCenter.default.post(name: Notification.Name("HouseholdContextChanged"), object: nil)
+            if !receipt.isCurrent {
+                retainedDraft = draft
+                draft = try HouseholdContextDraft(profile: result, task: requestedTask)
+                task = requestedTask
+                notice = "Your earlier save was applied, then details changed elsewhere. Review the latest details before continuing."
+                return
+            }
+            if task != requestedTask {
+                task = requestedTask
+                draft = try HouseholdContextDraft(profile: result, task: task)
+                notice = "Earlier save recovered. Review this task's details before continuing."
+                return
+            }
+            let requiredReviews = change.request.reviewContext ?? []
+            guard requiredReviews.allSatisfy({ result.contextReviews?[$0] == true }),
+                  !onboarding || Self.completed(result) else { throw URLError(.cannotParseResponse) }
+            if Self.completed(result) { OnboardingStateManager.shared.markOnboardingComplete() }
+            saved = true
         } catch {
-            isLoading = false
-            errorMessage = "Failed to save profile: \(error.localizedDescription)"
+            let code = (error as NSError).code
+            if code == 409 {
+                do { try store(nil) } catch { self.error = "Couldn't clear the local retry. Reload saved details before continuing."; recoveryFailed = true; return }
+                conflict = true
+                self.error = "Household details changed elsewhere. Reload the latest details; your entries remain available to compare."
+            } else if (400..<500).contains(code) {
+                do { try store(nil) } catch { recoveryFailed = true }
+                self.error = "These details weren't accepted. Review members, exclusions and bedtime, then try again."
+            } else if pending == nil {
+                self.error = "Check household members, child ages, exclusions confirmation and bedtime before saving."
+            } else { self.error = "Save isn't confirmed. Retry this same save to recover its result." }
         }
     }
 
-    /// Clear persisted onboarding state after completion
-    func clearPersistedState() {
-        UserDefaults.standard.removeObject(forKey: "onboarding_step")
-        UserDefaults.standard.removeObject(forKey: "onboarding_kids")
-        UserDefaults.standard.removeObject(forKey: "onboarding_allergies")
+    private static func completed(_ profile: UserProfileDTO) -> Bool {
+        let value = profile.preferences?["onboarding_completed"]?.value
+        return (value as? Bool) == true || (value as? Int).map({ $0 != 0 }) == true
     }
-
-    // MARK: - Kids Persistence
-
-    private func persistKids() {
-        if let encoded = try? JSONEncoder().encode(kids) {
-            UserDefaults.standard.set(encoded, forKey: "onboarding_kids")
-        }
-    }
-
-    private static func loadPersistedKids() -> [Kid] {
-        guard let data = UserDefaults.standard.data(forKey: "onboarding_kids"),
-              let kids = try? JSONDecoder().decode([Kid].self, from: data) else { return [] }
-        return kids
-    }
-
-    /// Helper to update schedule via profile patch
-    private func updateSchedule(_ schedule: [String: AnyCodable]) async throws -> UserProfileDTO {
-        guard AppSession.shared.userId != nil else {
-            throw NSError(domain: "OnboardingViewModel", code: 401,
-                         userInfo: [NSLocalizedDescriptionKey: "Not authenticated"])
-        }
-
-        let request = ProfileUpdateRequest(schedule: schedule)
-
-        let apiClient = APIClient(jwt: AppSession.shared.jwt)
-        let urlRequest = try apiClient.makeRequest(
-            path: "/v1/memory/profile",
-            method: "PATCH",
-            body: request
-        )
-
-        let (data, response) = try await URLSession.shared.data(for: urlRequest)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw NSError(domain: "OnboardingViewModel", code: 500,
-                         userInfo: [NSLocalizedDescriptionKey: "Invalid response"])
-        }
-
-        try APIClient.handleHTTP(httpResponse, data: data)
-
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(UserProfileDTO.self, from: data)
-    }
-
-    /// Generate a prefilled goal based on onboarding data
-    func generateMealPlanGoal() -> String {
-        var goal = "Plan 3 kid-friendly dinners for this week"
-
-        if let youngestKid = kids.min(by: { $0.ageYears < $1.ageYears }) {
-            goal += " for a \(youngestKid.ageYears)-year-old"
-        }
-
-        if !allergies.isEmpty {
-            let allergyList = allergies.prefix(3).joined(separator: ", ")
-            goal += " avoiding \(allergyList)"
-        }
-
-        return goal
-    }
-
-    /// Generate a prefilled goal for bedtime routine
-    func generateBedtimeGoal() -> String {
-        var goal = "Create a \(windDownMinutes)-minute bedtime routine"
-
-        if let youngestKid = kids.min(by: { $0.ageYears < $1.ageYears }) {
-            goal += " for my \(youngestKid.ageYears)-year-old"
-        }
-
-        goal += " starting at \(formattedBedtime)"
-
-        return goal
-    }
+    var canEdit: Bool { !loading && !saving && pending == nil && !recoveryFailed && !conflict }
+    var needsRecoveryReset: Bool { recoveryFailed }
 }
 
 // MARK: - Onboarding State Manager

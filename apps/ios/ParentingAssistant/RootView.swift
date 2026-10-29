@@ -7,6 +7,7 @@ struct RootView: View {
     }
     @State private var selectedTab = 0
     @State private var destination: Destination?
+    @State private var contextRecovery: HouseholdContextTask?
     @StateObject private var session = AppSession.shared
     @StateObject private var week: MealWeekClient
     @EnvironmentObject var deepLinkManager: DeepLinkManager
@@ -40,20 +41,43 @@ struct RootView: View {
         .environmentObject(week)
         .tint(DS.Colors.primary)
         .task {
+            contextRecovery = HouseholdContextViewModel.recoveryTask()
             await week.refresh()
             handleHandoff()
             handleDeepLink(deepLinkManager.pendingDestination)
         }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HouseholdContextChanged"))) { _ in Task { await week.refresh() } }
         .onChange(of: navigateToMeals) { _, _ in handleHandoff() }
         .onChange(of: navigateToRoutines) { _, _ in handleHandoff() }
         .onChange(of: navigateToChores) { _, _ in handleHandoff() }
         .onChange(of: siriQuestion) { _, question in if question != nil { destination = .chat } }
         .onChange(of: deepLinkManager.pendingDestination) { _, value in handleDeepLink(value) }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ShowMorningBriefing"))) { _ in destination = .briefing }
-        .sheet(isPresented: Binding(get: { week.panel != nil || week.pending != nil || destination != nil }, set: { showing in
-            if !showing { week.dismissPanel(); destination = nil }
+        .sheet(isPresented: Binding(get: { contextRecovery != nil || week.needsFoodReview || week.panel != nil || week.pending != nil || destination != nil }, set: { showing in
+            if !showing { contextRecovery = nil; week.needsFoodReview = false; week.dismissPanel(); destination = nil }
         }), onDismiss: { if !week.conflict { Task { await week.refresh() } } }, content: {
-            if week.panel != nil || week.pending != nil {
+            if let recovery = contextRecovery {
+                NavigationStack {
+                    HouseholdContextEditor(task: recovery) {
+                        contextRecovery = nil
+                        switch recovery {
+                        case .meals: destination = .meals
+                        case .routines: destination = .routines
+                        case .chores: destination = .chores
+                        case .all: break
+                        }
+                    }
+                }
+            } else if week.needsFoodReview {
+                NavigationStack {
+                    HouseholdContextEditor(task: .meals) {
+                        week.needsFoodReview = false
+                        week.notice = "Household details saved. Review the dinner dates or change again."
+                        Task { await week.refresh() }
+                    }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { week.needsFoodReview = false } } }
+                }
+            } else if week.panel != nil || week.pending != nil {
                 MealWeekChangeView().environmentObject(week)
             } else {
                 NavigationStack {

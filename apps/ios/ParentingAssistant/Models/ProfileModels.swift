@@ -214,3 +214,173 @@ struct ContextWriteReceipt: Codable {
         case isCurrent = "is_current"
     }
 }
+
+// Shared setup/editor rules. Only the selected task's fields are written.
+enum HouseholdContextTask: String, Codable, Identifiable {
+    case meals, routines, chores, all
+    var id: String { rawValue }
+    var needsFood: Bool { self == .meals || self == .all }
+    var needsBedtime: Bool { self == .routines }
+    var title: String {
+        switch self {
+        case .meals: "Meal planning details"
+        case .routines: "Bedtime details"
+        case .chores: "Household members"
+        case .all: "Household details"
+        }
+    }
+}
+
+struct HouseholdContextChild: Identifiable {
+    let id = UUID()
+    var name: String
+    var age: String
+    var original: [String: AnyCodable]
+}
+
+struct HouseholdContextDraft {
+    let contextTask: HouseholdContextTask
+    var adultCount: Int
+    var children: [HouseholdContextChild]
+    var notes: String
+    var allergies: [String] { didSet { exclusionsConfirmed = false } }
+    var avoidIngredients: [String] { didSet { exclusionsConfirmed = false } }
+    var exclusionsConfirmed = false
+    var weekdayBedtime: String
+    var weekendBedtime: String
+    var setBedtime: Bool
+    private let household: [String: AnyCodable]
+    private let preferences: [String: AnyCodable]
+    private let schedule: [String: AnyCodable]
+    private let revision: String
+
+    init(profile: UserProfileDTO, task: HouseholdContextTask) throws {
+        guard let revision = profile.contextRevision, revision.count == 64 else { throw ProfileModelError.invalidValue }
+        self.revision = revision
+        contextTask = task
+        let household = try profile.household.map(profileJSON)?.value as? [String: AnyCodable] ?? [:]
+        self.household = household
+        preferences = profile.preferences ?? [:]
+        schedule = profile.schedule ?? [:]
+        adultCount = profile.household?.adults.count ?? 1
+        notes = profile.household?.notes ?? ""
+        let kids = household["kids"]?.value as? [AnyCodable] ?? []
+        children = kids.map { value in
+            let raw = value.value as? [String: AnyCodable] ?? [:]
+            let age = (raw["age_years"] ?? raw["age"])?.value
+            return HouseholdContextChild(name: raw["name"]?.value as? String ?? "",
+                age: age.map { String(describing: $0) } ?? "", original: raw)
+        }
+        let diet: [String: AnyCodable]
+        if task.needsFood {
+            if let raw = preferences["diet"], !(raw.value is NSNull), !(raw.value is [String: AnyCodable]) {
+                throw ProfileModelError.invalidValue
+            }
+            diet = preferences["diet"]?.value as? [String: AnyCodable] ?? [:]
+            allergies = try Self.strings(diet["allergies"], preferences["allergies"])
+            avoidIngredients = try Self.strings(diet["avoid_ingredients"], preferences["avoid_ingredients"])
+        } else { allergies = []; avoidIngredients = [] }
+        let bedtime = schedule["bedtime"]?.value as? [String: AnyCodable] ?? [:]
+        weekdayBedtime = bedtime["weekday"]?.value as? String ?? schedule["weekday_bedtime"]?.value as? String ?? ""
+        weekendBedtime = bedtime["weekend"]?.value as? String ?? schedule["weekend_bedtime"]?.value as? String ?? ""
+        setBedtime = task.needsBedtime
+    }
+
+    var keptAdultNames: [String] {
+        (household["adults"]?.value as? [AnyCodable] ?? []).prefix(adultCount).compactMap {
+            ($0.value as? [String: AnyCodable])?["name"]?.value as? String
+        }.filter { !$0.isEmpty }
+    }
+    var removedAdultNames: [String] {
+        (household["adults"]?.value as? [AnyCodable] ?? []).dropFirst(adultCount).compactMap {
+            ($0.value as? [String: AnyCodable])?["name"]?.value as? String
+        }.filter { !$0.isEmpty }
+    }
+
+    private static func strings(_ values: AnyCodable?...) throws -> [String] {
+        var result: [String] = []
+        for value in values {
+            guard let value, !(value.value is NSNull) else { continue }
+            let strings: [String]
+            if let string = value.value as? String { strings = [string] } else if let array = value.value as? [AnyCodable] {
+                strings = try array.map {
+                    guard let string = $0.value as? String else { throw ProfileModelError.invalidValue }
+                    return string
+                }
+            } else { throw ProfileModelError.invalidValue }
+            for string in strings {
+                let name = string.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty && !result.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { result.append(name) }
+            }
+        }
+        return result
+    }
+
+    func patch(task: HouseholdContextTask, completeOnboarding: Bool, requestId: UUID) throws -> ProfileUpdateRequest {
+        guard task == contextTask, (0...24).contains(adultCount), (1...24).contains(adultCount + children.count),
+              !task.needsFood || exclusionsConfirmed else { throw ProfileModelError.invalidValue }
+        var members = household
+        if let adults = household["adults"]?.value as? [AnyCodable] {
+            members["adults"] = AnyCodable((0..<adultCount).map { index in
+                index < adults.count ? adults[index] : AnyCodable([String: AnyCodable]())
+            })
+        } else { members["adults"] = AnyCodable(adultCount) }
+        members["kids"] = AnyCodable(try children.map { child in
+            guard let age = Double(child.age.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")), age.isFinite, (0...120).contains(age) else { throw ProfileModelError.invalidValue }
+            var raw = child.original
+            if !child.name.isEmpty || raw["name"] != nil { raw["name"] = AnyCodable(child.name.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            let old = (raw["age_years"] ?? raw["age"])?.value
+            let originalAge = (old as? Double) ?? (old as? Int).map(Double.init)
+            if originalAge != age {
+                raw["age_years"] = AnyCodable(age)
+                raw.removeValue(forKey: "age")
+            }
+            return AnyCodable(raw)
+        })
+        if members["children"] != nil { members["children"] = AnyCodable([AnyCodable]()) }
+        if !notes.isEmpty || members["notes"] != nil { members["notes"] = AnyCodable(notes.isEmpty ? NSNull() : notes as Any) }
+        var prefs: [String: AnyCodable] = [:]
+        var reviewed: [String] = []
+        if task.needsFood {
+            var diet = preferences["diet"]?.value as? [String: AnyCodable] ?? [:]
+            for key in ["preferred_cuisines", "diet_style"] where diet[key] == nil { diet[key] = preferences[key] }
+            diet["allergies"] = AnyCodable(allergies.map(AnyCodable.init))
+            diet["avoid_ingredients"] = AnyCodable(avoidIngredients.map(AnyCodable.init))
+            prefs["diet"] = AnyCodable(diet)
+            prefs["allergies"] = AnyCodable([AnyCodable]())
+            prefs["avoid_ingredients"] = AnyCodable([AnyCodable]())
+            reviewed.append("meals")
+        }
+        if completeOnboarding {
+            prefs["onboarding_completed"] = AnyCodable(true)
+            prefs["onboarding_version"] = AnyCodable(3)
+        }
+        var times: [String: AnyCodable]?
+        if task.needsBedtime || (task == .all && setBedtime) {
+            guard Self.validTime(weekdayBedtime), Self.validTime(weekendBedtime) else { throw ProfileModelError.invalidValue }
+            var bedtime = schedule["bedtime"]?.value as? [String: AnyCodable] ?? [:]
+            bedtime["weekday"] = AnyCodable(weekdayBedtime.trimmingCharacters(in: .whitespaces))
+            bedtime["weekend"] = AnyCodable(weekendBedtime.trimmingCharacters(in: .whitespaces))
+            times = ["bedtime": AnyCodable(bedtime), "weekday_bedtime": AnyCodable(weekdayBedtime), "weekend_bedtime": AnyCodable(weekendBedtime)]
+            reviewed.append("routines")
+        }
+        return ProfileUpdateRequest(household: try JSONDecoder().decode(HouseholdProfile.self, from: JSONEncoder().encode(members)),
+            schedule: times, preferences: prefs.isEmpty ? nil : prefs, expectedContextRevision: revision,
+            requestId: requestId, reviewContext: reviewed)
+    }
+
+    static func validTime(_ value: String) -> Bool {
+        for pattern in ["HH:mm", "h:mm a"] {
+            let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = pattern; formatter.isLenient = false
+            if formatter.date(from: value.trimmingCharacters(in: .whitespaces).uppercased()) != nil { return true }
+        }
+        return false
+    }
+}
+
+struct PendingHouseholdContextSave: Codable {
+    let task: HouseholdContextTask
+    let request: ProfileUpdateRequest
+    var attempted = false
+}

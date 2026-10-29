@@ -59,4 +59,96 @@ final class ProfileContractTests: XCTestCase {
             XCTAssertThrowsError(try JSONDecoder().decode(HouseholdProfile.self, from: Data(json.utf8)))
         }
     }
+    private func contextProfile() throws -> UserProfileDTO {
+        try JSONDecoder().decode(UserProfileDTO.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(try fixture()["before"])))
+    }
+
+    func testMealDraftRequiresReviewAndPreservesInfantAndSkippedBedtime() throws {
+        let profile = try contextProfile()
+        var draft = try HouseholdContextDraft(profile: profile, task: .meals)
+        XCTAssertEqual(draft.allergies, ["Peanuts"])
+        XCTAssertEqual(draft.avoidIngredients, ["sesame"])
+        XCTAssertThrowsError(try draft.patch(task: .meals, completeOnboarding: true, requestId: UUID()))
+        draft.exclusionsConfirmed = true
+        let patch = try draft.patch(task: .meals, completeOnboarding: true, requestId: UUID())
+        XCTAssertNil(patch.schedule)
+        XCTAssertEqual(patch.reviewContext, ["meals"])
+        XCTAssertEqual(patch.expectedContextRevision, profile.contextRevision)
+        XCTAssertEqual(patch.preferences?["onboarding_completed"]?.value as? Bool, true)
+        let household = try XCTUnwrap(patch.household)
+        let raw = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(household)) as? [String: Any])
+        XCTAssertEqual(raw["adults"] as? Int, 2)
+        XCTAssertEqual((raw["kids"] as? [[String: Any]])?.first?["age"] as? Double, 0.5)
+        XCTAssertEqual((raw["kids"] as? [[String: Any]])?.first?["extra"] as? String, "preserve")
+    }
+
+    func testRoutineDraftDoesNotReadOrReplaceMalformedFoodContext() throws {
+        var profile = try contextProfile()
+        profile.preferences?["diet"] = AnyCodable(["allergies": AnyCodable(123)])
+        profile.schedule?["bedtime"] = AnyCodable(["wind_down_minutes": AnyCodable(45)])
+        let draft = try HouseholdContextDraft(profile: profile, task: .routines)
+        let patch = try draft.patch(task: .routines, completeOnboarding: false, requestId: UUID())
+        XCTAssertNil(patch.preferences)
+        XCTAssertEqual(patch.reviewContext, ["routines"])
+        let bedtime = try XCTUnwrap(patch.schedule?["bedtime"]?.value as? [String: AnyCodable])
+        XCTAssertEqual(bedtime["weekday"]?.value as? String, "8:00 PM")
+        XCTAssertEqual(bedtime["wind_down_minutes"]?.value as? Int, 45)
+    }
+
+    func testChoreAndOptionalBedtimeEditorDoNotFabricateSchedule() throws {
+        var profile = try contextProfile()
+        profile.schedule = [:]
+        let chores = try HouseholdContextDraft(profile: profile, task: .chores)
+        let patch = try chores.patch(task: .chores, completeOnboarding: true, requestId: UUID())
+        XCTAssertNil(patch.schedule)
+        XCTAssertEqual(patch.reviewContext, [])
+        XCTAssertNil(patch.preferences?["diet"])
+        var all = try HouseholdContextDraft(profile: profile, task: .all)
+        XCTAssertFalse(all.setBedtime)
+        all.exclusionsConfirmed = true
+        XCTAssertNil(try all.patch(task: .all, completeOnboarding: false, requestId: UUID()).schedule)
+    }
+
+    func testReviewedRemovalsClearLegacyAliasesAndResetAcknowledgment() throws {
+        let profile = try contextProfile()
+        var draft = try HouseholdContextDraft(profile: profile, task: .meals)
+        draft.exclusionsConfirmed = true
+        draft.allergies = []
+        XCTAssertFalse(draft.exclusionsConfirmed)
+        draft.avoidIngredients = []
+        draft.exclusionsConfirmed = true
+        let patch = try draft.patch(task: .meals, completeOnboarding: false, requestId: UUID())
+        let prefs = try XCTUnwrap(patch.preferences)
+        XCTAssertEqual((prefs["allergies"]?.value as? [AnyCodable])?.count, 0)
+        XCTAssertEqual((prefs["avoid_ingredients"]?.value as? [AnyCodable])?.count, 0)
+        let diet = try XCTUnwrap(prefs["diet"]?.value as? [String: AnyCodable])
+        XCTAssertEqual((diet["allergies"]?.value as? [AnyCodable])?.count, 0)
+        XCTAssertEqual((diet["avoid_ingredients"]?.value as? [AnyCodable])?.count, 0)
+        XCTAssertNotNil(diet["preferred_cuisines"])
+    }
+
+    func testPendingContextSaveRoundTripsTheExactRequest() throws {
+        var draft = try HouseholdContextDraft(profile: contextProfile(), task: .meals)
+        draft.exclusionsConfirmed = true
+        draft.children[0].age = "0,5"
+        let request = try draft.patch(task: .meals, completeOnboarding: true, requestId: UUID())
+        let original = PendingHouseholdContextSave(task: .meals, request: request, attempted: true)
+        let encoder = JSONEncoder()
+        let restored = try JSONDecoder().decode(PendingHouseholdContextSave.self, from: encoder.encode(original))
+        XCTAssertEqual(restored.request.requestId, original.request.requestId)
+        XCTAssertTrue(restored.attempted)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: encoder.encode(original.request)) as? NSDictionary,
+            try JSONSerialization.jsonObject(with: encoder.encode(restored.request)) as? NSDictionary)
+    }
+
+    func testInvalidMembersTimesAndCrossTaskDraftAreRejected() throws {
+        var draft = try HouseholdContextDraft(profile: contextProfile(), task: .routines)
+        draft.weekdayBedtime = "not a time"
+        XCTAssertThrowsError(try draft.patch(task: .routines, completeOnboarding: false, requestId: UUID()))
+        draft.weekdayBedtime = "20:00"
+        draft.children[0].age = "unknown"
+        XCTAssertThrowsError(try draft.patch(task: .routines, completeOnboarding: false, requestId: UUID()))
+        XCTAssertThrowsError(try draft.patch(task: .meals, completeOnboarding: false, requestId: UUID()))
+    }
+
 }

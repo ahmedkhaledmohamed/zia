@@ -88,3 +88,20 @@ def test_canonical_profile_normalization_is_idempotent(profile):
     canonical["household"]["adults"] = [{"name": "Adult"}, {"name": "Other adult"}]
     assert normalize_profile(canonical) == canonical
     assert requested_size("Plan 3 dinners", canonical, {}) == (3, 3)
+
+
+def test_legacy_children_alias_keeps_infant_age_without_mutating_profile():
+    from gateway.services.profile_context import household_servings, normalize_profile
+    original = {"household": {"adults": 2, "children": [{"age": 0.5, "extra": "keep"}]}}
+    result = normalize_profile(original)
+    assert result["household"]["kids"][0]["age_years"] == 0.5
+    assert result["household"]["kids"][0]["extra"] == "keep"
+    assert household_servings(result["household"]) == 3
+    assert "kids" not in original["household"]
+
+
+def test_explicit_empty_canonical_children_does_not_revive_a_stale_alias():
+    from gateway.services.profile_context import household_servings, normalize_profile
+    profile = {"household": {"adults": 2, "kids": [], "children": [{"age": 5}]}}
+    assert normalize_profile(profile)["household"]["kids"] == []
+    assert household_servings(profile["household"]) == 2

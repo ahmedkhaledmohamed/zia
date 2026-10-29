@@ -30,7 +30,7 @@ def normalize_profile(profile: dict) -> dict:
     """Canonicalize read context; retain every explicit exclusion from either shape."""
     result = deepcopy(profile)
     household = _object(result.get("household"), "members")
-    kids = household.get("kids", [])
+    kids = household.get("kids", household.get("children", []))
     if not isinstance(kids, list) or any(not isinstance(kid, dict) for kid in kids):
         raise ValueError("Review your household children before planning.")
     for kid in kids:
@@ -70,7 +70,7 @@ def household_servings(household: dict) -> int:
         adult_count = len(adults)
     else:
         raise ValueError("Review your household adult count before planning.")
-    kids = household.get("kids") or household.get("children") or []
+    kids = household.get("kids", household.get("children", []))
     if not isinstance(kids, list) or any(not isinstance(kid, dict) for kid in kids):
         raise ValueError("Review your household children before planning.")
     return adult_count + len(kids)

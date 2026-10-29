@@ -198,6 +198,8 @@ struct AuthenticatedRootView: View {
             navigateToMeals = true
         case .bedtimeRoutine:
             navigateToRoutines = true
+        case .chores:
+            navigateToChores = true
         }
     }
 

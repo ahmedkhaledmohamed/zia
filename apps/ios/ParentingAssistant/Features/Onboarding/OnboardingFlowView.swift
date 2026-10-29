@@ -1,677 +1,193 @@
 import SwiftUI
 
-/// Main onboarding flow coordinator
-/// Guides new users through profile setup in 4 simple steps
+enum OnboardingChoice { case mealPlan, bedtimeRoutine, chores }
+
 struct OnboardingFlowView: View {
-    @StateObject private var viewModel = OnboardingViewModel()
     @Binding var isPresented: Bool
     var onComplete: ((OnboardingChoice) -> Void)?
-
     var body: some View {
         NavigationStack {
-            ZStack {
-                DS.Colors.bgSurface.ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    // Progress indicator
-                    OnboardingProgressBar(currentStep: viewModel.currentStep, totalSteps: 5)
-                        .padding(.horizontal, DS.Spacing.lg)
-                        .padding(.top, DS.Spacing.md)
-
-                    // Step content
-                    TabView(selection: $viewModel.currentStep) {
-                        WelcomeStepView(viewModel: viewModel)
-                            .tag(1)
-
-                        KidsStepView(viewModel: viewModel)
-                            .tag(2)
-
-                        AllergiesStepView(viewModel: viewModel)
-                            .tag(3)
-
-                        BedtimeStepView(viewModel: viewModel)
-                            .tag(4)
-
-                        FirstPlanStepView(viewModel: viewModel) {
-                            viewModel.clearPersistedState()
-                            isPresented = false
-                            onComplete?(.mealPlan)
-                        }
-                        .tag(5)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .animation(.easeInOut(duration: 0.3), value: viewModel.currentStep)
+            List {
+                Section {
+                    Text("Start with one task").font(.title2.bold())
+                    Text("Add the details this task needs. You can use the other tools later.").foregroundStyle(.secondary)
                 }
+                NavigationLink("Plan dinners") { editor(.meals) }
+                NavigationLink("Create a bedtime routine") { editor(.routines) }
+                NavigationLink("Plan chores") { editor(.chores) }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    if viewModel.currentStep > 1 {
-                        Button {
-                            withAnimation {
-                                viewModel.currentStep -= 1
-                            }
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .foregroundColor(DS.Colors.textPrimary)
-                        }
-                    }
-                }
-
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Skip") {
-                        viewModel.clearPersistedState()
-                        isPresented = false
-                    }
-                    .foregroundColor(DS.Colors.textSecondary)
-                }
-            }
-            .onAppear {
-                Analytics.capture("screen_viewed", properties: ["screen": "onboarding"])
-            }
-            .sheet(isPresented: $viewModel.showChoiceSheet) {
-                OnboardingChoiceSheet(viewModel: viewModel) { choice in
-                    Analytics.capture("onboarding_completed", properties: ["choice": choice == .mealPlan ? "meal_plan" : "bedtime_routine"])
-                    viewModel.showChoiceSheet = false
-                    isPresented = false
-                    onComplete?(choice)
-                }
+            .navigationTitle("Set up your household")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Skip") { isPresented = false } } }
+        }
+    }
+    private func editor(_ task: HouseholdContextTask) -> some View {
+        HouseholdContextEditor(task: task, onboarding: true) {
+            isPresented = false
+            switch task {
+            case .meals, .all: onComplete?(.mealPlan)
+            case .routines: onComplete?(.bedtimeRoutine)
+            case .chores: onComplete?(.chores)
             }
         }
     }
 }
 
-// MARK: - Progress Bar
-
-struct OnboardingProgressBar: View {
-    let currentStep: Int
-    let totalSteps: Int
-
+struct HouseholdContextEditor: View {
+    @StateObject private var model: HouseholdContextViewModel
+    let onSaved: () -> Void
+    init(task: HouseholdContextTask, onboarding: Bool = false, onSaved: @escaping () -> Void = {}) {
+        _model = StateObject(wrappedValue: HouseholdContextViewModel(task: task, onboarding: onboarding))
+        self.onSaved = onSaved
+    }
     var body: some View {
-        HStack(spacing: DS.Spacing.xs) {
-            ForEach(1...totalSteps, id: \.self) { step in
-                Capsule()
-                    .fill(step <= currentStep ? DS.Colors.primary : DS.Colors.border)
-                    .frame(height: 4)
+        List {
+            if model.loading { ProgressView("Loading saved details…") }
+            if let notice = model.notice { Text(notice).foregroundStyle(.secondary) }
+            if model.pending != nil {
+                Text("These are the details in your pending save. Recover its result before making another change.")
+                    .foregroundStyle(.secondary)
+            }
+            if let retained = model.retainedDraft {
+                DisclosureGroup("Your previous unsaved entries") { HouseholdContextSummary(draft: retained) }
+            }
+            if let binding = Binding($model.draft) {
+                HouseholdContextFields(draft: binding, task: model.task).disabled(!model.canEdit)
             }
         }
-    }
-}
-
-// MARK: - Step 1: Welcome
-
-struct WelcomeStepView: View {
-    @ObservedObject var viewModel: OnboardingViewModel
-
-    var body: some View {
-        VStack(spacing: DS.Spacing.xl) {
-            Spacer()
-
-            // Icon
-            Image(systemName: "figure.and.child.holdinghands")
-                .font(.system(size: 80))
-                .foregroundColor(DS.Colors.primary)
-
-            VStack(spacing: DS.Spacing.md) {
-                Text("Welcome to Zia")
-                    .font(DS.Typography.title.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-                    .multilineTextAlignment(.center)
-
-                Text("Your AI-powered family assistant for meal planning, bedtime routines, and household organization - personalized for your family.")
-                    .font(DS.Typography.body.font)
-                    .foregroundColor(DS.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, DS.Spacing.lg)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down", action: dismissHouseholdKeyboard)
+                    .labelStyle(.iconOnly)
             }
-
-            Spacer()
-
-            DSButton("Get Started", icon: "arrow.right", style: .primary) {
-                Analytics.capture("onboarding_step_completed", properties: ["step": 1, "step_name": "welcome"])
-                withAnimation {
-                    viewModel.currentStep = 2
-                }
-            }
-            .padding(.horizontal, DS.Spacing.lg)
-            .padding(.bottom, DS.Spacing.xxl)
-        }
-        .padding(.horizontal, DS.Spacing.lg)
-    }
-}
-
-// MARK: - Step 2: Kids & Ages
-
-struct KidsStepView: View {
-    @ObservedObject var viewModel: OnboardingViewModel
-    @State private var newKidName = ""
-    @State private var newKidAge = 5
-
-    var body: some View {
-        VStack(spacing: DS.Spacing.lg) {
-            VStack(spacing: DS.Spacing.sm) {
-                Text("Who's in your family?")
-                    .font(DS.Typography.title.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-
-                Text("Add your children so we can personalize meal plans and routines for their ages.")
-                    .font(DS.Typography.body.font)
-                    .foregroundColor(DS.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, DS.Spacing.xl)
-
-            // Kids list
-            ScrollView {
-                VStack(spacing: DS.Spacing.sm) {
-                    ForEach(viewModel.kids.indices, id: \.self) { index in
-                        HStack {
-                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                                Text(viewModel.kids[index].name.isEmpty ? "Child \(index + 1)" : viewModel.kids[index].name)
-                                    .font(DS.Typography.bodyLarge)
-                                    .foregroundColor(DS.Colors.textPrimary)
-                                Text("\(viewModel.kids[index].ageYears) years old")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textSecondary)
-                            }
-                            Spacer()
-                            Button {
-                                viewModel.kids.remove(at: index)
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(DS.Colors.textTertiary)
-                            }
-                        }
-                        .padding(DS.Spacing.md)
-                        .background(DS.Colors.surface)
-                        .cornerRadius(DS.Radius.md)
-                    }
-
-                    // Add kid form
-                    VStack(spacing: DS.Spacing.sm) {
-                        TextField("Child's name (optional)", text: $newKidName)
-                            .textFieldStyle(.roundedBorder)
-
-                        HStack {
-                            Text("Age:")
-                                .foregroundColor(DS.Colors.textSecondary)
-                            Picker("Age", selection: $newKidAge) {
-                                ForEach(0..<18) { age in
-                                    Text("\(age) years").tag(age)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            Spacer()
-                        }
-
-                        DSButton("Add Child", icon: "plus", style: .secondary) {
-                            let name = newKidName.isEmpty ? "Child \(viewModel.kids.count + 1)" : newKidName
-                            viewModel.kids.append(Kid(name: name, ageYears: newKidAge))
-                            newKidName = ""
-                            newKidAge = 5
-                        }
-                    }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.bgSurface)
-                    .cornerRadius(DS.Radius.md)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.md)
-                            .stroke(DS.Colors.border, lineWidth: 1)
-                    )
-                }
-                .padding(.horizontal, DS.Spacing.lg)
-            }
-
-            Spacer()
-
-            DSButton("Continue", icon: "arrow.right", style: .primary) {
-                Analytics.capture("onboarding_step_completed", properties: ["step": 2, "step_name": "kids"])
-                withAnimation {
-                    viewModel.currentStep = 3
-                }
-            }
-            .disabled(viewModel.kids.isEmpty)
-            .opacity(viewModel.kids.isEmpty ? 0.5 : 1)
-            .padding(.horizontal, DS.Spacing.lg)
-            .padding(.bottom, DS.Spacing.xxl)
-        }
-    }
-}
-
-// MARK: - Step 3: Allergies & Diet
-
-struct AllergiesStepView: View {
-    @ObservedObject var viewModel: OnboardingViewModel
-    @State private var customAllergy = ""
-
-    let commonAllergies = ["Peanuts", "Tree nuts", "Milk", "Eggs", "Wheat", "Soy", "Fish", "Shellfish"]
-
-    var body: some View {
-        VStack(spacing: DS.Spacing.lg) {
-            VStack(spacing: DS.Spacing.sm) {
-                Text("Any food allergies?")
-                    .font(DS.Typography.title.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-
-                Text("We'll make sure to avoid these ingredients in all meal suggestions.")
-                    .font(DS.Typography.body.font)
-                    .foregroundColor(DS.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, DS.Spacing.xl)
-
-            ScrollView {
-                VStack(spacing: DS.Spacing.md) {
-                    // Common allergies chips
-                    FlowLayout(spacing: DS.Spacing.sm) {
-                        ForEach(commonAllergies, id: \.self) { allergy in
-                            AllergyChip(
-                                title: allergy,
-                                isSelected: viewModel.allergies.contains(allergy)
-                            ) {
-                                if viewModel.allergies.contains(allergy) {
-                                    viewModel.allergies.removeAll { $0 == allergy }
-                                } else {
-                                    viewModel.allergies.append(allergy)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, DS.Spacing.lg)
-
-                    // Custom allergy input
-                    HStack {
-                        TextField("Other allergy...", text: $customAllergy)
-                            .textFieldStyle(.roundedBorder)
-
-                        Button {
-                            if !customAllergy.isEmpty && !viewModel.allergies.contains(customAllergy) {
-                                viewModel.allergies.append(customAllergy)
-                                customAllergy = ""
-                            }
-                        } label: {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(DS.Colors.primary)
-                        }
-                        .disabled(customAllergy.isEmpty)
-                    }
-                    .padding(.horizontal, DS.Spacing.lg)
-
-                    // Selected allergies
-                    if !viewModel.allergies.isEmpty {
-                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                            Text("Selected:")
-                                .font(DS.Typography.labelMedium)
-                                .foregroundColor(DS.Colors.textSecondary)
-
-                            FlowLayout(spacing: DS.Spacing.xs) {
-                                ForEach(viewModel.allergies, id: \.self) { allergy in
-                                    HStack(spacing: DS.Spacing.xxs) {
-                                        Text(allergy)
-                                            .font(DS.Typography.bodySmall)
-                                        Image(systemName: "xmark")
-                                            .font(.caption)
-                                    }
-                                    .padding(.horizontal, DS.Spacing.sm)
-                                    .padding(.vertical, DS.Spacing.xs)
-                                    .background(DS.Colors.danger.opacity(0.1))
-                                    .foregroundColor(DS.Colors.danger)
-                                    .cornerRadius(DS.Radius.pill)
-                                    .onTapGesture {
-                                        viewModel.allergies.removeAll { $0 == allergy }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, DS.Spacing.lg)
-                    }
-                }
-            }
-
-            Spacer()
-
-            DSButton("Continue", icon: "arrow.right", style: .primary) {
-                Analytics.capture("onboarding_step_completed", properties: ["step": 3, "step_name": "allergies"])
-                withAnimation {
-                    viewModel.currentStep = 4
-                }
-            }
-            .padding(.horizontal, DS.Spacing.lg)
-            .padding(.bottom, DS.Spacing.xxl)
-        }
-    }
-}
-
-struct AllergyChip: View {
-    let title: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(DS.Typography.bodySmall)
-                .padding(.horizontal, DS.Spacing.md)
-                .padding(.vertical, DS.Spacing.sm)
-                .background(isSelected ? DS.Colors.primaryButton : DS.Colors.surface)
-                .foregroundColor(isSelected ? .white : DS.Colors.textPrimary)
-                .cornerRadius(DS.Radius.pill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: DS.Radius.pill)
-                        .stroke(isSelected ? DS.Colors.primaryButton : DS.Colors.border, lineWidth: 1)
-                )
-        }
-    }
-}
-
-// MARK: - Step 4: Bedtime
-
-struct BedtimeStepView: View {
-    @ObservedObject var viewModel: OnboardingViewModel
-
-    var body: some View {
-        VStack(spacing: DS.Spacing.lg) {
-            VStack(spacing: DS.Spacing.sm) {
-                Text("Bedtime preferences")
-                    .font(DS.Typography.title.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-
-                Text("Help us create the perfect wind-down routine for your family.")
-                    .font(DS.Typography.body.font)
-                    .foregroundColor(DS.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, DS.Spacing.xl)
-
-            VStack(spacing: DS.Spacing.lg) {
-                // Weekday bedtime
-                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                    Text("Weekday bedtime")
-                        .font(DS.Typography.labelLarge)
-                        .foregroundColor(DS.Colors.textPrimary)
-
-                    DatePicker(
-                        "Bedtime",
-                        selection: $viewModel.weekdayBedtime,
-                        displayedComponents: .hourAndMinute
-                    )
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .frame(height: 100)
-                }
-                .padding(DS.Spacing.md)
-                .background(DS.Colors.surface)
-                .cornerRadius(DS.Radius.md)
-
-                // Wind-down time
-                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                    Text("Wind-down time before bed")
-                        .font(DS.Typography.labelLarge)
-                        .foregroundColor(DS.Colors.textPrimary)
-
-                    Picker("Minutes", selection: $viewModel.windDownMinutes) {
-                        Text("15 min").tag(15)
-                        Text("30 min").tag(30)
-                        Text("45 min").tag(45)
-                        Text("60 min").tag(60)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                .padding(DS.Spacing.md)
-                .background(DS.Colors.surface)
-                .cornerRadius(DS.Radius.md)
-            }
-            .padding(.horizontal, DS.Spacing.lg)
-
-            Spacer()
-
-            DSButton("Continue", icon: "arrow.right", style: .primary) {
-                Analytics.capture("onboarding_step_completed", properties: ["step": 4, "step_name": "bedtime"])
-                Task {
-                    await viewModel.submitOnboarding()
-                }
-            }
-            .padding(.horizontal, DS.Spacing.lg)
-            .padding(.bottom, DS.Spacing.xxl)
-        }
-    }
-}
-
-// MARK: - Choice Sheet
-
-enum OnboardingChoice {
-    case mealPlan
-    case bedtimeRoutine
-}
-
-struct OnboardingChoiceSheet: View {
-    @ObservedObject var viewModel: OnboardingViewModel
-    var onSelect: (OnboardingChoice) -> Void
-
-    var body: some View {
-        VStack(spacing: DS.Spacing.xl) {
-            VStack(spacing: DS.Spacing.sm) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 60))
-                    .foregroundColor(DS.Colors.success)
-
-                Text("You're all set!")
-                    .font(DS.Typography.title.font)
-                    .foregroundColor(DS.Colors.textPrimary)
-
-                Text("What would you like to try first?")
-                    .font(DS.Typography.body.font)
-                    .foregroundColor(DS.Colors.textSecondary)
-            }
-            .padding(.top, DS.Spacing.xxl)
-
-            VStack(spacing: DS.Spacing.md) {
-                ChoiceCard(
-                    icon: "fork.knife",
-                    title: "Plan Meals",
-                    subtitle: "Get personalized dinner ideas for your family",
-                    color: DS.Colors.badgeFresh
-                ) {
-                    onSelect(.mealPlan)
-                }
-
-                ChoiceCard(
-                    icon: "moon.stars",
-                    title: "Create Bedtime Routine",
-                    subtitle: "Build a calming routine for tonight",
-                    color: DS.Colors.badgeSleep
-                ) {
-                    onSelect(.bedtimeRoutine)
-                }
-            }
-            .padding(.horizontal, DS.Spacing.lg)
-
-            Spacer()
-
-            Button("I'll explore on my own") {
-                onSelect(.mealPlan) // Default to home
-            }
-            .font(DS.Typography.bodyMedium)
-            .foregroundColor(DS.Colors.textSecondary)
-            .padding(.bottom, DS.Spacing.xl)
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
-
-struct ChoiceCard: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-    let color: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: DS.Spacing.md) {
-                Image(systemName: icon)
-                    .font(.title)
-                    .foregroundColor(color)
-                    .frame(width: 50, height: 50)
-                    .background(color.opacity(0.1))
-                    .cornerRadius(DS.Radius.md)
-
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    Text(title)
-                        .font(DS.Typography.titleSmall)
-                        .foregroundColor(DS.Colors.textPrimary)
-                    Text(subtitle)
-                        .font(DS.Typography.bodySmall)
-                        .foregroundColor(DS.Colors.textSecondary)
-                }
-
+            ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-
-                Image(systemName: "chevron.right")
-                    .foregroundColor(DS.Colors.textTertiary)
+                Button("Done", action: dismissHouseholdKeyboard)
             }
-            .padding(DS.Spacing.md)
-            .background(DS.Colors.surface)
-            .cornerRadius(DS.Radius.lg)
         }
+        .navigationTitle(model.task.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                if let error = model.error { Text(error).font(.callout).foregroundStyle(.red) }
+                if model.conflict {
+                    Button("Reload latest details") { Task { await model.load(preserveDraft: true) } }
+                        .buttonStyle(.borderedProminent).disabled(model.loading || model.saving)
+                } else if model.draft == nil || model.needsRecoveryReset {
+                    Button(model.needsRecoveryReset ? "Reload saved details and discard local retry" : "Retry loading details") {
+                        Task { await model.load(discardRecovery: model.needsRecoveryReset) }
+                    }.buttonStyle(.borderedProminent).disabled(model.loading || model.saving)
+                } else {
+                    Button(model.pending == nil ? "Save and continue" : "Retry same save") { Task { await model.save() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.loading || model.saving
+                            || (model.pending == nil && model.task.needsFood && model.draft?.exclusionsConfirmed != true))
+                }
+            }.padding().frame(maxWidth: .infinity).background(.regularMaterial)
+        }
+        .interactiveDismissDisabled(model.saving || model.pending?.attempted == true)
+        .navigationBarBackButtonHidden(model.saving || model.pending?.attempted == true)
+        .task { await model.load() }
+        .onChange(of: model.saved) { _, saved in if saved { onSaved() } }
     }
 }
 
-// MARK: - Step 5: First Plan Generation
-
-struct FirstPlanStepView: View {
-    @ObservedObject var viewModel: OnboardingViewModel
-    var onComplete: () -> Void
-
-    @StateObject private var assistClient = AssistClient()
-    @State private var streamedText = ""
-    @State private var isGenerating = false
-    @State private var isComplete = false
-    @State private var selectedMode: String?
+private struct HouseholdContextFields: View {
+    @Binding var draft: HouseholdContextDraft
+    let task: HouseholdContextTask
+    @State private var allergy = ""
+    @State private var ingredient = ""
+    @FocusState private var focusedField: String?
 
     var body: some View {
-        VStack(spacing: DS.Spacing.lg) {
-            if !isGenerating && !isComplete {
-                // Choice UI
-                VStack(spacing: DS.Spacing.sm) {
-                    Image(systemName: "wand.and.stars")
-                        .font(.system(size: 50))
-                        .foregroundColor(DS.Colors.primary)
-
-                    Text("Let's make your first plan")
-                        .font(DS.Typography.title.font)
-                        .foregroundColor(DS.Colors.textPrimary)
-
-                    Text("Pick one and watch Zia work her magic.")
-                        .font(DS.Typography.body.font)
-                        .foregroundColor(DS.Colors.textSecondary)
+        Group {
+        Section("Household members") {
+            Stepper("Adults: \(draft.adultCount)", value: $draft.adultCount, in: 0...24)
+            if !draft.keptAdultNames.isEmpty { Text("Adults kept: \(draft.keptAdultNames.joined(separator: ", "))").font(.caption).foregroundStyle(.secondary) }
+            if !draft.removedAdultNames.isEmpty { Text("Adults removed on save: \(draft.removedAdultNames.joined(separator: ", "))").font(.caption).foregroundStyle(.red) }
+            Text("Children and names are optional. Ages are in years; use a decimal for an infant.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach($draft.children) { $child in
+                VStack(alignment: .leading) {
+                    TextField("Child name (optional)", text: $child.name).focused($focusedField, equals: "name-\(child.id)")
+                    TextField("Age in years", text: $child.age).keyboardType(.decimalPad).focused($focusedField, equals: "age-\(child.id)")
+                    Button("Remove child", role: .destructive) { let id = child.id; draft.children.removeAll { $0.id == id } }.buttonStyle(.borderless)
                 }
-                .padding(.top, DS.Spacing.xl)
-
-                VStack(spacing: DS.Spacing.md) {
-                    ChoiceCard(
-                        icon: "fork.knife",
-                        title: "Plan tonight's dinner",
-                        subtitle: "A personalized meal idea for your family",
-                        color: DS.Colors.badgeFresh
-                    ) {
-                        selectedMode = "meals"
-                        generatePlan(mode: "meals", prompt: viewModel.generateMealPlanGoal())
-                    }
-
-                    ChoiceCard(
-                        icon: "moon.stars",
-                        title: "Build a bedtime routine",
-                        subtitle: "A calming routine tailored to your kids",
-                        color: DS.Colors.badgeSleep
-                    ) {
-                        selectedMode = "routines"
-                        generatePlan(mode: "routines", prompt: viewModel.generateBedtimeGoal())
-                    }
-                }
-                .padding(.horizontal, DS.Spacing.lg)
-
-                Button("Skip for now") {
-                    Analytics.capture("onboarding_first_plan_skipped")
-                    onComplete()
-                }
-                .font(DS.Typography.bodyMedium)
-                .foregroundColor(DS.Colors.textSecondary)
-                .padding(.top, DS.Spacing.md)
             }
-
-            if isGenerating || isComplete {
-                // Streaming result
-                ScrollView {
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        HStack {
-                            Image(systemName: selectedMode == "meals" ? "fork.knife" : "moon.stars")
-                                .foregroundColor(DS.Colors.primary)
-                            Text(selectedMode == "meals" ? "Tonight's Dinner" : "Bedtime Routine")
-                                .font(DS.Typography.titleSmall)
-                        }
-                        .padding(.top, DS.Spacing.lg)
-
-                        Text(streamedText)
-                            .font(DS.Typography.body.font)
-                            .foregroundColor(DS.Colors.textPrimary)
-
-                        if isGenerating {
-                            HStack(spacing: DS.Spacing.xs) {
-                                ProgressView()
-                                    .scaleEffect(0.8)
-                                Text("Zia is thinking...")
-                                    .font(DS.Typography.bodySmall)
-                                    .foregroundColor(DS.Colors.textTertiary)
-                            }
-                        }
-                    }
-                    .padding(DS.Spacing.md)
-                    .background(DS.Colors.surface)
-                    .cornerRadius(DS.Radius.lg)
-                }
-                .padding(.horizontal, DS.Spacing.lg)
+            Button("Add child") { draft.children.append(HouseholdContextChild(name: "", age: "", original: [:])) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Household notes").font(.caption).foregroundStyle(.secondary)
+                TextField("Optional notes", text: $draft.notes, axis: .vertical)
+                    .accessibilityLabel("Household notes")
+                    .accessibilityIdentifier("household-notes")
+                    .focused($focusedField, equals: "notes")
             }
-
-            Spacer()
-
-            if isComplete {
-                DSButton("Let's go!", icon: "arrow.right", style: .primary) {
-                    Analytics.capture("onboarding_first_plan_completed", properties: [
-                        "mode": selectedMode ?? "unknown"
-                    ])
-                    onComplete()
+        }
+        if task.needsFood {
+            Section("Food allergies") {
+                Text("Review all saved allergies, including any that were added on another device.").font(.caption).foregroundStyle(.secondary)
+                ForEach(draft.allergies, id: \.self) { name in
+                    HStack { Text(name); Spacer(); Button("Remove", role: .destructive) { draft.allergies.removeAll { $0 == name } }.buttonStyle(.borderless) }
                 }
-                .padding(.horizontal, DS.Spacing.lg)
-                .padding(.bottom, DS.Spacing.xxl)
+                TextField("Add a food allergy", text: $allergy).focused($focusedField, equals: "allergy")
+                Button("Add allergy") {
+                    add(allergy, to: &draft.allergies); allergy = ""; focusedField = nil; dismissHouseholdKeyboard()
+                }.disabled(allergy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            Section("Other ingredients to avoid") {
+                ForEach(draft.avoidIngredients, id: \.self) { name in
+                    HStack { Text(name); Spacer(); Button("Remove", role: .destructive) { draft.avoidIngredients.removeAll { $0 == name } }.buttonStyle(.borderless) }
+                }
+                TextField("Add an ingredient to avoid", text: $ingredient).focused($focusedField, equals: "ingredient")
+                Button("Add ingredient") {
+                    add(ingredient, to: &draft.avoidIngredients); ingredient = ""; focusedField = nil; dismissHouseholdKeyboard()
+                }.disabled(ingredient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !allergy.isEmpty || !ingredient.isEmpty {
+                    Text("Add or clear the new entries before confirming.").font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle("I reviewed all allergies and ingredients to avoid, including if there are none", isOn: $draft.exclusionsConfirmed)
+                    .disabled(!allergy.isEmpty || !ingredient.isEmpty)
+                Text("Check recipe ingredients and product labels before preparing food.").font(.caption).foregroundStyle(.secondary)
+            }
+            .onChange(of: allergy) { _, _ in draft.exclusionsConfirmed = false }
+            .onChange(of: ingredient) { _, _ in draft.exclusionsConfirmed = false }
+        }
+        if task == .all {
+            Section { Toggle("Review bedtime preferences", isOn: $draft.setBedtime)
+                Text("Leave this off to keep bedtime details unchanged.").font(.caption).foregroundStyle(.secondary) }
+        }
+        if task.needsBedtime || (task == .all && draft.setBedtime) {
+            Section("Bedtime") {
+                TextField("Weekday bedtime (20:00)", text: $draft.weekdayBedtime).focused($focusedField, equals: "weekday")
+                TextField("Weekend bedtime (20:30)", text: $draft.weekendBedtime).focused($focusedField, equals: "weekend")
+                Text("Use 24-hour times, such as 20:00. Existing wind-down and other schedule details are kept.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
         }
     }
 
-    private func generatePlan(mode: String, prompt: String) {
-        isGenerating = true
-        Analytics.capture("onboarding_first_plan_started", properties: ["mode": mode])
-
-        assistClient.streamChatWithMode(
-            goal: prompt,
-            mode: mode,
-            onToken: { token in
-                streamedText += token
-            },
-            onFinal: { _, _ in
-                isGenerating = false
-                isComplete = true
-            },
-            onError: { _ in
-                isGenerating = false
-                isComplete = true
-            }
-        )
+    private func add(_ value: String, to values: inout [String]) {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty && !values.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) { values.append(trimmed) }
     }
 }
 
-// MARK: - Flow Layout (for chips)
+private struct HouseholdContextSummary: View {
+    let draft: HouseholdContextDraft
+    var body: some View {
+        Text("Adults: \(draft.adultCount)")
+        ForEach(draft.children) { child in Text("\(child.name.isEmpty ? "Child" : child.name): \(child.age) years") }
+        if draft.contextTask.needsFood {
+            Text("Allergies: \(draft.allergies.isEmpty ? "None listed" : draft.allergies.joined(separator: ", "))")
+            Text("Other exclusions: \(draft.avoidIngredients.isEmpty ? "None listed" : draft.avoidIngredients.joined(separator: ", "))")
+        }
+        if draft.contextTask.needsBedtime || (draft.contextTask == .all && draft.setBedtime) {
+            Text("Weekday: \(draft.weekdayBedtime); weekend: \(draft.weekendBedtime)")
+        }
+        if !draft.notes.isEmpty { Text(draft.notes) }
+    }
+}
 
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
@@ -715,8 +231,52 @@ struct FlowLayout: Layout {
     }
 }
 
-// MARK: - Preview
+/// Keep the feature alive while reviewing context so an existing draft is not lost.
+struct HouseholdContextGate<Content: View>: View {
+    let task: HouseholdContextTask
+    @ViewBuilder let content: () -> Content
+    @State private var ready = false
+    @State private var checking = true
+    @State private var review = false
+    @State private var inFlight = false
+    @State private var error: String?
 
-#Preview {
-    OnboardingFlowView(isPresented: .constant(true))
+    var body: some View {
+        ZStack {
+            content().disabled(!ready || checking)
+            if !ready {
+                VStack(spacing: 16) {
+                    if checking { ProgressView("Checking household details…") } else {
+                        Text(error ?? "Review your household details before starting this task.")
+                        Button(error == nil ? "Review household details" : "Retry household check") {
+                            if error == nil { review = true } else { Task { await check() } }
+                        }.buttonStyle(.borderedProminent)
+                    }
+                }.padding(24).frame(maxWidth: .infinity).background(.regularMaterial)
+            }
+        }
+        .task { await check() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in Task { await check() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("HouseholdContextChanged"))) { _ in Task { await check() } }
+        .sheet(isPresented: $review) {
+            NavigationStack {
+                HouseholdContextEditor(task: task) { review = false; Task { await check() } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { review = false } } }
+            }
+        }
+    }
+    private func check() async {
+        guard !inFlight else { return }
+        inFlight = true; checking = true; error = nil
+        defer { checking = false; inFlight = false }
+        do {
+            let profile = try await ProfileClient().fetchProfile()
+            ready = profile.contextReviews?[task.rawValue] == true
+            if !ready { review = true }
+        } catch { ready = false; self.error = "Couldn't verify your household details. Check your connection and retry." }
+    }
+}
+
+@MainActor private func dismissHouseholdKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
