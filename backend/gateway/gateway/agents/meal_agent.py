@@ -20,6 +20,7 @@ from gateway.services.meal_plans import (
     render_plan,
     scaled_instructions,
 )
+from gateway.services.profile_context import household_servings, normalize_profile
 
 
 def _catalog():
@@ -71,9 +72,7 @@ def requested_size(prompt: str, profile: dict, context: dict) -> tuple[int, int]
         match = re.search(r"\b(\d{1,2})\s+(?:[\w-]+\s+){0,2}(?:dinners|meals|days)\b", prompt, re.IGNORECASE)
         days = int(match.group(1)) if match else (3 if context.get("is_leftover_intent") else 7)
     household = profile.get("household") or {}
-    family_size = len(household.get("adults") or []) + len(
-        household.get("kids") or household.get("children") or []
-    )
+    family_size = household_servings(household)
     servings = context.get("servings") or family_size or 4
     if type(days) is not int or not 1 <= days <= 14:
         raise ValueError("Choose between 1 and 14 days.")
@@ -86,6 +85,7 @@ class MealPlannerAgent(BaseAgent):
     name = "meal_planner"
 
     async def run(self, user_id: int, prompt: str, profile: dict, context: dict) -> dict:
+        profile = normalize_profile(profile)
         days, servings = requested_size(prompt, profile, context)
         # The query expresses the actual request; the model never invents recipes
         # when retrieval is unavailable or returns incomplete records.

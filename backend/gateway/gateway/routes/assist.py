@@ -1,44 +1,53 @@
-from fastapi import APIRouter, Depends, Body, Request
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
-import asyncio, json, time, os, random
+import asyncio
+import json
+import os
+import random
+import time
 from datetime import datetime, timezone
-from pydantic import BaseModel, Field
 from typing import Optional
-from gateway.db.session import SessionLocal
-from gateway.db.models import RunMetric, AgentRun
-from gateway.context.builder import build_context
-from gateway.model_router import ModelRouter, GenerateParams
-from gateway.orchestrator.simple_planner import plan_meals_stream, plan_chores_stream, plan_routines_stream
-from gateway.safety.engine import precheck, postcheck
-from gateway.rate_limit import rate_limiter
-from gateway.usage_limits import check_user_quota
-from gateway.auth.dependencies import get_current_user
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 # Step 18: Agent orchestrator
 from gateway.agents import ParentingOrchestrator
+from gateway.auth.dependencies import get_current_user
+from gateway.context.builder import build_context
+from gateway.db.models import AgentRun, RunMetric
+from gateway.db.session import SessionLocal
+from gateway.eval.queue import enqueue_eval
+from gateway.experiments.bucketer import bucket
 
 # Step 14: Experiments, guardrails, online eval
 from gateway.experiments.config import load_experiments
-from gateway.experiments.bucketer import bucket
-from gateway.safety.moderation import ensure_safe_prompt, enforce_budget
-from gateway.eval.queue import enqueue_eval
+from gateway.model_router import GenerateParams, ModelRouter
 from gateway.observability.metrics import (
-    experiment_assignments_total,
-    moderation_blocks_total,
     cost_total_usd_today,
+    experiment_assignments_total,
     first_plan_generated_total,
+    moderation_blocks_total,
 )
-from gateway.store.profile import get_or_create_profile
-from gateway.store.conversations import (
-    get_or_create_active_conversation,
-    get_conversation,
-    add_message,
-    get_context_messages,
+from gateway.orchestrator.simple_planner import (
+    plan_chores_stream,
+    plan_meals_stream,
+    plan_routines_stream,
 )
+from gateway.rate_limit import rate_limiter
+from gateway.safety.engine import postcheck, precheck
+from gateway.safety.moderation import enforce_budget, ensure_safe_prompt
 from gateway.services import analytics
 from gateway.services.knowledge_graph import extract_and_store as kg_extract_and_store
 from gateway.services.redis_pool import get_redis
+from gateway.store.conversations import (
+    add_message,
+    get_context_messages,
+    get_conversation,
+    get_or_create_active_conversation,
+)
+from gateway.store.profile import get_or_create_profile
+from gateway.usage_limits import check_user_quota
 
 _SSE_HEADERS = {
     "Cache-Control": "no-cache",
@@ -108,7 +117,10 @@ async def assist_stream(
 
     # Step 44: Pass prompt to context builder for temporal interpretation
     # user_id now comes from JWT authentication, not request body
-    context = build_context(db=db, user_id=user_id, domains=domains, prompt=inp.goal)
+    try:
+        context = build_context(db=db, user_id=user_id, domains=domains, prompt=inp.goal)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     # M3.5: Override language from Accept-Language header (iOS sends device locale)
     accept_lang = request.headers.get("accept-language", "")
     if accept_lang:
