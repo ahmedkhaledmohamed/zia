@@ -14,6 +14,13 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.collect
 
 @RunWith(AndroidJUnit4::class)
 class DinnerWidgetStoreTest {
@@ -72,5 +79,21 @@ class DinnerWidgetStoreTest {
         prefs.edit().putString("dated_dinner_calendar_v1",
             """{"ownerId":2,"timezone":"America/Toronto","entries":[]}""").commit()
         assertNull(DinnerWidgetStore.read(context))
+    }
+
+    @Test fun activeObserverReceivesRevisionsAndAccountClearWithoutRestart() = runBlocking {
+        val events = Channel<Pair<DinnerWidgetStore.Account, DatedDinnerCalendar>?>(Channel.UNLIMITED)
+        val observer = launch(Dispatchers.Unconfined) { DinnerWidgetStore.observe(context).collect { events.send(it) } }
+        try {
+            assertNull(withTimeout(3000) { events.receive() })
+            DinnerWidgetStore.bind(context, 1)
+            val account = requireNotNull(DinnerWidgetStore.account(context))
+            assertTrue(DinnerWidgetStore.store(context, account, calendar(1)))
+            assertEquals("Assigned dinner", withTimeout(3000) { events.receive() }?.second?.entries?.single()?.title)
+            assertTrue(DinnerWidgetStore.store(context, account, calendar(1, "Revised dinner")))
+            assertEquals("Revised dinner", withTimeout(3000) { events.receive() }?.second?.entries?.single()?.title)
+            DinnerWidgetStore.bind(context, null)
+            assertNull(withTimeout(3000) { events.receive() })
+        } finally { observer.cancelAndJoin(); events.close() }
     }
 }

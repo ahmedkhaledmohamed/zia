@@ -136,6 +136,10 @@ class DinnerReminderTest {
         assertEquals("Assigned dinner · 4 servings", posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertNotNull(posted.contentIntent)
         scheduler.configure(false, 16, 30)
+        // NotificationManager cancellation is dispatched to another process; allow its acknowledgment.
+        val deadline = android.os.SystemClock.uptimeMillis() + 3000
+        while (manager.activeNotifications.any { it.id == DinnerReminderScheduler.NOTIFICATION_ID } &&
+            android.os.SystemClock.uptimeMillis() < deadline) Thread.sleep(25)
         assertTrue(manager.activeNotifications.none { it.id == DinnerReminderScheduler.NOTIFICATION_ID })
     }
 

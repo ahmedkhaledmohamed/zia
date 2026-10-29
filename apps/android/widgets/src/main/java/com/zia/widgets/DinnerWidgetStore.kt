@@ -1,6 +1,7 @@
 package com.zia.widgets
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.glance.appwidget.updateAll
 import com.zia.widgets.model.DatedDinnerCalendar
 import com.zia.widgets.model.DatedDinnerEntry
@@ -9,6 +10,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -58,6 +62,19 @@ object DinnerWidgetStore {
         } }
         account to DatedDinnerCalendar(account.owner, json.getString("timezone"), entries)
     }.getOrNull()
+
+    // Glance updates do not restart an active provideGlance session. Observe its data in composition.
+    fun observe(context: Context) = callbackFlow {
+        val prefs = prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in setOf("dinner_owner", "dinner_generation", "dated_dinner_calendar_v1")) {
+                trySend(read(context))
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(read(context))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
 
     private fun update(context: Context) {
         val application = context.applicationContext

@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import java.time.Instant
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
@@ -21,14 +24,14 @@ import androidx.glance.text.TextStyle
 class TodaysDinnerWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val cached = DinnerWidgetStore.read(context)
-        val dinner = cached?.second?.dinner(Instant.now(), cached.first.owner)
         val openToday = Intent(Intent.ACTION_VIEW, Uri.parse("zia://home")).apply {
             setClassName(context.packageName, "com.zia.app.MainActivity")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
         provideContent {
+            val cached by remember { DinnerWidgetStore.observe(context) }.collectAsState(initial = DinnerWidgetStore.read(context))
+            val dinner = cached?.let { it.second.dinner(Instant.now(), it.first.owner) }
             WidgetContent(dinner?.title, dinner?.let { "${it.servings} servings • ${it.date}" }, openToday)
         }
     }
@@ -44,7 +47,7 @@ class TodaysDinnerWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                text = "🍽️ Tonight's Dinner",
+                text = "Saved dinner",
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
             )
             Spacer(modifier = GlanceModifier.height(8.dp))
