@@ -172,6 +172,8 @@ def api_delete_artifact(
     """
     # Fetch type before deletion for analytics
     existing = get_artifact(artifact_id, user_id)
+    if existing and "_zia_week" in existing["payload"]:
+        raise HTTPException(409, detail="Dated week revisions preserve saved dinners and shopping snapshots. They cannot be deleted here.")
     ok = delete_artifact(artifact_id=artifact_id, user_id=user_id)
     if not ok:
         raise HTTPException(

@@ -106,4 +106,32 @@ class MealWorkflowContractTest {
         decoder.append("""{"event":"final","data":{"plan_text":"unfinished"""")
         decoder.finish()
     }
+    @Test
+    fun datedWeekKeepsCalendarGapsSavedIdentityAndUnknownShoppingAmounts() {
+        val root = gson.fromJson(fixture("meal_week_contract.json"), JsonObject::class.java)
+        val week = gson.fromJson(root.get("saved_week"), MealWeekSnapshot::class.java)
+        assertEquals(24, week.artifact.id)
+        assertEquals(12, week.sourceArtifactId)
+        assertNull(week.previousArtifactId)
+        assertEquals(listOf(1, 3), week.mealDates.map { it.day })
+        assertEquals(listOf("2026-10-26", "2026-10-28"), week.mealDates.map { it.date })
+        val plan = requireNotNull(week.artifact.payload.structuredMealPlan())
+        assertEquals(0.75, plan.groceries[0].quantity!!, 0.000001)
+        assertNull(plan.groceries[1].quantity)
+        assertFalse(week.artifact.payload.has("_zia_week"))
+    }
+
+    @Test
+    fun weekPreviewDistinguishesUnknownAmountFromAbsentIngredient() {
+        val root = gson.fromJson(fixture("meal_week_contract.json"), JsonObject::class.java)
+        val preview = gson.fromJson(root.get("preview"), MealWeekPreview::class.java)
+        assertEquals(64, preview.previewHash.length)
+        assertNull(preview.expectedArtifactId)
+        val salt = preview.shoppingChanges.single { it.name == "salt" }
+        assertFalse(salt.wasPresent)
+        assertTrue(salt.isPresent)
+        assertNull(salt.after)
+        assertEquals("preserve_existing_trips", preview.shoppingPolicy)
+    }
+
 }

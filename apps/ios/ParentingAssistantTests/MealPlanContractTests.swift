@@ -101,4 +101,41 @@ final class MealPlanContractTests: XCTestCase {
         XCTAssertEqual(UUID(uuidString: try XCTUnwrap(json["request_id"] as? String)), id)
     }
 
+    private func weekFixture() throws -> [String: Any] {
+        #if SWIFT_PACKAGE
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "meal_week_contract", withExtension: "json", subdirectory: "Fixtures"))
+        #else
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/meal_week_contract.json")
+        #endif
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    func testDatedWeekKeepsCalendarGapsAndTheSavedShoppingIdentity() throws {
+        let raw = try XCTUnwrap(weekFixture()["saved_week"])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let week = try decoder.decode(MealWeekSnapshot.self, from: JSONSerialization.data(withJSONObject: raw))
+        XCTAssertEqual(week.artifact.id, 24)
+        XCTAssertEqual(week.sourceArtifactId, 12)
+        XCTAssertNil(week.previousArtifactId)
+        XCTAssertEqual(week.mealDates.map(\.day), [1, 3])
+        XCTAssertEqual(week.mealDates.map(\.date), ["2026-10-26", "2026-10-28"])
+        let plan = try XCTUnwrap(week.artifact.structuredMealPlan)
+        XCTAssertEqual(plan.groceries[0].quantity, 0.75)
+        XCTAssertNil(plan.groceries[1].quantity)
+        XCTAssertNil(week.artifact.payload["_zia_week"])
+    }
+
+    func testDatedWeekPreviewPreservesUnknownVersusAbsentQuantities() throws {
+        let raw = try XCTUnwrap(weekFixture()["preview"])
+        let preview = try JSONDecoder().decode(MealWeekPreview.self, from: JSONSerialization.data(withJSONObject: raw))
+        XCTAssertEqual(preview.previewHash.count, 64)
+        XCTAssertNil(preview.expectedArtifactId)
+        let salt = try XCTUnwrap(preview.shoppingChanges.first { $0.name == "salt" })
+        XCTAssertFalse(salt.wasPresent)
+        XCTAssertTrue(salt.isPresent)
+        XCTAssertNil(salt.after)
+        XCTAssertEqual(preview.shoppingPolicy, "preserve_existing_trips")
+    }
+
 }

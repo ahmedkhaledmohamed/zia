@@ -38,7 +38,7 @@ def create_artifact(
     Returns:
         The ID of the created artifact
     """
-    clean_payload = {key: value for key, value in payload.items() if key != "_save_request_id"}
+    clean_payload = {key: value for key, value in payload.items() if key != "_save_request_id" and not key.startswith("_zia_")}
     stored_payload = dict(clean_payload)
     if request_id is not None:
         request_id = str(UUID(str(request_id)))
@@ -54,7 +54,7 @@ def create_artifact(
             existing = cur.fetchone()
             if existing:
                 previous = existing[3] if isinstance(existing[3], dict) else json.loads(existing[3])
-                previous = {key: value for key, value in previous.items() if key != "_save_request_id"}
+                previous = {key: value for key, value in previous.items() if key != "_save_request_id" and not key.startswith("_zia_")}
                 if existing[1:3] != (artifact_type, title) or previous != clean_payload:
                     raise ArtifactRequestConflict("This save was already used for a different plan. Start a new save.")
                 return existing[0]
@@ -189,7 +189,7 @@ def delete_artifact(artifact_id: int, user_id: int) -> bool:
         cur.execute(
             """
             DELETE FROM ai_artifacts
-            WHERE id=%s AND user_id=%s
+            WHERE id=%s AND user_id=%s AND NOT (COALESCE(payload,'{}'::jsonb) ? '_zia_week')
             """,
             (artifact_id, user_id),
         )

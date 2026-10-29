@@ -97,3 +97,38 @@ fun JsonObject.savedMealPayload(): JsonObject {
         add("meal_plan", apiGson().toJsonTree(plan))
     }
 }
+
+// Dated week responses reference an immutable saved artifact, also used by shopping.
+data class MealDateMapping(val day: Int, val date: String)
+
+data class ShoppingQuantityChange(
+    val name: String,
+    val unit: String,
+    val before: Double?,
+    val after: Double?,
+    @SerializedName("was_present") val wasPresent: Boolean,
+    @SerializedName("is_present") val isPresent: Boolean
+)
+
+data class MealWeekSnapshot(
+    val artifact: ArtifactResponse,
+    @SerializedName("week_id") val weekId: String,
+    val revision: Int,
+    @SerializedName("starts_on") val startsOn: String,
+    val timezone: String,
+    @SerializedName("previous_artifact_id") val previousArtifactId: Int?,
+    @SerializedName("source_artifact_id") val sourceArtifactId: Int?,
+    @SerializedName("meal_dates") val mealDates: List<MealDateMapping>,
+    @SerializedName("shopping_changes") val shoppingChanges: List<ShoppingQuantityChange>,
+    @SerializedName("shopping_policy") val shoppingPolicy: String
+)
+
+data class MealWeekPreview(
+    @SerializedName("starts_on") val startsOn: String,
+    val timezone: String,
+    @SerializedName("expected_artifact_id") val expectedArtifactId: Int?,
+    val payload: JsonObject,
+    @SerializedName("shopping_changes") val shoppingChanges: List<ShoppingQuantityChange>,
+    @SerializedName("shopping_policy") val shoppingPolicy: String,
+    @SerializedName("preview_hash") val previewHash: String
+)

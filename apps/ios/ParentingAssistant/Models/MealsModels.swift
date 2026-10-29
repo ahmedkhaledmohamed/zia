@@ -270,3 +270,67 @@ extension StructuredMealPlan {
         }, items: items)
     }
 }
+
+// Dated week responses preserve the artifact ID used by shopping snapshots.
+struct MealDateMapping: Codable {
+    let day: Int
+    let date: String
+}
+
+struct ShoppingQuantityChange: Codable {
+    let name: String
+    let unit: String
+    let before: Double?
+    let after: Double?
+    let wasPresent: Bool
+    let isPresent: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case name, unit, before, after
+        case wasPresent = "was_present"
+        case isPresent = "is_present"
+    }
+}
+
+struct MealWeekSnapshot: Codable {
+    let artifact: Artifact
+    let weekId: String
+    let revision: Int
+    let startsOn: String
+    let timezone: String
+    let previousArtifactId: Int?
+    let sourceArtifactId: Int?
+    let mealDates: [MealDateMapping]
+    let shoppingChanges: [ShoppingQuantityChange]
+    let shoppingPolicy: String
+
+    enum CodingKeys: String, CodingKey {
+        case artifact, revision, timezone
+        case weekId = "week_id"
+        case startsOn = "starts_on"
+        case previousArtifactId = "previous_artifact_id"
+        case sourceArtifactId = "source_artifact_id"
+        case mealDates = "meal_dates"
+        case shoppingChanges = "shopping_changes"
+        case shoppingPolicy = "shopping_policy"
+    }
+}
+
+struct MealWeekPreview: Codable {
+    let startsOn: String
+    let timezone: String
+    let expectedArtifactId: Int?
+    let payload: [String: AnyCodable]
+    let shoppingChanges: [ShoppingQuantityChange]
+    let shoppingPolicy: String
+    let previewHash: String
+
+    enum CodingKeys: String, CodingKey {
+        case timezone, payload
+        case startsOn = "starts_on"
+        case expectedArtifactId = "expected_artifact_id"
+        case shoppingChanges = "shopping_changes"
+        case shoppingPolicy = "shopping_policy"
+        case previewHash = "preview_hash"
+    }
+}
