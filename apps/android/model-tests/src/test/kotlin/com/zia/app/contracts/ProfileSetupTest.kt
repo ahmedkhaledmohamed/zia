@@ -3,6 +3,8 @@ package com.zia.app.contracts
 import com.google.gson.Gson
 import com.zia.app.data.api.models.ProfileResponse
 import com.zia.app.data.api.models.SetupChild
+import com.zia.app.data.api.models.SetupStage
+import com.zia.app.data.api.models.setupStages
 import com.zia.app.data.api.models.householdDetails
 import com.zia.app.data.api.models.setupPatch
 import org.junit.Assert.*
@@ -10,6 +12,46 @@ import org.junit.Test
 
 class ProfileSetupTest {
     private val gson = Gson()
+
+    @Test
+    fun mealSetupDoesNotInventOrOverwriteBedtime() {
+        val profile = gson.fromJson("""{"user_id":1,"schedule":{"bedtime":{"weekday":"19:15"},"school":"08:30"}}""", ProfileResponse::class.java)
+        val original = gson.toJson(profile)
+        val patch = profile.setupPatch(2, emptyList(), listOf("Peanuts"), avoidIngredients = listOf("Garlic"))
+        assertNull(patch.schedule)
+        assertFalse(gson.toJsonTree(patch).asJsonObject.has("schedule"))
+        assertEquals("Peanuts", patch.preferences!!.getAsJsonObject("diet").getAsJsonArray("allergies")[0].asString)
+        assertEquals("Garlic", patch.preferences!!.getAsJsonObject("diet").getAsJsonArray("avoid_ingredients")[0].asString)
+        assertEquals(original, gson.toJson(profile))
+    }
+
+    @Test
+    fun routineAndChoreSetupKeepUnreviewedExclusionsExactly() {
+        val profile = gson.fromJson("""{"user_id":1,"preferences":{"allergies":["Peanuts"],"diet":{"allergies":["Milk"],"avoid_ingredients":["rice"]}}}""", ProfileResponse::class.java)
+        val routine = profile.setupPatch(1, emptyList(), weekdayBedtime = "19:00", weekendBedtime = "20:00")
+        val chores = profile.setupPatch(1, emptyList())
+        for (patch in listOf(routine, chores)) {
+            assertEquals(profile.preferences!!.get("allergies"), patch.preferences!!.get("allergies"))
+            assertEquals(profile.preferences!!.get("diet"), patch.preferences!!.get("diet"))
+            assertTrue(patch.preferences!!.get("onboarding_completed").asBoolean)
+            assertEquals(2, patch.preferences!!.get("onboarding_version").asInt)
+        }
+        assertEquals("19:00", routine.schedule!!.getAsJsonObject("bedtime").get("weekday").asString)
+        assertNull(chores.schedule)
+    }
+
+    @Test
+    fun setupOnlyVisitsContextNeededByTheChosenTask() {
+        assertEquals(listOf(SetupStage.Choice, SetupStage.Household, SetupStage.Exclusions), setupStages("meals"))
+        assertEquals(listOf(SetupStage.Choice, SetupStage.Household, SetupStage.Bedtime), setupStages("routines"))
+        assertEquals(listOf(SetupStage.Choice, SetupStage.Household), setupStages("chores"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun partialBedtimeUpdateIsRejected() {
+        val profile = gson.fromJson("""{"user_id":1}""", ProfileResponse::class.java)
+        profile.setupPatch(1, emptyList(), weekdayBedtime = "19:00")
+    }
 
     @Test
     fun setupWritesCanonicalContextAndRetainsUnrelatedHouseholdData() {
@@ -78,4 +120,19 @@ class ProfileSetupTest {
         val profile = gson.fromJson("""{"user_id":1}""", ProfileResponse::class.java)
         profile.setupPatch(1, listOf(SetupChild()), emptyList(), "19:00", "20:00")
     }
+    @Test
+    fun reviewedIngredientExclusionsClearLegacyAliasesWithoutChangingAllergies() {
+        val profile = gson.fromJson("""{"user_id":1,"preferences":{"allergies":["Milk"],"avoid_ingredients":["rice"],"diet":{"avoid_ingredients":["garlic"]}}}""", ProfileResponse::class.java)
+        val patch = profile.setupPatch(1, emptyList(), listOf("Milk"), avoidIngredients = listOf("garlic"))
+        assertEquals(0, patch.preferences!!.getAsJsonArray("avoid_ingredients").size())
+        assertEquals(listOf("garlic"), patch.preferences!!.getAsJsonObject("diet").getAsJsonArray("avoid_ingredients").map { it.asString })
+        assertEquals("Milk", patch.preferences!!.getAsJsonObject("diet").getAsJsonArray("allergies")[0].asString)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun malformedExistingIngredientExclusionsCannotBeSilentlyDiscarded() {
+        val profile = gson.fromJson("""{"user_id":1,"preferences":{"avoid_ingredients":[null]}}""", ProfileResponse::class.java)
+        profile.setupPatch(1, emptyList(), emptyList(), avoidIngredients = emptyList())
+    }
+
 }
