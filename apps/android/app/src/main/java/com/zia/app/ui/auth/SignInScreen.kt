@@ -11,8 +11,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.zia.app.ui.theme.DS
 import kotlinx.coroutines.launch
@@ -50,12 +51,11 @@ fun SignInScreen(viewModel: AuthViewModel = hiltViewModel()) {
             } else {
                 Button(
                     onClick = {
+                        viewModel.clearError()
                         scope.launch {
                             try {
                                 val credentialManager = CredentialManager.create(context)
-                                val googleIdOption = GetGoogleIdOption.Builder()
-                                    .setFilterByAuthorizedAccounts(false)
-                                    .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                                val googleIdOption = GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID)
                                     .build()
 
                                 val request = GetCredentialRequest.Builder()
@@ -74,8 +74,14 @@ fun SignInScreen(viewModel: AuthViewModel = hiltViewModel()) {
                                 viewModel.onGoogleIdToken(googleIdToken)
                             } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
                                 // User cancelled — do nothing
+                            } catch (e: NoCredentialException) {
+                                viewModel.onSignInError(
+                                    "Google sign-in is unavailable. Sign in to your Google account in Android Settings, then try again."
+                                )
                             } catch (e: Exception) {
-                                viewModel.onSignInError(e.message ?: "Google Sign-In failed")
+                                viewModel.onSignInError(
+                                    "Couldn't connect to Google. Check your connection and try again."
+                                )
                             }
                         }
                     },
