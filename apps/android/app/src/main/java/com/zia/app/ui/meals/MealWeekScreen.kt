@@ -93,6 +93,7 @@ fun MealWeekScreen(viewModel: MealWeekViewModel, onCreate: () -> Unit, onShop: (
             }
             OutlinedButton(onClick = viewModel::chooseSource, modifier = Modifier.fillMaxWidth(), enabled = !state.loading && !state.working) { Text("Use a saved meal plan") }
             TextButton(onClick = onCreate, modifier = Modifier.fillMaxWidth(), enabled = !state.loading && !state.working) { Text("Create a new meal plan") }
+            DinnerReminderSettings(viewModel, state.timezone)
         }
     }
     if (pickDate) DateChoice(start = state.week?.startsOn ?: state.today, onDismiss = { pickDate = false }) {

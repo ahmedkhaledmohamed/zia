@@ -6,9 +6,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 fun datedDinnerCalendar(owner: Int, timezone: String, snapshots: List<MealWeekSnapshot>): DatedDinnerCalendar {
+    // Inputs come from the authenticated household-scoped API. Artifact creators can be other members;
+    // owner binds the local cache to the viewer, and the store's generation guards account changes.
     ZoneId.of(timezone)
     val valid = snapshots.filter { snapshot -> runCatching {
-        require(snapshot.artifact.userId == owner && snapshot.artifact.id > 0 && snapshot.revision > 0)
+        require(owner > 0 && snapshot.artifact.id > 0 && snapshot.revision > 0)
         val start = LocalDate.parse(snapshot.startsOn)
         ZoneId.of(snapshot.timezone)
         val plan = requireNotNull(snapshot.artifact.payload.structuredMealPlan())

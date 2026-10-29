@@ -22,6 +22,7 @@ import retrofit2.HttpException
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.zia.widgets.DinnerWidgetStore
+import com.zia.app.service.DinnerReminderScheduler
 
 data class MealWeekState(
     val loading: Boolean = true,
@@ -58,7 +59,8 @@ data class MealWeekState(
 class MealWeekViewModel @Inject constructor(
     private val api: ApiClient,
     private val saved: SavedStateHandle,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val reminderScheduler: DinnerReminderScheduler
 ) : ViewModel() {
     private val gson = apiGson()
     private val _state = MutableStateFlow(MealWeekState(
@@ -66,6 +68,10 @@ class MealWeekViewModel @Inject constructor(
         pending = runCatching { gson.fromJson(saved.get<String>("pendingWeek"), PendingWeekChange::class.java) }.getOrNull()
     ))
     val state = _state.asStateFlow()
+    val dinnerReminders = reminderScheduler.state
+    private val reminderAccount = DinnerWidgetStore.account(context)
+    fun configureDinnerReminders(enabled: Boolean, hour: Int, minute: Int) =
+        reminderScheduler.configure(enabled, hour, minute, reminderAccount)
     private var loadJob: Job? = null
 
     init { refresh() }
@@ -79,6 +85,7 @@ class MealWeekViewModel @Inject constructor(
         if (_state.value.working || loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
             val widgetAccount = DinnerWidgetStore.account(context)
+            reminderScheduler.refresh()
             _state.value = _state.value.copy(loading = true, error = null, conflict = false)
             try {
                 val profile = api.getProfile()
@@ -96,8 +103,8 @@ class MealWeekViewModel @Inject constructor(
                 }
                 val trip = api.getActiveGrocerySession()
                 if (widgetAccount != null) {
-                    DinnerWidgetStore.store(context, widgetAccount,
-                        datedDinnerCalendar(widgetAccount.owner, zone, listOfNotNull(current.week, viewed)))
+                    if (DinnerWidgetStore.store(context, widgetAccount,
+                        datedDinnerCalendar(widgetAccount.owner, zone, listOfNotNull(current.week, viewed)))) reminderScheduler.refresh()
                 }
                 _state.value = _state.value.copy(loading = false, profile = profile, timezone = zone,
                     today = requireNotNull(current.localToday), current = current.week, week = viewed,

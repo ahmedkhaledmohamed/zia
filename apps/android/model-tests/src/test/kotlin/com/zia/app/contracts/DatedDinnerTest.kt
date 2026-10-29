@@ -50,13 +50,20 @@ class DatedDinnerTest {
         }
     }
 
-    @Test fun otherHouseholdAndMalformedMappingsCannotPopulateWidget() {
+    @Test fun malformedMappingsCannotPopulateWidgetAndCacheCannotCrossAccounts() {
         val value = week()
-        assertTrue(datedDinnerCalendar(2, "America/Toronto", listOf(value)).entries.isEmpty())
         val malformed = value.copy(mealDates = value.mealDates.map { it.copy(date = "2026-10-26") })
         assertTrue(datedDinnerCalendar(1, "America/Toronto", listOf(malformed)).entries.isEmpty())
         assertNull(datedDinnerCalendar(1, "America/Toronto", listOf(value))
             .dinner(Instant.parse("2026-10-26T20:00:00Z"), 2))
+    }
+
+    @Test fun authorizedSharedWeekCreatedByAnotherMemberBelongsToViewerCache() {
+        val shared = week().copy(artifact = week().artifact.copy(userId = 37))
+        val calendar = datedDinnerCalendar(1, "America/Toronto", listOf(shared))
+        assertEquals(1, calendar.ownerId)
+        assertEquals("Rice dinner", calendar.dinner(Instant.parse("2026-10-26T20:00:00Z"), 1)?.title)
+        assertNull(calendar.dinner(Instant.parse("2026-10-26T20:00:00Z"), 37))
     }
 
     @Test fun invalidTimezoneOrCacheDateFailsClosedAndDstUsesHouseholdDate() {
@@ -66,5 +73,32 @@ class DatedDinnerTest {
         assertNull(base.copy(timezone = "invalid/zone").dinner(Instant.now(), 1))
         assertNull(DatedDinnerCalendar(1, "America/Toronto", listOf(base.entries.first().copy(date = "2026-02-30")))
             .dinner(Instant.now(), 1))
+    }
+
+    @Test fun remindersUseOnlyFutureAssignedDatesAndIncludeWeekendDinners() {
+        val calendar = datedDinnerCalendar(1, "America/Toronto", listOf(shifted(week(), "2026-10-31")))
+        val result = calendar.reminders(16, 30, Instant.parse("2026-10-31T19:00:00Z"), 1)
+        assertEquals(listOf("2026-10-31", "2026-11-02"), result.map { it.first.date })
+        assertEquals(Instant.parse("2026-10-31T20:30:00Z"), result.first().second)
+        assertEquals(Instant.parse("2026-11-02T21:30:00Z"), result.last().second)
+        assertEquals(1, calendar.reminders(16, 30, result.first().second, 1).size)
+    }
+
+    @Test fun reminderGapUsesFirstValidMinuteAndRepeatedHourUsesFirstOccurrence() {
+        val spring = datedDinnerCalendar(1, "America/Toronto", listOf(shifted(week(), "2026-03-08")))
+        assertEquals(Instant.parse("2026-03-08T07:00:00Z"),
+            spring.reminders(2, 30, Instant.parse("2026-03-08T00:00:00Z"), 1).first().second)
+        val fall = datedDinnerCalendar(1, "America/Toronto", listOf(shifted(week(), "2026-11-01")))
+        assertEquals(Instant.parse("2026-11-01T05:30:00Z"),
+            fall.reminders(1, 30, Instant.parse("2026-11-01T00:00:00Z"), 1).first().second)
+    }
+
+    @Test fun invalidReminderTimeTimezoneAndOwnerCannotSchedule() {
+        val calendar = datedDinnerCalendar(1, "America/Toronto", listOf(week()))
+        for ((hour, minute) in listOf(-1 to 30, 24 to 0, 16 to 60)) {
+            assertTrue(calendar.reminders(hour, minute, Instant.EPOCH, 1).isEmpty())
+        }
+        assertTrue(calendar.reminders(16, 30, Instant.EPOCH, 2).isEmpty())
+        assertTrue(calendar.copy(timezone = "invalid").reminders(16, 30, Instant.EPOCH, 1).isEmpty())
     }
 }
