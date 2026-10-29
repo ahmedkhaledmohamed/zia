@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 from gateway.db.connection import get_connection
@@ -50,6 +50,24 @@ def get_week(user_id: int, starts_on: date):
     ids = get_household_user_ids(user_id)
     with get_connection() as conn, conn.cursor() as cur:
         artifact = _latest(cur, starts_on, ids)
+    return public_week(artifact) if artifact else None
+
+
+def get_active_week(user_id: int, local_today: date):
+    """Choose the latest starting seven-day period that covers this local date.
+
+    A future plan cannot replace today's plan merely because it was saved later.
+    Explicit date lookup still opens older and upcoming periods.
+    """
+    ids = get_household_user_ids(user_id)
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT id,user_id,artifact_type,title,payload,created_at FROM ai_artifacts
+                       WHERE user_id=ANY(%s) AND artifact_type='meal_plan'
+                       AND payload->'_zia_week'->>'starts_on'<=%s
+                       AND payload->'_zia_week'->>'starts_on'>%s
+                       ORDER BY payload->'_zia_week'->>'starts_on' DESC,id DESC LIMIT 1""",
+                    (ids, local_today.isoformat(), (local_today - timedelta(days=7)).isoformat()))
+        artifact = _artifact(cur.fetchone())
     return public_week(artifact) if artifact else None
 
 

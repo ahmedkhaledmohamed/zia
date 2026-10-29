@@ -1,7 +1,7 @@
 """Preview and save dated weeks without altering existing plan/trip snapshots."""
 
 from datetime import date as Date
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -163,19 +163,17 @@ def current_week(timezone: str = Query(..., min_length=1, max_length=100),
         today = datetime.now(ZoneInfo(timezone)).date()
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(422, detail="Choose a valid household timezone.") from exc
-    start = today - timedelta(days=today.weekday())
-    week = meal_weeks.get_week(user_id, start)
+    week = meal_weeks.get_active_week(user_id, today)
+    start = week["starts_on"] if week else today.isoformat()
     if week and week["timezone"] != timezone:
         raise HTTPException(409, detail={"message": "Use the saved week’s household timezone.",
                                         "timezone": week["timezone"],
                                         "current_artifact_id": week["artifact"]["id"]})
-    return {"local_today": today.isoformat(), "starts_on": start.isoformat(), "timezone": timezone, "week": week}
+    return {"local_today": today.isoformat(), "starts_on": start, "timezone": timezone, "week": week}
 
 
 @router.get("/{starts_on}", response_model=WeekByDateOut)
 def week_by_date(starts_on: Date, user_id: int = Depends(get_current_user)):
-    if starts_on.weekday() != 0:
-        raise HTTPException(422, detail="Choose the Monday that starts this calendar week.")
     return {"starts_on": starts_on.isoformat(), "week": meal_weeks.get_week(user_id, starts_on)}
 
 

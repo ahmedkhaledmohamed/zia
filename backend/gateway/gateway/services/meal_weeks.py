@@ -35,8 +35,6 @@ class WeekAssignment(BaseModel):
 
     @model_validator(mode="after")
     def validate_calendar(self):
-        if self.starts_on.weekday() != 0:
-            raise ValueError("Choose the Monday that starts this calendar week.")
         try:
             ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
@@ -45,8 +43,8 @@ class WeekAssignment(BaseModel):
             raise ValueError("Assign each source dinner at most once.")
         if len({meal.date for meal in self.meals}) != len(self.meals):
             raise ValueError("Assign only one dinner to each date.")
-        if any(not self.starts_on <= meal.date < self.starts_on + timedelta(days=7) for meal in self.meals):
-            raise ValueError("Every dinner must belong to the selected calendar week.")
+        if any(not 0 <= (meal.date - self.starts_on).days < 7 for meal in self.meals):
+            raise ValueError("Every dinner must belong to the selected seven-day period.")
         return self
 
 

@@ -244,3 +244,21 @@ class MealWeekPersistenceTests(unittest.TestCase):
             self.assertEqual(client.post("/v1/meal-weeks", json=request).json(), first)
             self.assertEqual(client.get("/v1/meal-weeks/2026-10-26").json()["week"]["revision"], 4)
             self.assertEqual(client.post(f"/v1/meal-weeks/{artifact_id}/preview", json=edit).status_code, 409)
+
+    def test_current_period_covers_local_today_and_ignores_future_or_expired_plans(self):
+        original = self.first_week()
+        def assign(start, first, second):
+            request = WeekAssignment(source_artifact_id=self.source_id, starts_on=start, timezone="UTC",
+                                     meals=[{"source_day": 1, "date": first}, {"source_day": 2, "date": second}])
+            def content(cur, ids, current):
+                source = meal_weeks.read_artifact(cur, self.source_id, ids)
+                return assign_plan(source["payload"], request, self.profile)
+            data = {"operation": "assign", **request.model_dump(mode="json")}
+            preview = meal_weeks.revise_week(1, request.starts_on, "UTC", None, data, content)
+            return meal_weeks.revise_week(1, request.starts_on, "UTC", None, data, content, uuid4(), preview["preview_hash"])
+        rolling = assign("2026-10-29", "2026-10-29", "2026-10-31")
+        future = assign("2026-11-02", "2026-11-02", "2026-11-04")
+        self.assertEqual(meal_weeks.get_active_week(1, date(2026, 10, 28))["artifact"]["id"], original["artifact"]["id"])
+        self.assertEqual(meal_weeks.get_active_week(1, date(2026, 10, 29))["artifact"]["id"], rolling["artifact"]["id"])
+        self.assertEqual(meal_weeks.get_active_week(1, date(2026, 11, 2))["artifact"]["id"], future["artifact"]["id"])
+        self.assertIsNone(meal_weeks.get_active_week(1, date(2026, 11, 9)))

@@ -55,7 +55,7 @@ def test_assigning_selected_dinners_preserves_source_and_unknown_quantities():
 
 
 @pytest.mark.parametrize("changes", [
-    {"starts_on": "2026-10-27"}, {"timezone": "Missing/Timezone"},
+    {"starts_on": "2026-11-02"}, {"timezone": "Missing/Timezone"},
     {"meals": [{"source_day": 1, "date": "2026-11-02"}]},
     {"meals": [{"source_day": 1, "date": "2026-10-26"}, {"source_day": 1, "date": "2026-10-27"}]},
     {"meals": [{"source_day": 1, "date": "2026-10-26"}, {"source_day": 2, "date": "2026-10-26"}]},
@@ -181,10 +181,16 @@ def test_current_week_uses_household_local_date_not_the_server_utc_date(client):
         def now(zone):
             return datetime(2026, 10, 25, 23, 30, tzinfo=ZoneInfo("UTC")).astimezone(zone)
 
-    with patch.object(routes, "datetime", Clock), patch.object(routes.meal_weeks, "get_week", return_value=None):
+    with patch.object(routes, "datetime", Clock), patch.object(routes.meal_weeks, "get_active_week", return_value=None):
         tokyo = client.get("/v1/meal-weeks/current?timezone=Asia/Tokyo").json()
         toronto = client.get("/v1/meal-weeks/current?timezone=America/Toronto").json()
     assert tokyo["local_today"] == "2026-10-26"
     assert tokyo["starts_on"] == "2026-10-26"
     assert toronto["local_today"] == "2026-10-25"
-    assert toronto["starts_on"] == "2026-10-19"
+    assert toronto["starts_on"] == "2026-10-25"
+
+
+def test_a_rolling_week_can_start_today_and_keep_dinners_in_their_actual_dates():
+    request = assignment(starts_on="2026-10-29")
+    result = assign_plan(payload(), request, PROFILE)
+    assert [meal.day for meal in read_plan(result).meals] == [1, 3]
