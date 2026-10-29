@@ -1,5 +1,10 @@
 package com.zia.app.ui.profile
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,13 +16,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.zia.app.ui.theme.DS
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(
+    onHousehold: () -> Unit,
+    onSavedPlans: () -> Unit,
+    onUsage: () -> Unit,
+    viewModel: ProfileViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     if (uiState.showDeleteConfirm) {
         AlertDialog(
@@ -65,13 +77,13 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                     ) {
                         StatCard(
                             label = "Saved Plans",
-                            value = uiState.savedCount.toString(),
+                            value = uiState.savedCount?.toString() ?: "—",
                             icon = Icons.Default.Bookmark,
                             modifier = Modifier.weight(1f)
                         )
                         StatCard(
                             label = "AI Requests",
-                            value = (uiState.usage?.totalRequests ?: 0).toString(),
+                            value = uiState.usage?.totalRequests?.toString() ?: "—",
                             icon = Icons.Default.AutoAwesome,
                             modifier = Modifier.weight(1f)
                         )
@@ -84,7 +96,7 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                         icon = Icons.Default.FamilyRestroom,
                         title = "Household",
                         subtitle = "Family members, ages, and preferences",
-                        onClick = { }
+                        onClick = onHousehold
                     )
                 }
 
@@ -94,7 +106,7 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                         icon = Icons.Default.Bookmark,
                         title = "Saved Plans",
                         subtitle = "Meal plans, routines, and chore schedules",
-                        onClick = { }
+                        onClick = onSavedPlans
                     )
                 }
 
@@ -103,8 +115,24 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                     SettingsSection(
                         icon = Icons.Default.Notifications,
                         title = "Notifications",
-                        subtitle = "Morning briefing, dinner reminders, bedtime",
-                        onClick = { }
+                        subtitle = "Notification permission and categories",
+                        onClick = {
+                            try {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                try {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:${context.packageName}"))
+                                    )
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "Notification settings are unavailable on this device.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
                     )
                 }
 
@@ -113,8 +141,10 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                     SettingsSection(
                         icon = Icons.Default.BarChart,
                         title = "Usage",
-                        subtitle = "Tier: ${uiState.usage?.tier ?: "Free"} · ${uiState.usage?.remainingRequests ?: "—"} requests remaining",
-                        onClick = { }
+                        subtitle = uiState.usage?.let {
+                            "Tier: ${it.tier ?: "—"} · ${it.remainingRequests ?: "—"} requests remaining"
+                        } ?: "Usage unavailable",
+                        onClick = onUsage
                     )
                 }
 

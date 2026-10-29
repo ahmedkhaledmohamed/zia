@@ -19,11 +19,13 @@ import com.zia.app.data.api.models.ArtifactResponse
 import com.zia.app.data.repository.ArtifactRepository
 import com.zia.app.ui.theme.DS
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class SavedArtifactsViewModel @Inject constructor(
@@ -39,13 +41,23 @@ class SavedArtifactsViewModel @Inject constructor(
     private val _selectedFilter = MutableStateFlow<String?>(null)
     val selectedFilter: StateFlow<String?> = _selectedFilter.asStateFlow()
 
+    private val _loadError = MutableStateFlow<String?>(null)
+    val loadError: StateFlow<String?> = _loadError.asStateFlow()
+    private var loadJob: Job? = null
+
     init { load() }
 
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _isLoading.value = true
-            artifactRepository.getArtifacts(_selectedFilter.value).onSuccess {
+            _loadError.value = null
+            val result = artifactRepository.getArtifacts(_selectedFilter.value)
+            ensureActive()
+            result.onSuccess {
                 _artifacts.value = it
+            }.onFailure {
+                _loadError.value = "Couldn't load saved plans. Try again."
             }
             _isLoading.value = false
         }
@@ -74,6 +86,7 @@ fun SavedArtifactsScreen(
     val artifacts by viewModel.artifacts.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
+    val loadError by viewModel.loadError.collectAsState()
 
     val filters = listOf(null to "All", "meal_plan" to "Meals", "bedtime_routine" to "Routines", "chore_schedule" to "Chores")
 
@@ -104,6 +117,16 @@ fun SavedArtifactsScreen(
         if (isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
+            }
+        } else if (loadError != null) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(DS.Spacing.lg),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(loadError.orEmpty(), color = DS.Colors.danger)
+                Spacer(Modifier.height(DS.Spacing.md))
+                Button(onClick = viewModel::load) { Text("Retry") }
             }
         } else if (artifacts.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

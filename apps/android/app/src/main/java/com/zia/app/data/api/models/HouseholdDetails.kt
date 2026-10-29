@@ -1,0 +1,55 @@
+package com.zia.app.data.api.models
+
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+
+data class HouseholdAdult(val name: String?, val role: String?)
+
+data class HouseholdChild(val name: String?, val ageYears: Int?, val bedtime: String?)
+
+data class HouseholdDetails(
+    val adultCount: Int?,
+    val adults: List<HouseholdAdult>,
+    val children: List<HouseholdChild>,
+    val notes: String?,
+    val allergies: List<String>,
+    val dietStyle: String?,
+    val avoidIngredients: List<String>,
+    val preferredCuisines: List<String>,
+    val weekdayBedtime: String?,
+    val weekendBedtime: String?
+)
+
+fun ProfileResponse.householdDetails(): HouseholdDetails {
+    val adultValue = household?.get("adults")
+    val adults = adultValue.objects().map { HouseholdAdult(it.text("name"), it.text("role")) }
+    return HouseholdDetails(
+        adultCount = if (adultValue?.isJsonArray == true) adults.size else adultValue.integer(),
+        adults = adults,
+        children = household?.get("kids").objects().map {
+            HouseholdChild(it.text("name"), it.get("age_years").integer() ?: it.get("age").integer(), it.text("bedtime"))
+        },
+        notes = household.text("notes"),
+        allergies = preferences?.get("allergies").strings(),
+        dietStyle = preferences.text("diet_style"),
+        avoidIngredients = preferences?.get("avoid_ingredients").strings(),
+        preferredCuisines = preferences?.get("preferred_cuisines").strings(),
+        weekdayBedtime = schedule.text("weekday_bedtime"),
+        weekendBedtime = schedule.text("weekend_bedtime")
+    )
+}
+
+private fun JsonObject?.text(key: String): String? = this?.get(key)
+    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+    ?.asString?.takeIf { it.isNotBlank() }
+
+private fun JsonElement?.integer(): Int? = this?.takeIf { it.isJsonPrimitive }
+    ?.asString?.toIntOrNull()?.takeIf { it >= 0 }
+
+private fun JsonElement?.objects(): List<JsonObject> =
+    if (this?.isJsonArray == true) asJsonArray.filter { it.isJsonObject }.map { it.asJsonObject } else emptyList()
+
+private fun JsonElement?.strings(): List<String> =
+    if (this?.isJsonArray == true) asJsonArray
+        .filter { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+        .map { it.asString }.filter { it.isNotBlank() } else emptyList()
