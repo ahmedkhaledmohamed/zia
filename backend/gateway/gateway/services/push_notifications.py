@@ -210,19 +210,15 @@ def generate_scheduled_notifications(
                 time(16, 30)  # 4:30 PM default
             )
 
-            # Check if user has a meal plan
-            from gateway.store.artifacts import list_artifacts
-            artifacts = list_artifacts(db, user_id, artifact_type="meal_plan", limit=1)
-            has_meal_plan = len(artifacts) > 0
-
+            # This account preference is a daily prompt, separate from native assigned-date alarms.
             notifications.append({
                 "type": NotificationType.DINNER_REMINDER,
                 "scheduled_time": _next_occurrence(dinner_time, user_tz),
-                "title": "Dinner Time",
-                "body": "Time to start cooking.",
-                "deep_link": "zia://meals",
+                "title": "Review Dinner",
+                "body": "Open Today to check or plan dinner.",
+                "deep_link": "zia://home",
                 "priority": NotificationPriority.NORMAL,
-                "data": {"type": "dinner_reminder", "has_meal_plan": has_meal_plan},
+                "data": {"type": "dinner_reminder"},
             })
 
         # 3. Bedtime Reminder
@@ -373,38 +369,15 @@ async def send_push_notification(
 
 
 async def _send_apns(device_token: str, notification: Dict[str, Any]) -> bool:
-    """Send notification via Apple Push Notification Service."""
-    # For production, use a proper APNs library like aioapns
-    # This is a placeholder showing the structure
-
-    apns_payload = {
-        "aps": {
-            "alert": {
-                "title": notification["title"],
-                "body": notification["body"],
-            },
-            "sound": "default",
-            "badge": 1,
-            "mutable-content": 1,
-            "category": notification.get("data", {}).get("type", "general"),
-        },
-        "deep_link": notification.get("deep_link"),
-        "data": notification.get("data", {}),
-    }
-
-    # In production:
-    # async with aioapns.APNs(...) as apns:
-    #     await apns.send_notification(device_token, apns_payload)
-
-    logger.info(f"Would send APNs notification to {device_token[:20]}...: {notification['title']}")
-    return True
+    """No APNs transport is configured; never report an unattempted delivery as sent."""
+    logger.warning("APNs delivery is not configured")
+    return False
 
 
 async def _send_fcm(device_token: str, notification: Dict[str, Any]) -> bool:
-    """Send notification via Firebase Cloud Messaging."""
-    # Placeholder for FCM integration
-    logger.info(f"Would send FCM notification to {device_token[:20]}...: {notification['title']}")
-    return True
+    """No FCM transport is configured; native local reminders are independent."""
+    logger.warning("FCM delivery is not configured")
+    return False
 
 
 def _parse_time(time_str: Optional[str], default: time) -> time:

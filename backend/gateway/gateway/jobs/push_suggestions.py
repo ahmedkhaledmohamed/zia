@@ -63,6 +63,7 @@ async def run_push_suggestions(
     stats = {
         "users_checked": 0,
         "pushes_sent": 0,
+        "pushes_previewed": 0,
         "suggestions_generated": 0,
         "errors": 0,
         "strategy": strategy,
@@ -95,7 +96,7 @@ async def run_push_suggestions(
                     continue
 
                 if dry_run:
-                    stats["pushes_sent"] += 1
+                    stats["pushes_previewed"] += 1
                     continue
 
                 # Get device tokens
@@ -116,6 +117,7 @@ async def run_push_suggestions(
                 }
 
                 # Send to all registered devices
+                delivered = 0
                 for token_info in tokens:
                     sent = await send_push_notification(
                         device_token=token_info["token"],
@@ -124,14 +126,17 @@ async def run_push_suggestions(
                     )
                     if sent:
                         stats["pushes_sent"] += 1
+                        delivered += 1
 
                 # Track analytics
-                analytics.capture(user_id, "suggestion_push_sent", {
-                    "suggestion_id": top["id"],
-                    "suggestion_type": top["type"],
-                    "relevance_score": relevance,
-                    "strategy": strategy,
-                })
+                if delivered:
+                    analytics.capture(user_id, "suggestion_push_sent", {
+                        "suggestion_id": top["id"],
+                        "suggestion_type": top["type"],
+                        "relevance_score": relevance,
+                        "strategy": strategy,
+                        "devices_sent": delivered,
+                    })
 
             except Exception:
                 traceback.print_exc()
