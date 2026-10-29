@@ -89,4 +89,16 @@ final class MealPlanContractTests: XCTestCase {
         XCTAssertNil(session.items[2].quantity)
         XCTAssertEqual(session.artifactId, 12)
     }
+    func testSaveRequestPreservesOperationIdentityOnRetry() throws {
+        let id = try XCTUnwrap(UUID(uuidString: "ccf8e781-a940-4552-80a0-a347d2508e07"))
+        let request = ArtifactCreateRequest(artifactType: .mealPlan, title: "Dinner", payload: [:], requestId: id)
+        let first = try JSONEncoder().encode(request)
+        let second = try JSONEncoder().encode(request)
+        let firstObject = try XCTUnwrap(JSONSerialization.jsonObject(with: first) as? NSDictionary)
+        let secondObject = try XCTUnwrap(JSONSerialization.jsonObject(with: second) as? NSDictionary)
+        XCTAssertEqual(firstObject, secondObject)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: first) as? [String: Any])
+        XCTAssertEqual(UUID(uuidString: try XCTUnwrap(json["request_id"] as? String)), id)
+    }
+
 }

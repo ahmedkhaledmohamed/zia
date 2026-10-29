@@ -77,7 +77,8 @@ data class ArtifactResponse(
 data class ArtifactCreateRequest(
     @SerializedName("artifact_type") val artifactType: String,
     val title: String,
-    val payload: JsonObject
+    val payload: JsonObject,
+    @SerializedName("request_id") val requestId: String? = null
 )
 
 // Briefing

@@ -44,7 +44,8 @@ final class ArtifactsClient: ObservableObject {
     func saveArtifact(
         type: ArtifactType,
         title: String,
-        payload: [String: AnyCodable]
+        payload: [String: AnyCodable],
+        requestId: UUID? = nil
     ) async throws -> Artifact {
         guard userId != nil else {
             throw NSError(domain: "ArtifactsClient", code: 401,
@@ -54,7 +55,8 @@ final class ArtifactsClient: ObservableObject {
         let request = ArtifactCreateRequest(
             artifactType: type,
             title: title,
-            payload: payload
+            payload: payload,
+            requestId: requestId
         )
 
         let apiClient = APIClient(jwt: jwt)

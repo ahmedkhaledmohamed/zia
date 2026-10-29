@@ -29,6 +29,8 @@ struct MealPlannerView: View {
     @State private var meals: [MealPlanDay] = []
     @State private var planText: String = ""
     @State private var savedArtifactId: Int?
+    @State private var saveRequestId = UUID()
+    @State private var saveDate = Date()
     @State private var structuredPlan: StructuredMealPlan?
     @State private var groceryList: GroceryList?
     @State private var missingGroceryList: GroceryList?  // Pantry-filtered list
@@ -416,6 +418,8 @@ struct MealPlannerView: View {
         guard !isGenerating && !isSaving else { return }
 
         savedArtifactId = nil
+        saveRequestId = UUID()
+        saveDate = Date()
         isGenerating = true
         statusMessage = ""
         streamingText = ""  // Reset streaming text
@@ -489,8 +493,6 @@ struct MealPlannerView: View {
 
     private func saveCurrentMealPlan() {
         guard !planText.isEmpty && !isSaving && !isGenerating else { return }
-        Analytics.capture("meal_plan_saved")
-
         isSaving = true
         errorMessage = nil
         saveSuccessMessage = nil
@@ -498,7 +500,7 @@ struct MealPlannerView: View {
         // Generate title with date
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
-        let title = "Meal Plan - \(formatter.string(from: Date()))"
+        let title = "Meal Plan - \(formatter.string(from: saveDate))"
 
         Task {
             do {
@@ -564,9 +566,10 @@ struct MealPlannerView: View {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         let saved = try await artifactsClient.saveArtifact(
-            type: .mealPlan, title: "Meal Plan - \(formatter.string(from: Date()))", payload: payload
+            type: .mealPlan, title: "Meal Plan - \(formatter.string(from: saveDate))", payload: payload, requestId: saveRequestId
         )
         savedArtifactId = saved.id
+        Analytics.capture("meal_plan_saved", properties: ["artifact_id": saved.id])
         return saved.id
     }
 

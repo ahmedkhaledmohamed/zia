@@ -85,11 +85,14 @@ def workflow(monkeypatch):
     monkeypatch.setattr(grocery_sessions, "get_active_session", lambda uid: sessions.get(20))
     monkeypatch.setattr(grocery_sessions, "create_grocery_session", create_session)
     monkeypatch.setattr(grocery_sessions, "get_session", lambda sid, uid: sessions[sid])
-    monkeypatch.setattr(shopping_store, "get_session", lambda sid, uid: sessions[sid])
+    monkeypatch.setattr(shopping_store, "_locked_session", lambda cur, sid, ids: sessions[sid])
     monkeypatch.setattr(shopping_store, "get_connection", MagicMock())
     monkeypatch.setattr(shopping_store, "get_household_user_ids", lambda uid: [uid])
-    monkeypatch.setattr(shopping_store, "get_or_create_profile", lambda uid: profile)
-    monkeypatch.setattr(shopping_store, "update_profile", MagicMock())
+    def update_pantry(cur, uid, items):
+        profile["pantry"], added = shopping_store._merge_pantry(profile["pantry"], items)
+        return added
+
+    monkeypatch.setattr(shopping_store, "_update_pantry", update_pantry)
     app = FastAPI()
     for router in [assist.router, artifacts.router, grocery_sessions.router]:
         app.include_router(router, prefix="/v1")

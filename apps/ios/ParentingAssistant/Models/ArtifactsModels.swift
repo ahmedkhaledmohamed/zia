@@ -31,11 +31,20 @@ struct ArtifactCreateRequest: Codable {
     let artifactType: ArtifactType
     let title: String
     let payload: [String: AnyCodable]
+    let requestId: UUID?
+
+    init(artifactType: ArtifactType, title: String, payload: [String: AnyCodable], requestId: UUID? = nil) {
+        self.artifactType = artifactType
+        self.title = title
+        self.payload = payload
+        self.requestId = requestId
+    }
 
     enum CodingKeys: String, CodingKey {
         case artifactType = "artifact_type"
         case title
         case payload
+        case requestId = "request_id"
     }
 }
 

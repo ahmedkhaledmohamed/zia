@@ -207,6 +207,11 @@ jobs:
           cd gateway && alembic upgrade head
           echo "Migrations applied successfully"
 
+      - name: Verify transaction rollback and concurrent retries
+        env:
+          ZIA_TEST_DATABASE_URL: postgresql://app:app@localhost:5432/parenting
+        run: PYTHONPATH=gateway python -m unittest discover -s gateway/integration_tests -v
+
       - name: Check for pending migrations
         run: |
           cd gateway && alembic check || echo "Note: alembic check may show pending if models changed"

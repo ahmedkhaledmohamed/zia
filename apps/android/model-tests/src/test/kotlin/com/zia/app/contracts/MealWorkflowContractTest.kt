@@ -53,6 +53,13 @@ class MealWorkflowContractTest {
     }
 
     @Test
+    fun saveOperationIdentityIsExplicitOnTheWire() {
+        val id = "ccf8e781-a940-4552-80a0-a347d2508e07"
+        val request = ArtifactCreateRequest("meal_plan", "Dinner", meal().savedMealPayload(), id)
+        assertEquals(id, gson.toJsonTree(request).asJsonObject.get("request_id").asString)
+    }
+
+    @Test
     fun checkAndCompleteDecodeActualProgressResponsesRatherThanFullSessions() {
         val progress = gson.fromJson(fixture("grocery_progress_contract.json"), GroceryProgressResponse::class.java)
         assertEquals(20, progress.sessionId)

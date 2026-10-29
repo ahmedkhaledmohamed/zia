@@ -5,19 +5,25 @@ such as meal plans and bedtime routines.
 
 Step 31: Writes back lightweight memories when artifacts are saved.
 """
-import psycopg
 import json
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
+from uuid import UUID
+
 from gateway.db.connection import get_connection
-from gateway.store.profile import upsert_memory
 from gateway.store.household_members import get_household_user_ids
+from gateway.store.profile import upsert_memory
+
+
+class ArtifactRequestConflict(ValueError):
+    """An operation key was reused for different content."""
 
 
 def create_artifact(
     user_id: int,
     artifact_type: str,
     title: str,
-    payload: Dict[str, Any]
+    payload: Dict[str, Any],
+    request_id: str | None = None,
 ) -> int:
     """Create a new AI artifact for the user.
 
@@ -32,14 +38,30 @@ def create_artifact(
     Returns:
         The ID of the created artifact
     """
-    with get_connection() as _conn, _conn.cursor() as cur:
+    clean_payload = {key: value for key, value in payload.items() if key != "_save_request_id"}
+    stored_payload = dict(clean_payload)
+    if request_id is not None:
+        request_id = str(UUID(str(request_id)))
+        stored_payload["_save_request_id"] = request_id
+
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        if request_id is not None:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (f"zia:artifact:{user_id}:{request_id}",))
+            cur.execute("""SELECT id, artifact_type, title, payload FROM ai_artifacts
+                           WHERE user_id=%s AND payload->>'_save_request_id'=%s""",
+                        (user_id, request_id))
+            existing = cur.fetchone()
+            if existing:
+                previous = existing[3] if isinstance(existing[3], dict) else json.loads(existing[3])
+                previous = {key: value for key, value in previous.items() if key != "_save_request_id"}
+                if existing[1:3] != (artifact_type, title) or previous != clean_payload:
+                    raise ArtifactRequestConflict("This save was already used for a different plan. Start a new save.")
+                return existing[0]
         cur.execute(
-            """
-            INSERT INTO ai_artifacts (user_id, artifact_type, title, payload)
-            VALUES (%s, %s, %s, %s)
-            RETURNING id
-            """,
-            (user_id, artifact_type, title, json.dumps(payload))
+            """INSERT INTO ai_artifacts (user_id, artifact_type, title, payload)
+               VALUES (%s, %s, %s, %s) RETURNING id""",
+            (user_id, artifact_type, title, json.dumps(stored_payload)),
         )
         row = cur.fetchone()
         artifact_id = row[0] if row else None

@@ -122,3 +122,32 @@ class TestDeleteArtifact:
         client = _make_client()
         resp = client.delete("/v1/artifacts/999")
         assert resp.status_code == 404
+
+
+@patch("gateway.routes.artifacts.get_artifact", return_value=SAMPLE_ARTIFACT)
+@patch("gateway.routes.artifacts.create_artifact", return_value=1)
+def test_save_request_identity_reaches_store(mock_create, mock_get):
+    client = _make_client()
+    request_id = "ccf8e781-a940-4552-80a0-a347d2508e07"
+    response = client.post("/v1/artifacts", json={"artifact_type": "meal_plan", "title": "Dinner",
+                           "payload": {}, "request_id": request_id})
+    assert response.status_code == 200
+    assert mock_create.call_args.kwargs["request_id"] == request_id
+
+
+@patch("gateway.routes.artifacts.create_artifact")
+def test_invalid_save_request_identity_never_reaches_store(mock_create):
+    response = _make_client().post("/v1/artifacts", json={"artifact_type": "meal_plan", "title": "Dinner",
+                                                    "payload": {}, "request_id": "not-an-operation-key"})
+    assert response.status_code == 422
+    mock_create.assert_not_called()
+
+
+@patch("gateway.routes.artifacts.create_artifact")
+def test_reused_identity_conflict_is_actionable(mock_create):
+    from gateway.store.artifacts import ArtifactRequestConflict
+    mock_create.side_effect = ArtifactRequestConflict("This save was already used for a different plan.")
+    response = _make_client().post("/v1/artifacts", json={"artifact_type": "meal_plan", "title": "Dinner", "payload": {},
+                                     "request_id": "ccf8e781-a940-4552-80a0-a347d2508e07"})
+    assert response.status_code == 409
+    assert "different plan" in response.json()["detail"]

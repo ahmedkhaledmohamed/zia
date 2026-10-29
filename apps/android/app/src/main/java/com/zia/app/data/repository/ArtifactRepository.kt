@@ -47,10 +47,11 @@ class ArtifactRepository @Inject constructor(
     suspend fun createArtifact(
         artifactType: String,
         title: String,
-        payload: JsonObject
+        payload: JsonObject,
+        requestId: String? = null
     ): Result<ArtifactResponse> {
         return try {
-            val response = apiClient.createArtifact(ArtifactCreateRequest(artifactType, title, payload))
+            val response = apiClient.createArtifact(ArtifactCreateRequest(artifactType, title, payload, requestId))
             // A successful server save must not become a duplicate retry if local caching fails.
             try {
                 artifactDao.insert(response.toCached(gson))

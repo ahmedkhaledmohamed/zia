@@ -11,6 +11,7 @@ import com.zia.app.data.api.models.*
 import com.zia.app.data.repository.ArtifactRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +86,7 @@ class MealPlannerViewModel @Inject constructor(
     fun newPlan() {
         if (_state.value.isSaving || _state.value.isGenerating || _state.value.isLoading) return
         savedStateHandle["artifactId"] = -1
+        savedStateHandle["saveRequestId"] = UUID.randomUUID().toString()
         _state.value = MealPlannerState()
     }
 
@@ -92,6 +94,7 @@ class MealPlannerViewModel @Inject constructor(
         val s = _state.value
         if (s.isGenerating || s.isSaving || artifactId != null || s.finalData != null) return
         val prompt = "Plan ${s.selectedDays} days of ${s.selectedCuisine} dinners, ${s.selectedEffort} effort level"
+        savedStateHandle["saveRequestId"] = UUID.randomUUID().toString()
         _state.value = s.copy(isGenerating = true, streamingText = "", planText = "", error = null)
         generationJob = viewModelScope.launch {
             try {
@@ -133,11 +136,14 @@ class MealPlannerViewModel @Inject constructor(
         val s = _state.value
         s.savedArtifactId?.let { onSaved(it); return }
         if (s.isSaving || s.isGenerating || s.mealPlan == null) return
+        val requestId = savedStateHandle.get<String>("saveRequestId") ?: UUID.randomUUID().toString().also {
+            savedStateHandle["saveRequestId"] = it
+        }
         _state.value = s.copy(isSaving = true, error = null)
         viewModelScope.launch {
             try {
                 val payload = requireNotNull(s.finalData).savedMealPayload()
-                val saved = artifactRepository.createArtifact("meal_plan", "Meal plan — ${s.mealPlan.meals.size} dinners", payload).getOrThrow()
+                val saved = artifactRepository.createArtifact("meal_plan", "Meal plan — ${s.mealPlan.meals.size} dinners", payload, requestId).getOrThrow()
                 check(saved.id > 0)
                 savedStateHandle["artifactId"] = saved.id
                 _state.value = _state.value.copy(isSaving = false, savedArtifactId = saved.id, artifactTitle = saved.title)
