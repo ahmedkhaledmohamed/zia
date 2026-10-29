@@ -18,7 +18,15 @@ import com.zia.app.ui.theme.DS
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(
+    onMeals: () -> Unit,
+    onRoutines: () -> Unit,
+    onChores: () -> Unit,
+    onChat: () -> Unit,
+    onSavedPlans: () -> Unit,
+    onShopping: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -46,6 +54,12 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 contentPadding = PaddingValues(DS.Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
             ) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)) {
+                        OutlinedButton(onClick = onSavedPlans, modifier = Modifier.weight(1f)) { Text("Saved plans") }
+                        OutlinedButton(onClick = onShopping, modifier = Modifier.weight(1f)) { Text("Shopping list") }
+                    }
+                }
                 // Daily briefing
                 item {
                     Card(
@@ -107,8 +121,8 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)
                     ) {
-                        AgentCard("🍽️", "Meals", "Plan dinners", DS.Colors.featureMeals, DS.Colors.featureMealsSoft, Modifier.weight(1f))
-                        AgentCard("🌙", "Routines", "Bedtime help", DS.Colors.featureRoutines, DS.Colors.featureRoutinesSoft, Modifier.weight(1f))
+                        AgentCard("🍽️", "Meals", "Plan dinners", DS.Colors.featureMeals, DS.Colors.featureMealsSoft, Modifier.weight(1f), onClick = onMeals)
+                        AgentCard("🌙", "Routines", "Bedtime help", DS.Colors.featureRoutines, DS.Colors.featureRoutinesSoft, Modifier.weight(1f), onClick = onRoutines)
                     }
                 }
 
@@ -117,8 +131,8 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)
                     ) {
-                        AgentCard("📋", "Chores", "Weekly chart", DS.Colors.featureChores, DS.Colors.featureChoresSoft, Modifier.weight(1f))
-                        AgentCard("✨", "More", "Ask anything", DS.Colors.featureActivities, DS.Colors.featureActivitiesSoft, Modifier.weight(1f))
+                        AgentCard("📋", "Chores", "Weekly chart", DS.Colors.featureChores, DS.Colors.featureChoresSoft, Modifier.weight(1f), onClick = onChores)
+                        AgentCard("✨", "More", "Ask anything", DS.Colors.featureActivities, DS.Colors.featureActivitiesSoft, Modifier.weight(1f), onClick = onChat)
                     }
                 }
 
@@ -156,9 +170,11 @@ private fun AgentCard(
     subtitle: String,
     color: Color,
     softColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Card(
+        onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(DS.Radius.md),
         colors = CardDefaults.cardColors(containerColor = softColor)
@@ -168,7 +184,7 @@ private fun AgentCard(
             verticalArrangement = Arrangement.spacedBy(DS.Spacing.xs)
         ) {
             Text(icon, style = DS.Typography.title)
-            Text(title, style = DS.Typography.labelLarge, color = color)
+            Text(title, style = DS.Typography.labelLarge, color = DS.Colors.textPrimary)
             Text(subtitle, style = DS.Typography.caption, color = DS.Colors.textSecondary)
         }
     }

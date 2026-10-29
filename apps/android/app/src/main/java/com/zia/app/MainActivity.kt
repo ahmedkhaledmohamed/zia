@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.zia.app.domain.AppSession
 import com.zia.app.domain.TokenRefreshManager
 import com.zia.app.ui.auth.SignInScreen
@@ -27,17 +28,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             ZiaTheme {
                 val isAuthenticated by appSession.isAuthenticated.collectAsState()
+                val userId by appSession.userId.collectAsState()
                 var showOnboarding by remember { mutableStateOf(!appSession.hasCompletedOnboarding) }
+                var initialMission by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(isAuthenticated) {
+                    showOnboarding = !appSession.hasCompletedOnboarding
+                }
 
                 when {
                     !isAuthenticated -> SignInScreen()
                     showOnboarding -> OnboardingScreen(
+                        accountId = userId,
                         onComplete = { firstPlanChoice ->
                             showOnboarding = false
-                            // TODO: Navigate to chat with firstPlanChoice pre-filled
+                            initialMission = firstPlanChoice
                         }
                     )
-                    else -> ZiaNavHost()
+                    else -> ZiaNavHost(initialMission, onInitialMissionConsumed = { initialMission = null })
                 }
             }
         }
