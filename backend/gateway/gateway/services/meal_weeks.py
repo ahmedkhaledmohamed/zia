@@ -84,7 +84,7 @@ def read_plan(payload: dict) -> StructuredMealPlan:
                 raise ValueError("Saved recipe quantities must be numbers or unknown.")
     if any(not meal.title.strip() or not meal.recipe_id.strip()
            or any(not step.strip() for step in meal.instructions)
-           or any(not item.name.strip() for item in meal.ingredients) for meal in plan.meals):
+           or any(not item.name.strip() or not item.source_text.strip() for item in meal.ingredients) for meal in plan.meals):
         raise ValueError("This saved plan needs complete recipes before assigning dates.")
     if len({meal.day for meal in plan.meals}) != len(plan.meals):
         raise ValueError("This saved plan has duplicate day numbers and needs review.")

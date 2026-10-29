@@ -194,3 +194,11 @@ def test_a_rolling_week_can_start_today_and_keep_dinners_in_their_actual_dates()
     request = assignment(starts_on="2026-10-29")
     result = assign_plan(payload(), request, PROFILE)
     assert [meal.day for meal in read_plan(result).meals] == [1, 3]
+
+
+def test_covering_lookup_uses_the_explicit_date_for_future_assignment_review(client):
+    with patch.object(routes.meal_weeks, "get_active_week", return_value=None) as lookup:
+        response = client.get("/v1/meal-weeks/covering?on=2026-11-04")
+    assert response.status_code == 200
+    assert response.json() == {"starts_on": "2026-11-04", "week": None}
+    lookup.assert_called_once_with(1, date(2026, 11, 4))

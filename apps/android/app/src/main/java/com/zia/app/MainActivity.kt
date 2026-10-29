@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                             initialMission = firstPlanChoice
                         }
                     )
-                    else -> ZiaNavHost(initialMission, onInitialMissionConsumed = { initialMission = null })
+                    else -> ZiaNavHost(initialMission, onInitialMissionConsumed = { initialMission = null }, accountId = userId)
                 }
             }
         }

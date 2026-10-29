@@ -134,4 +134,46 @@ class MealWorkflowContractTest {
         assertEquals("preserve_existing_trips", preview.shoppingPolicy)
     }
 
+    @Test
+    fun dateAssignmentPreservesAnExplicitRollingPeriodAndDoesNotSendCommitFieldsToPreview() {
+        val draft = WeekAssignmentDraft(12, "2026-10-29", "America/Toronto", listOf(
+            DinnerDateAssignment(1, "2026-10-31"), DinnerDateAssignment(3, "2026-11-04")))
+        val body = draft.requestBody()
+        assertEquals("2026-10-29", body.get("starts_on").asString)
+        assertEquals("2026-11-04", body.getAsJsonArray("meals")[1].asJsonObject.get("date").asString)
+        assertFalse(body.has("request_id"))
+        assertFalse(body.has("preview_hash"))
+        assertFalse(body.has("expected_artifact_id"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun assigningTwoDinnersToOneDateCannotReachTheApi() {
+        WeekAssignmentDraft(12, "2026-10-29", "UTC", listOf(
+            DinnerDateAssignment(1, "2026-10-30"), DinnerDateAssignment(2, "2026-10-30"))).requestBody()
+    }
+
+    @Test
+    fun pendingWeekSaveKeepsTheSameOperationAndPreviewAcrossSavedStateRoundTrip() {
+        val root = gson.fromJson(fixture("meal_week_contract.json"), JsonObject::class.java)
+        val preview = gson.fromJson(root.get("preview"), MealWeekPreview::class.java)
+        val request = WeekAssignmentDraft(12, "2026-10-26", "America/Toronto", listOf(DinnerDateAssignment(1, "2026-10-26"))).requestBody()
+        val pending = PendingWeekChange("assign", null, request, preview, "d66fd4c0-06d2-4d2b-9604-964a6213ee87", attempted = true)
+        val restored = gson.fromJson(gson.toJson(pending), PendingWeekChange::class.java)
+        assertEquals(pending.commitBody(), restored.commitBody())
+        assertTrue(restored.attempted)
+        val body = restored.commitBody()
+        body.addProperty("source_artifact_id", 999)
+        assertEquals(12, restored.request.get("source_artifact_id").asInt)
+        assertFalse(restored.commitBody().has("attempted"))
+        assertFalse(restored.commitBody().has("previousWeek"))
+    }
+
+    @Test
+    fun anUnplannedDateDoesNotBorrowAnotherDinnerFromThePeriod() {
+        val root = gson.fromJson(fixture("meal_week_contract.json"), JsonObject::class.java)
+        val week = gson.fromJson(root.get("saved_week"), MealWeekSnapshot::class.java)
+        assertNull(week.mealOn("2026-10-27"))
+        assertEquals("rice", week.mealOn("2026-10-26")?.recipeId)
+    }
+
 }

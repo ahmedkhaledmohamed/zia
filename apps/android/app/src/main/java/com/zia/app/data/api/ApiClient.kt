@@ -49,6 +49,31 @@ interface ApiClient {
     @DELETE("v1/artifacts/{id}")
     suspend fun deleteArtifact(@Path("id") artifactId: Int): Response<Unit>
 
+    // Dated meal weeks
+    @GET("v1/meal-weeks/current")
+    suspend fun getCurrentMealWeek(@Query("timezone") timezone: String): MealWeekLookup
+
+    @GET("v1/meal-weeks/covering")
+    suspend fun getMealWeekCovering(@Query("on") date: String): MealWeekLookup
+
+    @GET("v1/meal-weeks/{startsOn}")
+    suspend fun getMealWeek(@Path("startsOn") startsOn: String): MealWeekLookup
+
+    @GET("v1/meal-weeks/recipes")
+    suspend fun getWeekRecipes(@Query("servings") servings: Int, @Query("query") query: String = ""): WeekRecipeChoices
+
+    @POST("v1/meal-weeks/preview")
+    suspend fun previewMealWeek(@Body body: com.google.gson.JsonObject): MealWeekPreview
+
+    @POST("v1/meal-weeks")
+    suspend fun saveMealWeek(@Body body: com.google.gson.JsonObject): MealWeekSnapshot
+
+    @POST("v1/meal-weeks/{id}/preview")
+    suspend fun previewWeekEdit(@Path("id") artifactId: Int, @Body body: com.google.gson.JsonObject): MealWeekPreview
+
+    @POST("v1/meal-weeks/{id}/revisions")
+    suspend fun saveWeekEdit(@Path("id") artifactId: Int, @Body body: com.google.gson.JsonObject): MealWeekSnapshot
+
     // Briefing
     @POST("v1/briefing/daily")
     suspend fun getDailyBriefing(@Body body: BriefingRequest = BriefingRequest()): BriefingResponse

@@ -26,6 +26,7 @@ import com.zia.app.ui.theme.DS
 fun MealPlannerScreen(
     onBack: () -> Unit = {},
     onShopping: (Int, Boolean) -> Unit = { _, _ -> },
+    onUseDates: (Int) -> Unit = {},
     viewModel: MealPlannerViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -110,6 +111,8 @@ fun MealPlannerScreen(
         }
         if (state.mealPlan != null && !state.isLoading) Surface(shadowElevation = 4.dp) {
             Column(Modifier.padding(DS.Spacing.lg), verticalArrangement = Arrangement.spacedBy(DS.Spacing.sm)) {
+                DSButton(text = if (state.savedArtifactId == null) "Save and choose dates" else "Choose dinner dates",
+                    onClick = { viewModel.save { id -> onUseDates(id) } }, isLoading = state.isSaving)
                 DSButton(text = if (state.savedArtifactId == null) "Save and shop" else "Start shopping",
                     onClick = { viewModel.save { id -> onShopping(id, usePantry) } }, isLoading = state.isSaving)
                 if (state.savedArtifactId == null) DSButton(text = "Save plan", onClick = { viewModel.save() },

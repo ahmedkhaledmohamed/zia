@@ -132,3 +132,73 @@ data class MealWeekPreview(
     @SerializedName("shopping_policy") val shoppingPolicy: String,
     @SerializedName("preview_hash") val previewHash: String
 )
+
+data class MealWeekLookup(
+    @SerializedName("starts_on") val startsOn: String,
+    val week: MealWeekSnapshot?,
+    @SerializedName("local_today") val localToday: String? = null,
+    val timezone: String? = null
+)
+
+data class WeekRecipeChoice(
+    @SerializedName("recipe_id") val recipeId: String,
+    val title: String,
+    val servings: Int,
+    val ingredients: List<PlannedIngredient>,
+    val instructions: List<String>
+)
+
+data class WeekRecipeChoices(val recipes: List<WeekRecipeChoice>, @SerializedName("review_status") val reviewStatus: String)
+
+data class DinnerDateAssignment(val sourceDay: Int, val date: String)
+
+data class WeekAssignmentDraft(
+    val sourceArtifactId: Int,
+    val startsOn: String,
+    val timezone: String,
+    val meals: List<DinnerDateAssignment>,
+    val expectedArtifactId: Int? = null
+) {
+    fun requestBody(): JsonObject {
+        require(sourceArtifactId > 0)
+        val start = java.time.LocalDate.parse(startsOn)
+        java.time.ZoneId.of(timezone)
+        require(meals.size in 1..7 && meals.map { it.sourceDay }.distinct().size == meals.size &&
+            meals.map { it.date }.distinct().size == meals.size)
+        require(meals.all { it.sourceDay in 1..14 &&
+            java.time.temporal.ChronoUnit.DAYS.between(start, java.time.LocalDate.parse(it.date)) in 0L..6L })
+        return JsonObject().apply {
+            addProperty("source_artifact_id", sourceArtifactId)
+            addProperty("starts_on", startsOn)
+            addProperty("timezone", timezone)
+            if (expectedArtifactId != null) addProperty("expected_artifact_id", expectedArtifactId)
+            add("meals", com.google.gson.JsonArray().apply {
+                meals.forEach { meal -> add(JsonObject().apply {
+                    addProperty("source_day", meal.sourceDay); addProperty("date", meal.date)
+                }) }
+            })
+        }
+    }
+}
+
+// A frozen preview and operation ID survive save retries and process recreation.
+data class PendingWeekChange(
+    val kind: String,
+    val baseArtifactId: Int?,
+    val request: JsonObject,
+    val preview: MealWeekPreview,
+    val requestId: String,
+    val attempted: Boolean = false,
+    val previousWeek: MealWeekSnapshot? = null,
+    val overlappingWeek: MealWeekSnapshot? = null
+) {
+    fun commitBody(): JsonObject = request.deepCopy().apply {
+        addProperty("request_id", requestId)
+        addProperty("preview_hash", preview.previewHash)
+    }
+}
+
+fun MealWeekSnapshot.mealOn(date: String): PlannedMeal? {
+    val day = mealDates.singleOrNull { it.date == date }?.day ?: return null
+    return artifact.payload.structuredMealPlan()?.meals?.singleOrNull { it.day == day }
+}

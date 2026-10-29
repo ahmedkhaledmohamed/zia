@@ -172,6 +172,12 @@ def current_week(timezone: str = Query(..., min_length=1, max_length=100),
     return {"local_today": today.isoformat(), "starts_on": start, "timezone": timezone, "week": week}
 
 
+@router.get("/covering", response_model=WeekByDateOut)
+def week_covering_date(on: Date, user_id: int = Depends(get_current_user)):
+    week = meal_weeks.get_active_week(user_id, on)
+    return {"starts_on": week["starts_on"] if week else on.isoformat(), "week": week}
+
+
 @router.get("/{starts_on}", response_model=WeekByDateOut)
 def week_by_date(starts_on: Date, user_id: int = Depends(get_current_user)):
     return {"starts_on": starts_on.isoformat(), "week": meal_weeks.get_week(user_id, starts_on)}
