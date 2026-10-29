@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -114,10 +116,15 @@ fun ZiaNavHost() {
             }
 
             // Feature screens
-            composable(Routes.MEAL_PLANNER) {
-                MealPlannerScreen(onBack = { navController.popBackStack() })
+            composable("${Routes.MEAL_PLANNER}?artifactId={artifactId}",
+                arguments = listOf(navArgument("artifactId") { type = NavType.IntType; defaultValue = -1 })) {
+                MealPlannerScreen(onBack = { navController.popBackStack() }, onShopping = { id, usePantry ->
+                    navController.navigate("${Routes.GROCERY_CHECKLIST}?artifactId=$id&usePantry=$usePantry") { launchSingleTop = true }
+                })
             }
-            composable(Routes.GROCERY_CHECKLIST) {
+            composable("${Routes.GROCERY_CHECKLIST}?artifactId={artifactId}&usePantry={usePantry}",
+                arguments = listOf(navArgument("artifactId") { type = NavType.IntType; defaultValue = -1 },
+                    navArgument("usePantry") { type = NavType.BoolType; defaultValue = true })) {
                 GroceryChecklistScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.BEDTIME_ROUTINE) {
@@ -127,7 +134,10 @@ fun ZiaNavHost() {
                 ChoresScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SAVED_ARTIFACTS) {
-                SavedArtifactsScreen(onBack = { navController.popBackStack() })
+                SavedArtifactsScreen(onBack = { navController.popBackStack() },
+                    onOpen = { id -> navController.navigate("${Routes.MEAL_PLANNER}?artifactId=$id") },
+                    onCreateMealPlan = { navController.navigate(Routes.MEAL_PLANNER) },
+                    onResumeShopping = { navController.navigate(Routes.GROCERY_CHECKLIST) })
             }
             composable(Routes.WEEKLY_REVIEW) {
                 WeeklyReviewScreen(onBack = { navController.popBackStack() })

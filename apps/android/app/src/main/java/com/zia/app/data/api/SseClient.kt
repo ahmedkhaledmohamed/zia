@@ -3,6 +3,7 @@ package com.zia.app.data.api
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.zia.app.domain.AppSession
+import com.zia.app.data.api.models.JsonEventDecoder
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -75,13 +76,18 @@ class SseClient @Inject constructor(
                     return
                 }
 
-                val buffer = StringBuilder()
+                val decoder = JsonEventDecoder()
                 try {
                     while (!source.exhausted()) {
                         val line = source.readUtf8Line() ?: break
-                        buffer.append(line)
-                        parseBuffer(buffer) { event -> trySend(event) }
+                        decoder.append(line).forEach { obj ->
+                            val event = obj.get("event")?.takeIf { it.isJsonPrimitive }?.asString
+                            if (event != null) handleEvent(event, obj) { trySend(it) }
+                        }
                     }
+                    decoder.finish()
+                } catch (_: RuntimeException) {
+                    trySend(SseEvent.Error("The response could not be read. Try again."))
                 } catch (e: IOException) {
                     if (!call.isCanceled()) {
                         trySend(SseEvent.Error(e.message ?: "Connection error"))
@@ -104,51 +110,6 @@ class SseClient @Inject constructor(
 
     fun cancel() {
         currentCall?.cancel()
-    }
-
-    private fun parseBuffer(buffer: StringBuilder, emit: (SseEvent) -> Unit) {
-        var startIndex = 0
-
-        while (startIndex < buffer.length) {
-            while (startIndex < buffer.length && buffer[startIndex].isWhitespace()) {
-                startIndex++
-            }
-            if (startIndex >= buffer.length || buffer[startIndex] != '{') break
-
-            var depth = 0
-            var currentIndex = startIndex
-            var foundEnd = false
-
-            while (currentIndex < buffer.length) {
-                when (buffer[currentIndex]) {
-                    '{' -> depth++
-                    '}' -> {
-                        depth--
-                        if (depth == 0) {
-                            foundEnd = true
-                            currentIndex++
-                            break
-                        }
-                    }
-                }
-                currentIndex++
-            }
-
-            if (!foundEnd) break
-
-            val jsonString = buffer.substring(startIndex, currentIndex)
-            try {
-                val obj = gson.fromJson(jsonString, JsonObject::class.java)
-                val event = obj.get("event")?.asString ?: continue
-                handleEvent(event, obj, emit)
-            } catch (_: Exception) { }
-
-            startIndex = currentIndex
-        }
-
-        if (startIndex > 0) {
-            buffer.delete(0, startIndex)
-        }
     }
 
     private fun handleEvent(event: String, obj: JsonObject, emit: (SseEvent) -> Unit) {

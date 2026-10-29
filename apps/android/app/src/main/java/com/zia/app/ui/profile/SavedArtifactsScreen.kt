@@ -45,7 +45,6 @@ class SavedArtifactsViewModel @Inject constructor(
     val loadError: StateFlow<String?> = _loadError.asStateFlow()
     private var loadJob: Job? = null
 
-    init { load() }
 
     fun load() {
         loadJob?.cancel()
@@ -81,8 +80,12 @@ class SavedArtifactsViewModel @Inject constructor(
 @Composable
 fun SavedArtifactsScreen(
     onBack: () -> Unit = {},
+    onOpen: (Int) -> Unit = {},
+    onCreateMealPlan: () -> Unit = {},
+    onResumeShopping: () -> Unit = {},
     viewModel: SavedArtifactsViewModel = hiltViewModel()
 ) {
+    LaunchedEffect(Unit) { viewModel.load() }
     val artifacts by viewModel.artifacts.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
@@ -100,6 +103,10 @@ fun SavedArtifactsScreen(
             }
         )
 
+        Row(Modifier.fillMaxWidth().padding(horizontal = DS.Spacing.lg), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onCreateMealPlan) { Text("New meal plan") }
+            TextButton(onClick = onResumeShopping) { Text("Resume shopping") }
+        }
         // Filter tabs
         ScrollableTabRow(
             selectedTabIndex = filters.indexOfFirst { it.first == selectedFilter }.coerceAtLeast(0),
@@ -134,6 +141,7 @@ fun SavedArtifactsScreen(
                     Text("📦", style = DS.Typography.displayLarge)
                     Spacer(modifier = Modifier.height(DS.Spacing.md))
                     Text("No saved plans yet", style = DS.Typography.subtitle, color = DS.Colors.textSecondary)
+                    TextButton(onClick = onCreateMealPlan) { Text("Plan dinners") }
                 }
             }
         } else {
@@ -144,6 +152,7 @@ fun SavedArtifactsScreen(
                 items(artifacts, key = { it.id }) { artifact ->
                     ArtifactListItem(
                         artifact = artifact,
+                        onOpen = { onOpen(artifact.id) },
                         onDelete = { viewModel.delete(artifact.id) }
                     )
                 }
@@ -153,7 +162,7 @@ fun SavedArtifactsScreen(
 }
 
 @Composable
-private fun ArtifactListItem(artifact: ArtifactResponse, onDelete: () -> Unit) {
+private fun ArtifactListItem(artifact: ArtifactResponse, onOpen: () -> Unit, onDelete: () -> Unit) {
     val (color, icon) = when (artifact.artifactType) {
         "meal_plan" -> DS.Colors.featureMeals to "🍽️"
         "bedtime_routine" -> DS.Colors.featureRoutines to "🌙"
@@ -162,6 +171,7 @@ private fun ArtifactListItem(artifact: ArtifactResponse, onDelete: () -> Unit) {
     }
 
     Card(
+        onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(DS.Radius.md)
     ) {

@@ -40,6 +40,9 @@ interface ApiClient {
         @Query("limit") limit: Int = 50
     ): List<ArtifactResponse>
 
+    @GET("v1/artifacts/{id}")
+    suspend fun getArtifact(@Path("id") artifactId: Int): ArtifactResponse
+
     @POST("v1/artifacts")
     suspend fun createArtifact(@Body body: ArtifactCreateRequest): ArtifactResponse
 
@@ -57,14 +60,17 @@ interface ApiClient {
     @GET("v1/grocery-sessions/active")
     suspend fun getActiveGrocerySession(): ActiveGrocerySessionResponse
 
+    @GET("v1/grocery-sessions/{id}")
+    suspend fun getGrocerySession(@Path("id") sessionId: Int): GrocerySessionResponse
+
     @POST("v1/grocery-sessions/{id}/check")
     suspend fun checkGroceryItem(
         @Path("id") sessionId: Int,
         @Body body: CheckItemRequest
-    ): GrocerySessionResponse
+    ): GroceryProgressResponse
 
     @POST("v1/grocery-sessions/{id}/complete")
-    suspend fun completeGrocerySession(@Path("id") sessionId: Int): GrocerySessionResponse
+    suspend fun completeGrocerySession(@Path("id") sessionId: Int): GroceryProgressResponse
 
     @POST("v1/grocery-sessions/{id}/abandon")
     suspend fun abandonGrocerySession(@Path("id") sessionId: Int): Response<Unit>

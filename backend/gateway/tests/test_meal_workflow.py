@@ -130,13 +130,18 @@ def test_generation_save_reload_shop_and_inventory_preserve_the_plan(workflow):
     assert session.json()["items"][0]["quantity"] == 0.75
     assert session.json()["items"][-1]["quantity"] is None
     assert client.post("/v1/grocery-sessions/start", json={"artifact_id": 12, "items": items}).json()["id"] == 20
-    for item in items:
+    for index, item in enumerate(items):
         result = client.post("/v1/grocery-sessions/20/check", json={
             "item_name": item["name"], "unit": item["unit"], "checked": True,
         })
         assert result.status_code == 200
+        if index == 0:
+            progress = json.loads((Path(__file__).resolve().parents[3] / "contracts/fixtures/grocery_progress_contract.json").read_text())
+            assert result.json() == progress
     completed = client.post("/v1/grocery-sessions/20/complete", json={})
     assert completed.status_code == 200
+    completion = json.loads((Path(__file__).resolve().parents[3] / "contracts/fixtures/grocery_completion_contract.json").read_text())
+    assert completed.json() == completion
     assert profile["pantry"]["items"] == [
         {"name": "rice", "quantity": 1.0, "unit": "cup"},
         {"name": "beans", "quantity": 1.5, "unit": "can"},

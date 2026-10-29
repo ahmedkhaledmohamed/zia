@@ -1,0 +1,102 @@
+package com.zia.app.contracts
+
+import com.google.gson.JsonObject
+import com.zia.app.data.api.models.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class MealWorkflowContractTest {
+    private val gson = apiGson()
+    private fun fixture(name: String) = requireNotNull(javaClass.getResource("/$name")).readText()
+    private fun meal() = gson.fromJson(fixture("meal_plan_contract.json"), JsonObject::class.java)
+
+    @Test
+    fun generatedPlanSavesInTheCanonicalShapeAndReopensWithoutLosingAmounts() {
+        val generated = meal()
+        val before = generated.toString()
+        val payload = generated.savedMealPayload()
+        assertTrue(payload.has("meal_plan"))
+        assertFalse(payload.has("meta"))
+        val restored = requireNotNull(payload.structuredMealPlan())
+        assertEquals("rice-beans", restored.meals.single().recipeId)
+        assertEquals(6, restored.meals.single().servings)
+        assertEquals(0.75, restored.meals.single().ingredients[0].quantity!!, 0.000001)
+        assertEquals("cup", restored.meals.single().ingredients[0].unit)
+        assertNull(restored.groceries.last().quantity)
+        assertEquals(before, generated.toString())
+        val wire = gson.toJsonTree(ArtifactCreateRequest("meal_plan", "Dinner", payload)).asJsonObject
+        assertTrue(wire.getAsJsonObject("payload").getAsJsonObject("meal_plan")
+            .getAsJsonArray("groceries").last().asJsonObject.get("quantity").isJsonNull)
+    }
+
+    @Test
+    fun unknownRequestAmountsAreExplicitNullSoTheServerCannotDefaultThemToOne() {
+        val wire = gson.toJsonTree(GroceryItemRequest("salt", quantity = null, unit = "")).asJsonObject
+        assertTrue(wire.has("quantity"))
+        assertTrue(wire.get("quantity").isJsonNull)
+        assertEquals("Check quantity", quantityLabel(null, ""))
+        assertEquals("0.75 cup", quantityLabel(0.75, "cup"))
+        assertEquals("2", quantityLabel(2.0, ""))
+    }
+
+    @Test
+    fun invalidOrLegacyPlansCannotBecomeActionableShoppingPlans() {
+        assertNull(gson.fromJson("""{"plan_text":"Dinner"}""", JsonObject::class.java).structuredMealPlan())
+        val invalid = meal()
+        invalid.getAsJsonObject("meta").getAsJsonObject("meal_plan").getAsJsonArray("meals")[0]
+            .asJsonObject.addProperty("servings", 2.5)
+        assertNull(invalid.structuredMealPlan())
+        val inventedAmount = meal()
+        inventedAmount.getAsJsonObject("meta").getAsJsonObject("meal_plan").getAsJsonArray("groceries")[0]
+            .asJsonObject.addProperty("quantity", "three")
+        assertNull(inventedAmount.structuredMealPlan())
+    }
+
+    @Test
+    fun checkAndCompleteDecodeActualProgressResponsesRatherThanFullSessions() {
+        val progress = gson.fromJson(fixture("grocery_progress_contract.json"), GroceryProgressResponse::class.java)
+        assertEquals(20, progress.sessionId)
+        assertEquals(1, progress.itemsChecked)
+        assertEquals(3, progress.itemsTotal)
+        val completed = gson.fromJson(fixture("grocery_completion_contract.json"), GroceryProgressResponse::class.java)
+        assertEquals(20, completed.sessionId)
+        assertEquals("completed", completed.status)
+        assertEquals(listOf("rice", "beans"), completed.itemsAddedToPantry)
+    }
+
+    @Test
+    fun shoppingRequestsUseSavedPlanIdentityAndUnitSpecificChecks() {
+        val request = gson.toJsonTree(GrocerySessionCreateRequest(emptyList(), 12, usePantry = true)).asJsonObject
+        assertEquals(12, request.get("artifact_id").asInt)
+        assertTrue(request.get("use_pantry").asBoolean)
+        assertEquals(0, request.getAsJsonArray("items").size())
+        val check = gson.toJsonTree(CheckItemRequest("rice", true, "cup")).asJsonObject
+        assertEquals("cup", check.get("unit").asString)
+    }
+
+    @Test
+    fun concatenatedStreamFramesPreserveBracesEscapesAndChunkBoundaries() {
+        val first = """{"event":"token","data":"Mix {beans} and say \"done\"."}"""
+        val second = """{"event":"final","data":{"plan_text":"Ready"}}"""
+        val decoder = JsonEventDecoder()
+        val events = (first + second).chunked(7).flatMap { decoder.append(it) }
+        decoder.finish()
+        assertEquals(2, events.size)
+        assertEquals("Mix {beans} and say \"done\".", events[0].get("data").asString)
+        assertEquals("Ready", events[1].getAsJsonObject("data").get("plan_text").asString)
+    }
+
+    @Test
+    fun unrecognizedFrameDoesNotPreventLaterFramesFromBeingRead() {
+        val decoder = JsonEventDecoder()
+        assertEquals(2, decoder.append("""{"data":"no event"}{"event":"done"}""").size)
+        decoder.finish()
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun truncatedStreamIsReportedInsteadOfHanging() {
+        val decoder = JsonEventDecoder()
+        decoder.append("""{"event":"final","data":{"plan_text":"unfinished"""")
+        decoder.finish()
+    }
+}

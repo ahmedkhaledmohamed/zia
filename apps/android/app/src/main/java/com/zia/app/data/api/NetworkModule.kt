@@ -1,7 +1,7 @@
 package com.zia.app.data.api
 
 import com.google.gson.Gson
-import com.google.gson.GsonBuilder
+import com.zia.app.data.api.models.apiGson
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,7 +19,7 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideGson(): Gson = GsonBuilder().create()
+    fun provideGson(): Gson = apiGson()
 
     @Provides
     @Singleton

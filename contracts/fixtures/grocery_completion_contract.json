@@ -1,0 +1,11 @@
+{
+  "session_id": 20,
+  "status": "completed",
+  "items_checked": 3,
+  "items_skipped": 0,
+  "items_total": 3,
+  "items_added_to_pantry": [
+    "rice",
+    "beans"
+  ]
+}

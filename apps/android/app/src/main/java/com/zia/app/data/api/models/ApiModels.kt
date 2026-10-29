@@ -59,7 +59,9 @@ data class AssistRequest(
     val goal: String,
     val mode: String? = null,
     @SerializedName("conversation_id") val conversationId: Int? = null,
-    @SerializedName("budget_cents") val budgetCents: Int = 10
+    @SerializedName("budget_cents") val budgetCents: Int = 10,
+    @SerializedName("plan_duration") val planDuration: Int? = null,
+    val servings: Int? = null
 )
 
 // Artifacts
@@ -100,7 +102,8 @@ data class BriefingNotification(
 data class GrocerySessionCreateRequest(
     val items: List<GroceryItemRequest>,
     @SerializedName("artifact_id") val artifactId: Int? = null,
-    @SerializedName("auto_add_to_pantry") val autoAddToPantry: Boolean = true
+    @SerializedName("auto_add_to_pantry") val autoAddToPantry: Boolean = true,
+    @SerializedName("use_pantry") val usePantry: Boolean = false
 )
 
 data class GroceryItemRequest(
@@ -122,10 +125,23 @@ data class GrocerySessionItem(
 
 data class GrocerySessionResponse(
     val id: Int,
-    val status: String,
+    val status: String?,
     val items: List<GrocerySessionItem>?,
     @SerializedName("items_total") val itemsTotal: Int?,
-    @SerializedName("items_checked") val itemsChecked: Int?
+    @SerializedName("items_checked") val itemsChecked: Int?,
+    @SerializedName("artifact_id") val artifactId: Int? = null,
+    @SerializedName("auto_add_to_pantry") val autoAddToPantry: Boolean = false,
+    val error: String? = null,
+    val message: String? = null,
+    @SerializedName("active_session") val activeSession: GrocerySessionResponse? = null
+)
+
+data class GroceryProgressResponse(
+    @SerializedName("session_id") val sessionId: Int,
+    @SerializedName("items_checked") val itemsChecked: Int?,
+    @SerializedName("items_total") val itemsTotal: Int?,
+    val status: String? = null,
+    @SerializedName("items_added_to_pantry") val itemsAddedToPantry: List<String>? = null
 )
 
 data class ActiveGrocerySessionResponse(
