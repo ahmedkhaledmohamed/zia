@@ -20,6 +20,7 @@ struct TodaySummary {
     let routine: TodaySummaryItem
     let chores: TodaySummaryItem
     let overviewText: String?
+    let savedMealPlan: Artifact?
 
     /// Returns true if user has at least one saved artifact
     var hasAnyContent: Bool {
@@ -39,13 +40,15 @@ final class DashboardClient: ObservableObject {
 
     /// Fetch today's summary by synthesizing from saved artifacts
     func fetchTodaySummary() async throws -> TodaySummary {
-        // Fetch all artifacts (limit to recent ones)
-        let artifacts = try await artifactsClient.listArtifacts(limit: 20)
-
-        // Find latest artifact of each type
-        let latestMealPlan = artifacts.first { $0.artifactType == .mealPlan }
-        let latestRoutine = artifacts.first { $0.artifactType == .bedtimeRoutine }
-        let latestChores = artifacts.first { $0.artifactType == .choreSchedule }
+        // Fetch each category explicitly; a recent burst in another category must not
+        // hide an existing saved meal plan behind an unfiltered page limit.
+        async let savedMeals = artifactsClient.listArtifacts(type: .mealPlan, limit: 1)
+        async let savedRoutines = artifactsClient.listArtifacts(type: .bedtimeRoutine, limit: 1)
+        async let savedChores = artifactsClient.listArtifacts(type: .choreSchedule, limit: 1)
+        let (mealArtifacts, routineArtifacts, choreArtifacts) = try await (savedMeals, savedRoutines, savedChores)
+        let latestMealPlan = mealArtifacts.first
+        let latestRoutine = routineArtifacts.first
+        let latestChores = choreArtifacts.first
 
         // Build summary items
         let meals = buildSummaryItem(
@@ -77,7 +80,8 @@ final class DashboardClient: ObservableObject {
             meals: meals,
             routine: routine,
             chores: chores,
-            overviewText: overviewText
+            overviewText: overviewText,
+            savedMealPlan: latestMealPlan
         )
     }
 
@@ -114,7 +118,7 @@ final class DashboardClient: ObservableObject {
     private func displayTitle(for type: ArtifactType) -> String {
         switch type {
         case .mealPlan:
-            return "This Week's Meals"
+            return "Saved meal plan"
         case .bedtimeRoutine:
             return "Tonight's Routine"
         case .choreSchedule:
@@ -125,8 +129,11 @@ final class DashboardClient: ObservableObject {
     private func extractSubtitle(from artifact: Artifact) -> String {
         switch artifact.artifactType {
         case .mealPlan:
-            // Try to extract meal count or days
-            if let planText = artifact.payload["plan_text"]?.value as? String {
+            // Prefer the structured count; a creation date is not an active week.
+            if let plan = artifact.structuredMealPlan {
+                return "\(plan.meals.count) dinners saved"
+            }
+                        if let planText = artifact.payload["plan_text"]?.value as? String {
                 let mealCount = countMeals(in: planText)
                 if mealCount > 0 {
                     return "\(mealCount) meals planned"
