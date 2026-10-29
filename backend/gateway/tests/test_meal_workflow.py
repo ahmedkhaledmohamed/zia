@@ -179,10 +179,33 @@ def test_saved_plan_rechecks_changed_allergies_before_start_or_resume(workflow):
     body = {"artifact_id": artifact_id, "items": []}
     profile["preferences"] = {"diet": {"allergies": ["beans"]}}
     assert client.post("/v1/grocery-sessions/start", json=body).status_code == 400
+
     profile["preferences"] = {}
     assert client.post("/v1/grocery-sessions/start", json=body).status_code == 200
     profile["preferences"] = {"diet": {"allergies": ["beans"]}}
     assert client.post("/v1/grocery-sessions/start", json=body).status_code == 400
+
+
+def test_saved_plan_rechecks_legacy_android_exclusions(workflow):
+    client, profile, _ = workflow
+    artifact_id = save_plan(client)
+    profile["preferences"] = {"allergies": ["beans"]}
+    assert client.post("/v1/grocery-sessions/start", json={
+        "artifact_id": artifact_id, "items": [],
+    }).status_code == 400
+
+
+def test_invalid_context_returns_review_error_before_model_use(workflow, monkeypatch):
+    client, _, model = workflow
+
+    def invalid_context(**kwargs):
+        raise ValueError("Review your household exclusions before planning.")
+
+    monkeypatch.setattr(assist, "build_context", invalid_context)
+    response = client.post("/v1/assist/stream", json={"goal": "Dinner", "mode": "meals"})
+    assert response.status_code == 400
+    assert "exclusions" in response.json()["detail"]
+    model.assert_not_called()
 
 
 def test_saved_plan_items_come_from_meals_and_current_pantry(workflow):

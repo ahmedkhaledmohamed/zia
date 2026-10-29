@@ -1,11 +1,15 @@
-from sqlalchemy.orm import Session
 from typing import Any, Dict, Optional
-from gateway.db import models
-from gateway.store.profile import get_or_create_profile, query_memories
-from gateway.store.feedback import get_user_feedback_stats
-from gateway.services.time_context import get_time_context, interpret_temporal_reference
-from gateway.services.knowledge_graph import get_graph_context
+
+from sqlalchemy.orm import Session
+
 from gateway.context.cross_domain import build_cross_domain_context
+from gateway.db import models
+from gateway.services.knowledge_graph import get_graph_context
+from gateway.services.profile_context import normalize_profile
+from gateway.services.time_context import get_time_context, interpret_temporal_reference
+from gateway.store.feedback import get_user_feedback_stats
+from gateway.store.profile import get_or_create_profile, query_memories
+
 
 def build_context(
     db: Session,
@@ -50,55 +54,13 @@ def build_context(
 
         # Check consent before loading AI-enhanced data
         if prof.get("consent_ai", True):
-            # Step 31: Normalize profile structure with canonical keys
-            household = prof.get("household", {})
-            preferences = prof.get("preferences", {})
-            schedule = prof.get("schedule", {})
-
-            # Ensure canonical household structure
-            kids = household.get("kids", [])
-            # Normalize kids to have age_years (and optional bedtime)
-            normalized_kids = []
-            for kid in kids:
-                normalized_kid = kid.copy() if isinstance(kid, dict) else {}
-                # Ensure age_years exists (convert from age if needed)
-                if "age_years" not in normalized_kid and "age" in normalized_kid:
-                    normalized_kid["age_years"] = normalized_kid["age"]
-                normalized_kids.append(normalized_kid)
-
-            # Ensure canonical preferences.diet structure
-            diet = preferences.get("diet", {})
-            normalized_diet = {
-                "allergies": diet.get("allergies", []),
-                "avoid_ingredients": diet.get("avoid_ingredients", []),
-                "preferred_cuisines": diet.get("preferred_cuisines", []),
-                "diet_style": diet.get("diet_style", ""),
+            normalized = normalize_profile(prof)
+            context["profile"] = {
+                key: normalized.get(key, {})
+                for key in ("household", "pantry", "schedule", "preferences")
             }
-
-            # Ensure canonical schedule.bedtime structure
-            bedtime = schedule.get("bedtime", {})
-            normalized_bedtime = {
-                "weekday": bedtime.get("weekday", ""),
-                "weekend": bedtime.get("weekend", ""),
-                "wind_down_minutes": bedtime.get("wind_down_minutes", 0),
-            }
-
-            # Merge profile fields into context with normalized structures
-            context["profile"].update({
-                "household": {
-                    **household,
-                    "kids": normalized_kids,
-                },
-                "pantry": prof.get("pantry", {}),
-                "schedule": {
-                    **schedule,
-                    "bedtime": normalized_bedtime,
-                },
-                "preferences": {
-                    **preferences,
-                    "diet": normalized_diet,
-                },
-            })
+            preferences = context["profile"]["preferences"]
+            schedule = context["profile"]["schedule"]
 
             # Step 31: Load domain-scoped memories
             try:
@@ -170,6 +132,9 @@ def build_context(
                 except Exception:
                     pass
 
+    except (TypeError, ValueError):
+        # Invalid exclusions must not become an empty planning profile.
+        raise
     except Exception:
         # Don't fail if profile loading fails - continue with legacy household
         # Still try to add basic time context

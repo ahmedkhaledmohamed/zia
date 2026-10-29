@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
+from gateway.services.profile_context import normalize_profile
 from gateway.tools.groceries import _guess_aisle
 
 
@@ -185,6 +186,7 @@ def _contains(text: str, term: str) -> bool:
 
 
 def restricted_terms(profile: dict) -> set[str]:
+    profile = normalize_profile(profile)
     def values(value):
         if value is None:
             return []
@@ -219,6 +221,7 @@ def restricted_terms(profile: dict) -> set[str]:
 
 
 def recipe_is_allowed(recipe: PlanRecipe, profile: dict) -> bool:
+    profile = normalize_profile(profile)
     text = " ".join([recipe.title] + [f"{i.name} {i.source_text}" for i in recipe.ingredients]
                     + recipe.instructions).lower()
     # Plant alternatives are not dairy ingredients. Keep the plant name so
