@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// Main tab-based navigation for the app
-/// Contains 3 tabs: Home, Chat, and Profile
 struct RootView: View {
-    @State private var selectedTab = 0  // Start on Home tab
-    @State private var showBriefingFromNotification = false  // Trigger for briefing deep link
-    @State private var showWeeklyReviewFromDeepLink = false  // Trigger for weekly review deep link
+    private enum Destination: String, Identifiable {
+        case meals, routines, chores, chat, saved, briefing, review
+        var id: String { rawValue }
+    }
+    @State private var selectedTab = 0
+    @State private var destination: Destination?
+    @StateObject private var session = AppSession.shared
+    @StateObject private var week: MealWeekClient
     @EnvironmentObject var deepLinkManager: DeepLinkManager
-
-    // Navigation bindings from onboarding handoff and Siri
     @Binding var navigateToMeals: Bool
     @Binding var navigateToRoutines: Bool
     @Binding var navigateToChores: Bool
     @Binding var siriQuestion: String?
 
-    // Default initializer for previews and non-onboarding use
     init(navigateToMeals: Binding<Bool> = .constant(false),
          navigateToRoutines: Binding<Bool> = .constant(false),
          navigateToChores: Binding<Bool> = .constant(false),
@@ -23,99 +23,106 @@ struct RootView: View {
         self._navigateToRoutines = navigateToRoutines
         self._navigateToChores = navigateToChores
         self._siriQuestion = siriQuestion
+        self._week = StateObject(wrappedValue: MealWeekClient(accountId: AppSession.shared.userId ?? 0))
     }
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView(
-                navigateToMeals: $navigateToMeals,
-                navigateToRoutines: $navigateToRoutines,
-                navigateToChores: $navigateToChores,
-                showBriefingFromNotification: $showBriefingFromNotification
-            )
-                .tabItem {
-                    Label("Home", systemImage: "house.fill")
-                }
-                .tag(0)
-
-            ChatView(siriQuestion: siriQuestion)
-                .tabItem {
-                    Label("Chat", systemImage: "bubble.left.fill")
-                }
-                .tag(1)
-
+            MealWeekPage(page: .today, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals })
+                .tabItem { Label("Today", systemImage: "house") }.tag(0)
+            MealWeekPage(page: .week, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals })
+                .tabItem { Label("Week", systemImage: "calendar") }.tag(1)
+            MealWeekPage(page: .shop, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals })
+                .tabItem { Label("Shop", systemImage: "cart") }.tag(2)
             ProfileView()
-                .tabItem {
-                    Label("Profile", systemImage: "person.fill")
-                }
-                .tag(2)
+                .tabItem { Label("Household", systemImage: "person.2") }.tag(3)
         }
+        .environmentObject(week)
         .tint(DS.Colors.primary)
-        .onChange(of: siriQuestion) { _, question in
-            // Switch to Chat tab when a Siri question comes in
-            if question != nil {
-                selectedTab = 1
+        .task {
+            await week.refresh()
+            handleHandoff()
+            handleDeepLink(deepLinkManager.pendingDestination)
+        }
+        .onChange(of: navigateToMeals) { _, _ in handleHandoff() }
+        .onChange(of: navigateToRoutines) { _, _ in handleHandoff() }
+        .onChange(of: navigateToChores) { _, _ in handleHandoff() }
+        .onChange(of: siriQuestion) { _, question in if question != nil { destination = .chat } }
+        .onChange(of: deepLinkManager.pendingDestination) { _, value in handleDeepLink(value) }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("ShowMorningBriefing"))) { _ in destination = .briefing }
+        .sheet(isPresented: Binding(get: { week.panel != nil || week.pending != nil || destination != nil }, set: { showing in
+            if !showing { week.dismissPanel(); destination = nil }
+        }), onDismiss: { if !week.conflict { Task { await week.refresh() } } }, content: {
+            if week.panel != nil || week.pending != nil {
+                MealWeekChangeView().environmentObject(week)
+            } else {
+                NavigationStack {
+                    destinationView
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { destination = nil } }
+                        }
+                }
             }
-        }
-        .onChange(of: deepLinkManager.pendingDestination) { _, destination in
-            handleTabDeepLink(destination)
-        }
-        .onAppear {
-            // Handle any pending deep link on appear
-            if let destination = deepLinkManager.pendingDestination {
-                handleTabDeepLink(destination)
-            }
-        }
-        .sheet(isPresented: $showWeeklyReviewFromDeepLink) {
-            WeeklyReviewView()
+        })
+        .alert("Week saved", isPresented: Binding(get: { week.notice != nil }, set: { if !$0 { week.notice = nil } })) {
+            Button("OK") { week.notice = nil }
+        } message: { Text(week.notice ?? "") }
+    }
+
+    @ViewBuilder private var destinationView: some View {
+        switch destination {
+        case .meals:
+            MealPlannerView(onChooseDates: { id in
+                Task { await week.assignSaved(id); destination = nil }
+            })
+        case .routines: BedtimeRoutineView()
+        case .chores: ChoresView()
+        case .chat: ChatView(siriQuestion: siriQuestion)
+        case .saved: SavedArtifactsView()
+        case .briefing: RequestedBriefingView()
+        case .review: WeeklyReviewView()
+        case nil: EmptyView()
         }
     }
 
-    private func handleTabDeepLink(_ destination: DeepLinkDestination?) {
-        guard let destination = destination else { return }
+    private func handleHandoff() {
+        if navigateToMeals { destination = .meals; navigateToMeals = false } else if navigateToRoutines { destination = .routines; navigateToRoutines = false } else if navigateToChores { destination = .chores; navigateToChores = false }
+    }
 
-        switch destination {
-        case .home:
-            selectedTab = 0
-        case .chat:
-            selectedTab = 1
-        case .profile:
-            selectedTab = 2
-        case .mealPlanner:
-            // Navigate to home and trigger meal planner navigation
-            selectedTab = 0
-            navigateToMeals = true
-        case .bedtimeRoutine:
-            // Navigate to home and trigger bedtime routine navigation
-            selectedTab = 0
-            navigateToRoutines = true
-        case .chores:
-            // Navigate to home and trigger chores navigation
-            selectedTab = 0
-            navigateToChores = true
-        case .groceryList:
-            // Navigate to home then open grocery list (via meals)
-            selectedTab = 0
-            navigateToMeals = true
-        case .briefing:
-            // Navigate to home and show briefing detail
-            selectedTab = 0
-            showBriefingFromNotification = true
-        case .weeklyReview:
-            // Navigate to home and show weekly review
-            selectedTab = 0
-            showWeeklyReviewFromDeepLink = true
-        case .savedArtifacts:
-            // Navigate to home (saved artifacts accessed from profile)
-            selectedTab = 0
+    private func handleDeepLink(_ value: DeepLinkDestination?) {
+        guard let value else { return }
+        switch value {
+        case .home: selectedTab = 0
+        case .chat(let question): siriQuestion = question; destination = .chat
+        case .profile: selectedTab = 3
+        case .mealPlanner: destination = .meals
+        case .bedtimeRoutine: destination = .routines
+        case .chores: destination = .chores
+        case .groceryList: selectedTab = 2
+        case .briefing: destination = .briefing
+        case .weeklyReview: destination = .review
+        case .savedArtifacts: destination = .saved
         }
-
-        // Clear the destination after handling
         deepLinkManager.pendingDestination = nil
     }
 }
 
-#Preview {
-    RootView()
-        .environmentObject(DeepLinkManager.shared)
+/// Briefings are fetched only when explicitly opened.
+private struct RequestedBriefingView: View {
+    @StateObject private var client = BriefingClient()
+    @State private var error: String?
+    var body: some View {
+        Group {
+            if let briefing = client.latestBriefing {
+                BriefingDetailView(briefing: briefing, suggestions: [], onSuggestionAccept: { _ in }, onSuggestionDismiss: { _ in })
+                    .environmentObject(DeepLinkManager.shared)
+            } else if let error {
+                VStack { Text(error); Button("Retry") { Task { await load() } } }.padding()
+            } else { ProgressView("Loading briefing…") }
+        }.task { await load() }
+    }
+    private func load() async {
+        error = nil
+        do { _ = try await client.fetchDailyBriefing() } catch { self.error = "Couldn't load your briefing. Try again." }
+    }
 }

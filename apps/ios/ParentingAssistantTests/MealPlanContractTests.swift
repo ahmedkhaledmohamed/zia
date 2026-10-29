@@ -174,4 +174,46 @@ final class MealPlanContractTests: XCTestCase {
         XCTAssertNil(try artifact(payload: ["meal_plan": invalid]).structuredMealPlan)
     }
 
+    func testAssignmentRejectsDuplicateDatesAndOmitsCommitIdentity() throws {
+        let body = try MealWeekAssignment(sourceArtifactId: 12, startsOn: "2026-10-29",
+            timezone: "America/Toronto", dates: [1: "2026-10-29", 3: "2026-10-31"],
+            expectedArtifactId: nil).requestBody()
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        XCTAssertNil(json["expected_artifact_id"])
+        XCTAssertNil(json["request_id"])
+        XCTAssertNil(json["preview_hash"])
+        let meals = try XCTUnwrap(json["meals"] as? [[String: Any]])
+        XCTAssertEqual(meals.map { $0["source_day"] as? Int }, [1, 3])
+        XCTAssertThrowsError(try MealWeekAssignment(sourceArtifactId: 12, startsOn: "2026-10-29",
+            timezone: "America/Toronto", dates: [1: "2026-10-29", 2: "2026-10-29"],
+            expectedArtifactId: nil).requestBody())
+        XCTAssertThrowsError(try MealWeekAssignment(sourceArtifactId: 12, startsOn: "2026-10-29",
+            timezone: "America/Toronto", dates: [1: "2026-11-05"], expectedArtifactId: nil).requestBody())
+        XCTAssertNil(MealWeekCalendar.date("2026-02-30"))
+        XCTAssertEqual(MealWeekCalendar.adding(7, to: "2026-10-29"), "2026-11-05")
+    }
+
+    func testPendingSaveRecoversExactOperationIdentityAndDoesNotSendUIState() throws {
+        let raw = try weekFixture()
+        let preview = try JSONDecoder().decode(MealWeekPreview.self,
+            from: JSONSerialization.data(withJSONObject: try XCTUnwrap(raw["preview"])))
+        let body = try MealWeekAssignment(sourceArtifactId: 12, startsOn: preview.startsOn,
+            timezone: preview.timezone, dates: [1: preview.startsOn], expectedArtifactId: nil).requestBody()
+        let original = PendingMealWeekChange(kind: "assign", baseArtifactId: nil, body: body,
+            preview: preview, requestId: UUID(), previousWeek: nil, overlappingWeek: nil, attempted: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let recovered = try decoder.decode(PendingMealWeekChange.self, from: encoder.encode(original))
+        XCTAssertEqual(recovered.requestId, original.requestId)
+        XCTAssertTrue(recovered.attempted)
+        let before = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(original.commitBody)) as? NSDictionary)
+        let after = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(recovered.commitBody)) as? NSDictionary)
+        XCTAssertEqual(before, after)
+        XCTAssertNil(after["attempted"])
+        XCTAssertNil(after["previousWeek"])
+        XCTAssertNil(after["preview"])
+    }
+
 }

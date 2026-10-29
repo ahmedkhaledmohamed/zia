@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AB2900010000000000000002 /* MealWeekView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2900020000000000000002 /* MealWeekView.swift */; };
+		AB2900010000000000000001 /* MealWeekClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2900020000000000000001 /* MealWeekClient.swift */; };
 		0A1B2C3D4E5F60718293A4B5 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B4C3D2E1F00987654321AB /* WidgetData.swift */; };
 		0F8EA8E76AD1146987AD63ED /* RoutineTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7F3D663F8B902CDB5A63A1 /* RoutineTimelineView.swift */; };
 		1300E2444BC097B8DB4F7D58 /* OnboardingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A9BF17822D96AC72F42F23 /* OnboardingViewModel.swift */; };
@@ -91,6 +93,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AB2900020000000000000002 /* MealWeekView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealWeekView.swift; sourceTree = "<group>"; };
+		AB2900020000000000000001 /* MealWeekClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealWeekClient.swift; sourceTree = "<group>"; };
 		026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		0474577848CBC2ECABA17FEC /* OnboardingFlowView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingFlowView.swift; sourceTree = "<group>"; };
 		10C8BBD0F7ACFA63486DFA43 /* GroceryChecklistView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GroceryChecklistView.swift; sourceTree = "<group>"; };
@@ -263,6 +267,7 @@
 		AA0005000000000000000005 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				AB2900020000000000000001 /* MealWeekClient.swift */,
 				PH0002000000000000000001 /* Analytics.swift */,
 				SE0002000000000000000001 /* ErrorTracking.swift */,
 				FA4AF2D02EE78A230034116A /* AccountClient.swift */,
@@ -447,6 +452,7 @@
 		FA8331AD2ECAB70D00560F8C /* MealPlanner */ = {
 			isa = PBXGroup;
 			children = (
+				AB2900020000000000000002 /* MealWeekView.swift */,
 				FA8331AC2ECAB70D00560F8C /* MealPlannerView.swift */,
 				10C8BBD0F7ACFA63486DFA43 /* GroceryChecklistView.swift */,
 			);
@@ -572,6 +578,8 @@
 				FA8331AF2ECAB70D00560F8C /* MealPlannerView.swift in Sources */,
 				FA8331B02ECAB70D00560F8C /* BedtimeRoutineView.swift in Sources */,
 				FA8331B12ECAB70D00560F8C /* HomeView.swift in Sources */,
+				AB2900010000000000000002 /* MealWeekView.swift in Sources */,
+				AB2900010000000000000001 /* MealWeekClient.swift in Sources */,
 				FA8222B22EBA51FD00B15D19 /* FeatureFlags.swift in Sources */,
 				FA2D03082ED150B700248272 /* HouseholdProfileView.swift in Sources */,
 				FA8331B72ECBE64F00560F8C /* ArtifactsClient.swift in Sources */,

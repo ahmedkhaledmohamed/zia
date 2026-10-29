@@ -12,7 +12,6 @@ final class SyncService: ObservableObject {
     private let artifactsClient = ArtifactsClient()
     private let groceryClient = GrocerySessionClient()
     private let suggestionsClient = SuggestionsClient()
-    private let briefingClient = BriefingClient()
     private let profileClient = ProfileClient()
 
     /// Full sync — fetch all data from backend and update CoreData cache.
@@ -32,9 +31,8 @@ final class SyncService: ObservableObject {
         async let groceryTask: () = syncGrocerySession()
         async let profileTask: () = syncProfile()
         async let suggestionsTask: () = syncSuggestions()
-        async let briefingTask: () = syncBriefing()
 
-        _ = await (artifactsTask, groceryTask, profileTask, suggestionsTask, briefingTask)
+        _ = await (artifactsTask, groceryTask, profileTask, suggestionsTask)
     }
 
     // MARK: - Individual Sync Methods
@@ -82,14 +80,4 @@ final class SyncService: ObservableObject {
         CacheManager.shared.updateSuggestions(suggestionsClient.suggestions)
     }
 
-    private func syncBriefing() async {
-        do {
-            let briefing = try await briefingClient.fetchDailyBriefing()
-            CacheManager.shared.updateBriefing(briefing)
-        } catch {
-            #if DEBUG
-            print("[SyncService] Briefing sync failed: \(error)")
-            #endif
-        }
-    }
 }

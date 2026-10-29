@@ -96,6 +96,9 @@ struct GroceryChecklistView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(session != nil)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Save for later") { dismiss() }
+            }
             if session != nil {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") {

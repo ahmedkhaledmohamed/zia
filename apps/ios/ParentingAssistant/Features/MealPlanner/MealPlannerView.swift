@@ -4,6 +4,8 @@ import WidgetKit
 // MARK: - MealPlannerView
 
 struct MealPlannerView: View {
+    var onChooseDates: ((Int) -> Void)?
+
     @StateObject private var assistClient = AssistClient()
     @StateObject private var artifactsClient = ArtifactsClient()
     @StateObject private var calendarManager = CalendarManager.shared
@@ -280,6 +282,17 @@ struct MealPlannerView: View {
                 if hasContent {
                     // Horizontal row of actions when meal plan exists
                     VStack(spacing: DS.Spacing.sm) {
+                        if structuredPlan != nil, let onChooseDates {
+                            DSButton(savedArtifactId == nil ? "Save and choose dates" : "Choose dinner dates", icon: "calendar", style: .primary) {
+                                guard !isSaving && !isGenerating else { return }
+                                isSaving = true
+                                Task {
+                                    defer { isSaving = false }
+                                    do { onChooseDates(try await persistCurrentPlan()) } catch { errorMessage = "Couldn't save this plan. Retry to recover the same save." }
+                                }
+                            }.disabled(isSaving || isGenerating)
+                        }
+
                         HStack(spacing: DS.Spacing.sm) {
                             DSButton(
                                 "Save meal plan",

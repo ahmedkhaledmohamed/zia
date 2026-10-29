@@ -84,6 +84,16 @@ struct ProfileView: View {
                         }
                     }
 
+                    DSCard(title: "Family tools") {
+                        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                            NavigationLink("Bedtime routines") { BedtimeRoutineView() }
+                            NavigationLink("Chores") { ChoresView() }
+                            NavigationLink("Ask Zia") { ChatView() }
+                            NavigationLink("Weekly review") { WeeklyReviewView() }
+                            NavigationLink("Saved plans") { SavedArtifactsView() }
+                        }
+                    }
+
                     // Subscription Status (M-PAY.5)
                     subscriptionCard
 
@@ -391,7 +401,7 @@ struct ProfileView: View {
                 .padding(DS.Spacing.md)
             }
             .background(DS.Colors.background)
-            .navigationTitle("Profile")
+            .navigationTitle("Household")
             .navigationBarTitleDisplayMode(.inline)
             .alert("Sign Out", isPresented: $showSignOutAlert) {
                 Button("Cancel", role: .cancel) {}
