@@ -6,14 +6,17 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -25,11 +28,15 @@ import com.zia.app.ui.theme.DS
 @Composable
 fun OnboardingScreen(
     onComplete: (firstPlanChoice: String?) -> Unit,
-    viewModel: OnboardingViewModel = hiltViewModel()
+    accountId: Int?,
+    viewModel: OnboardingViewModel = hiltViewModel(key = "onboarding-$accountId")
 ) {
     val state by viewModel.state.collectAsState()
     val pagerState = rememberPagerState(pageCount = { 5 })
 
+    LaunchedEffect(state.alreadyCompleted) {
+        if (state.alreadyCompleted) onComplete(null)
+    }
     LaunchedEffect(state.currentStep) {
         pagerState.animateScrollToPage(state.currentStep)
     }
@@ -39,6 +46,14 @@ fun OnboardingScreen(
             .fillMaxSize()
             .padding(DS.Spacing.xl)
     ) {
+        if (state.isLoading) {
+            CircularProgressIndicator()
+            return@Column
+        }
+        state.error?.let {
+            Text(it, color = DS.Colors.danger)
+            if (state.currentStep == 0) TextButton(onClick = viewModel::load) { Text("Retry") }
+        }
         // Progress indicator
         LinearProgressIndicator(
             progress = { (state.currentStep + 1) / 5f },
@@ -70,20 +85,22 @@ fun OnboardingScreen(
                     text = "Back",
                     onClick = { viewModel.previousStep() },
                     style = DSButtonStyle.Secondary,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.isSaving
                 )
             }
             DSButton(
                 text = if (state.currentStep == 4) "Get Started" else "Next",
                 onClick = {
                     if (state.currentStep == 4) {
-                        viewModel.completeOnboarding()
-                        onComplete(state.firstPlanChoice)
+                        viewModel.completeOnboarding { onComplete(state.firstPlanChoice) }
                     } else {
                         viewModel.nextStep()
                     }
                 },
                 isLoading = state.isSaving,
+                enabled = !(state.currentStep == 0 && state.error != null) &&
+                    (state.currentStep != 4 || state.firstPlanChoice != null),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -116,7 +133,17 @@ private fun KidsStep(state: OnboardingState, viewModel: OnboardingViewModel) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
     ) {
-        Text("Tell me about your kids", style = DS.Typography.title)
+        Text("Who is in your household?", style = DS.Typography.title)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Adults: ${state.adultCount}", modifier = Modifier.weight(1f))
+            IconButton(onClick = { viewModel.setAdultCount(state.adultCount - 1) }, enabled = state.adultCount > 0) {
+                Icon(Icons.Default.Remove, contentDescription = "Remove adult")
+            }
+            IconButton(onClick = { viewModel.setAdultCount(state.adultCount + 1) }, enabled = state.adultCount < 24) {
+                Icon(Icons.Default.Add, contentDescription = "Add adult")
+            }
+        }
+        Text("Children are optional. Names are optional.", style = DS.Typography.caption)
         Text("I'll personalize plans based on their ages.", style = DS.Typography.body, color = DS.Colors.textSecondary)
 
         state.kids.forEachIndexed { index, kid ->
@@ -131,19 +158,20 @@ private fun KidsStep(state: OnboardingState, viewModel: OnboardingViewModel) {
                 ) {
                     OutlinedTextField(
                         value = kid.name,
-                        onValueChange = { viewModel.updateKid(index, name = it) },
+                        onValueChange = { viewModel.updateKidName(index, it) },
                         label = { Text("Name") },
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
                     OutlinedTextField(
-                        value = kid.age.toString(),
-                        onValueChange = { it.toIntOrNull()?.let { age -> viewModel.updateKid(index, age = age) } },
+                        value = kid.age?.toString().orEmpty(),
+                        onValueChange = { viewModel.updateKidAge(index, it) },
                         label = { Text("Age") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(72.dp),
                         singleLine = true
                     )
-                    if (state.kids.size > 1) {
+                    if (!state.isSaving) {
                         IconButton(onClick = { viewModel.removeKid(index) }) {
                             Icon(Icons.Default.Close, contentDescription = "Remove", tint = DS.Colors.danger)
                         }
@@ -155,7 +183,7 @@ private fun KidsStep(state: OnboardingState, viewModel: OnboardingViewModel) {
         TextButton(onClick = { viewModel.addKid() }) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(DS.Spacing.xs))
-            Text("Add another child")
+            Text("Add child")
         }
     }
 }
@@ -163,21 +191,21 @@ private fun KidsStep(state: OnboardingState, viewModel: OnboardingViewModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AllergiesStep(state: OnboardingState, viewModel: OnboardingViewModel) {
-    val commonAllergies = listOf("Peanuts", "Tree nuts", "Milk", "Eggs", "Wheat", "Soy", "Fish", "Shellfish", "Sesame", "Gluten")
+    val commonAllergies = (listOf("Peanuts", "Tree nuts", "Milk", "Eggs", "Wheat", "Soy", "Fish", "Shellfish", "Sesame", "Gluten") + state.allergies).distinctBy { it.lowercase() }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
     ) {
         Text("Any food allergies?", style = DS.Typography.title)
-        Text("I'll never suggest recipes with these ingredients.", style = DS.Typography.body, color = DS.Colors.textSecondary)
+        Text("These exclusions will be used when planning. Check recipe ingredients and product labels.", style = DS.Typography.body, color = DS.Colors.textSecondary)
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(DS.Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(DS.Spacing.sm)
         ) {
             commonAllergies.forEach { allergy ->
-                val selected = state.allergies.contains(allergy)
+                val selected = state.allergies.any { it.equals(allergy, ignoreCase = true) }
                 FilterChip(
                     selected = selected,
                     onClick = { viewModel.toggleAllergy(allergy) },
@@ -250,6 +278,7 @@ private fun FirstPlanStep(state: OnboardingState, viewModel: OnboardingViewModel
         options.forEach { (icon, label, mode) ->
             Card(
                 onClick = { viewModel.selectFirstPlan(mode) },
+                enabled = !state.isSaving,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(DS.Radius.md),
                 colors = CardDefaults.cardColors(

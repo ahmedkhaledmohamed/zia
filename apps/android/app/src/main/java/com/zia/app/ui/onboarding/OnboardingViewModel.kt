@@ -2,144 +2,150 @@ package com.zia.app.ui.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.zia.app.data.api.models.ProfilePatch
+import com.zia.app.data.api.models.ProfileResponse
+import com.zia.app.data.api.models.SetupChild
+import com.zia.app.data.api.models.householdDetails
+import com.zia.app.data.api.models.setupPatch
 import com.zia.app.data.repository.ProfileRepository
 import com.zia.app.domain.AppSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-
-data class KidEntry(
-    val name: String = "",
-    val age: Int = 3
-)
 
 data class OnboardingState(
     val currentStep: Int = 0,
-    val kids: List<KidEntry> = listOf(KidEntry()),
+    val adultCount: Int = 1,
+    val kids: List<SetupChild> = emptyList(),
     val allergies: List<String> = emptyList(),
     val weekdayBedtime: String = "8:00 PM",
     val weekendBedtime: String = "8:30 PM",
     val firstPlanChoice: String? = null,
-    val isSaving: Boolean = false
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val alreadyCompleted: Boolean = false,
+    val error: String? = null
 )
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
-    private val appSession: AppSession,
-    private val gson: Gson
+    private val appSession: AppSession
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(OnboardingState())
     val state: StateFlow<OnboardingState> = _state.asStateFlow()
+    private var loadedProfile: ProfileResponse? = null
+
+    init { load() }
+
+    fun load() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, error = null)
+            try {
+                val profile = profileRepository.getProfile(forceRefresh = true).getOrThrow()
+                loadedProfile = profile
+                if (profile.preferences?.get("onboarding_completed")?.let {
+                        it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean
+                    } == true) {
+                    appSession.hasCompletedOnboarding = true
+                    _state.value = _state.value.copy(isLoading = false, alreadyCompleted = true)
+                    return@launch
+                }
+                val details = profile.householdDetails()
+                val originals = profile.household?.get("kids")?.takeIf { it.isJsonArray }?.asJsonArray
+                    ?.filter { it.isJsonObject }?.map { it.asJsonObject }
+                _state.value = _state.value.copy(
+                    adultCount = details.adultCount ?: 1,
+                    kids = details.children.mapIndexed { index, child ->
+                        SetupChild(child.name.orEmpty(), child.ageYears, originals?.getOrNull(index)?.deepCopy()
+                            ?: com.google.gson.JsonObject())
+                    },
+                    allergies = details.allergies,
+                    weekdayBedtime = details.weekdayBedtime ?: "8:00 PM",
+                    weekendBedtime = details.weekendBedtime ?: "8:30 PM",
+                    isLoading = false
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                loadedProfile = null
+                _state.value = _state.value.copy(isLoading = false, error = "Couldn't load your family details. Retry before continuing.")
+            }
+        }
+    }
 
     fun nextStep() {
-        val current = _state.value.currentStep
-        if (current < 4) {
-            _state.value = _state.value.copy(currentStep = current + 1)
-            if (current == 1) syncKidsToBackend()
-            if (current == 2) syncAllergiesToBackend()
-            if (current == 3) syncBedtimeToBackend()
+        val s = _state.value
+        if (s.isLoading || s.isSaving || loadedProfile == null) return
+        if (s.currentStep == 1 && (s.adultCount + s.kids.size !in 1..24 || s.kids.any { it.age == null || it.age !in 0..120 })) {
+            _state.value = s.copy(error = "Add at least one household member and enter a valid age for each child.")
+            return
         }
+        if (s.currentStep < 4) _state.value = s.copy(currentStep = s.currentStep + 1, error = null)
     }
 
     fun previousStep() {
-        val current = _state.value.currentStep
-        if (current > 0) {
-            _state.value = _state.value.copy(currentStep = current - 1)
-        }
+        val s = _state.value
+        if (!s.isSaving && s.currentStep > 0) _state.value = s.copy(currentStep = s.currentStep - 1, error = null)
     }
 
-    fun addKid() {
-        _state.value = _state.value.copy(kids = _state.value.kids + KidEntry())
+    fun setAdultCount(count: Int) {
+        if (count in 0..24) _state.value = _state.value.copy(adultCount = count)
     }
 
-    fun updateKid(index: Int, name: String? = null, age: Int? = null) {
-        val kids = _state.value.kids.toMutableList()
-        if (index < kids.size) {
-            kids[index] = kids[index].copy(
-                name = name ?: kids[index].name,
-                age = age ?: kids[index].age
-            )
-            _state.value = _state.value.copy(kids = kids)
-        }
+    fun addKid() { _state.value = _state.value.copy(kids = _state.value.kids + SetupChild()) }
+
+    fun updateKidName(index: Int, name: String) {
+        _state.value = _state.value.copy(kids = _state.value.kids.mapIndexed { i, kid -> if (i == index) kid.copy(name = name) else kid })
     }
 
-    fun removeKid(index: Int) {
-        if (_state.value.kids.size > 1) {
-            _state.value = _state.value.copy(kids = _state.value.kids.toMutableList().also { it.removeAt(index) })
-        }
+    fun updateKidAge(index: Int, age: String) {
+        _state.value = _state.value.copy(kids = _state.value.kids.mapIndexed { i, kid -> if (i == index) kid.copy(age = age.toIntOrNull()) else kid })
     }
+
+    fun removeKid(index: Int) { _state.value = _state.value.copy(kids = _state.value.kids.filterIndexed { i, _ -> i != index }) }
 
     fun toggleAllergy(allergy: String) {
-        val current = _state.value.allergies.toMutableList()
-        if (current.contains(allergy)) current.remove(allergy) else current.add(allergy)
-        _state.value = _state.value.copy(allergies = current)
+        val current = _state.value.allergies
+        _state.value = _state.value.copy(allergies = if (current.any { it.equals(allergy, ignoreCase = true) })
+            current.filterNot { it.equals(allergy, ignoreCase = true) } else current + allergy)
     }
 
     fun setBedtime(weekday: String? = null, weekend: String? = null) {
-        _state.value = _state.value.copy(
-            weekdayBedtime = weekday ?: _state.value.weekdayBedtime,
-            weekendBedtime = weekend ?: _state.value.weekendBedtime
-        )
+        _state.value = _state.value.copy(weekdayBedtime = weekday ?: _state.value.weekdayBedtime,
+            weekendBedtime = weekend ?: _state.value.weekendBedtime)
     }
 
-    fun selectFirstPlan(choice: String) {
-        _state.value = _state.value.copy(firstPlanChoice = choice)
-    }
+    fun selectFirstPlan(choice: String) { _state.value = _state.value.copy(firstPlanChoice = choice) }
 
-    fun completeOnboarding() {
+    fun completeOnboarding(onSaved: () -> Unit) {
+        val s = _state.value
+        if (s.isSaving || s.isLoading || loadedProfile == null) return
+        _state.value = s.copy(isSaving = true, error = null)
         viewModelScope.launch {
-            _state.value = _state.value.copy(isSaving = true)
-            val preferences = JsonObject().apply { addProperty("onboarding_completed", true) }
-            profileRepository.updateProfile(ProfilePatch(preferences = preferences))
-            appSession.hasCompletedOnboarding = true
-            _state.value = _state.value.copy(isSaving = false)
-        }
-    }
-
-    private fun syncKidsToBackend() {
-        viewModelScope.launch {
-            val household = JsonObject().apply {
-                addProperty("adults", 1)
-                val kidsArray = JsonArray()
-                _state.value.kids.filter { it.name.isNotBlank() }.forEach { kid ->
-                    kidsArray.add(JsonObject().apply {
-                        addProperty("name", kid.name)
-                        addProperty("age", kid.age)
-                    })
-                }
-                add("kids", kidsArray)
+            try {
+                // Merge with the latest profile so unrelated preferences and schedule survive.
+                val current = profileRepository.getProfile(forceRefresh = true).getOrThrow()
+                val patch = current.setupPatch(s.adultCount, s.kids, s.allergies, s.weekdayBedtime, s.weekendBedtime)
+                val saved = profileRepository.updateProfile(patch).getOrThrow()
+                check(saved.preferences?.get("onboarding_completed")?.let {
+                    it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean
+                } == true)
+                appSession.hasCompletedOnboarding = true
+                _state.value = _state.value.copy(isSaving = false)
+                onSaved()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IllegalArgumentException) {
+                _state.value = _state.value.copy(isSaving = false,
+                    error = "Some family details need review before setup can be saved. Check household members and exclusions.")
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(isSaving = false,
+                    error = "Your setup wasn't saved. Check your connection and try again. Your entries are still here.")
             }
-            profileRepository.updateProfile(ProfilePatch(household = household))
-        }
-    }
-
-    private fun syncAllergiesToBackend() {
-        viewModelScope.launch {
-            val prefs = JsonObject().apply {
-                val allergyArray = JsonArray()
-                _state.value.allergies.forEach { allergyArray.add(it) }
-                add("allergies", allergyArray)
-            }
-            profileRepository.updateProfile(ProfilePatch(preferences = prefs))
-        }
-    }
-
-    private fun syncBedtimeToBackend() {
-        viewModelScope.launch {
-            val schedule = JsonObject().apply {
-                addProperty("weekday_bedtime", _state.value.weekdayBedtime)
-                addProperty("weekend_bedtime", _state.value.weekendBedtime)
-            }
-            profileRepository.updateProfile(ProfilePatch(schedule = schedule))
         }
     }
 }

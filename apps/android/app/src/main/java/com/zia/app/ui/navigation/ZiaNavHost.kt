@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,10 +59,21 @@ object Routes {
 }
 
 @Composable
-fun ZiaNavHost() {
+fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> Unit = {}) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+
+    LaunchedEffect(initialMission) {
+        val target = when (initialMission) {
+            "meals" -> Routes.MEAL_PLANNER
+            "routines" -> Routes.BEDTIME_ROUTINE
+            "chores" -> Routes.CHORES
+            else -> null
+        }
+        if (target != null) navController.navigate(target) { launchSingleTop = true }
+        if (initialMission != null) onInitialMissionConsumed()
+    }
 
     val showBottomBar = ZiaTab.entries.any { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -103,7 +115,16 @@ fun ZiaNavHost() {
             modifier = Modifier.padding(innerPadding)
         ) {
             // Tab destinations
-            composable(ZiaTab.Home.route) { HomeScreen() }
+            composable(ZiaTab.Home.route) {
+                HomeScreen(
+                    onMeals = { navController.navigate(Routes.MEAL_PLANNER) },
+                    onRoutines = { navController.navigate(Routes.BEDTIME_ROUTINE) },
+                    onChores = { navController.navigate(Routes.CHORES) },
+                    onChat = { navController.navigate(ZiaTab.Chat.route) { launchSingleTop = true } },
+                    onSavedPlans = { navController.navigate(Routes.SAVED_ARTIFACTS) },
+                    onShopping = { navController.navigate(Routes.GROCERY_CHECKLIST) }
+                )
+            }
             composable(ZiaTab.Chat.route) { ChatScreen() }
             composable(ZiaTab.Profile.route) {
                 ProfileScreen(
