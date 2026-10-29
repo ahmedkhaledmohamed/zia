@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.zia.widgets.DinnerWidgetStore
 
 data class MealWeekState(
     val loading: Boolean = true,
@@ -54,7 +57,8 @@ data class MealWeekState(
 @HiltViewModel
 class MealWeekViewModel @Inject constructor(
     private val api: ApiClient,
-    private val saved: SavedStateHandle
+    private val saved: SavedStateHandle,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
     private val gson = apiGson()
     private val _state = MutableStateFlow(MealWeekState(
@@ -74,6 +78,7 @@ class MealWeekViewModel @Inject constructor(
     fun refresh() {
         if (_state.value.working || loadJob?.isActive == true) return
         loadJob = viewModelScope.launch {
+            val widgetAccount = DinnerWidgetStore.account(context)
             _state.value = _state.value.copy(loading = true, error = null, conflict = false)
             try {
                 val profile = api.getProfile()
@@ -90,6 +95,10 @@ class MealWeekViewModel @Inject constructor(
                     require(snapshot.mealDates.all { LocalDate.parse(it.date) == start.plusDays((it.day - 1).toLong()) })
                 }
                 val trip = api.getActiveGrocerySession()
+                if (widgetAccount != null) {
+                    DinnerWidgetStore.store(context, widgetAccount,
+                        datedDinnerCalendar(widgetAccount.owner, zone, listOfNotNull(current.week, viewed)))
+                }
                 _state.value = _state.value.copy(loading = false, profile = profile, timezone = zone,
                     today = requireNotNull(current.localToday), current = current.week, week = viewed,
                     activeTrip = trip.session?.takeIf { trip.hasActiveSession })

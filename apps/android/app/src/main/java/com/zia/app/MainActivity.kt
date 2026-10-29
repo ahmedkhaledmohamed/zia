@@ -1,6 +1,7 @@
 package com.zia.app
 
 import android.os.Bundle
+import android.content.Intent
 import com.zia.app.ui.onboarding.householdContextSaveExists
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,11 +20,14 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    private var openToday by mutableStateOf(false)
+
     @Inject lateinit var appSession: AppSession
     @Inject lateinit var tokenRefreshManager: TokenRefreshManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openToday = savedInstanceState?.getBoolean("openToday") ?: (intent?.dataString == "zia://home")
         enableEdgeToEdge()
 
         setContent {
@@ -47,10 +51,21 @@ class MainActivity : ComponentActivity() {
                             initialMission = firstPlanChoice
                         }
                     )
-                    else -> ZiaNavHost(initialMission, onInitialMissionConsumed = { initialMission = null }, accountId = userId)
+                    else -> ZiaNavHost(initialMission, onInitialMissionConsumed = { initialMission = null }, accountId = userId,
+                        openToday = openToday, onTodayConsumed = { openToday = false })
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.dataString == "zia://home") openToday = true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("openToday", openToday)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {

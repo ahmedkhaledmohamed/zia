@@ -1,11 +1,15 @@
 package com.zia.widgets
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import java.time.Instant
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.*
-import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
@@ -13,27 +17,30 @@ import androidx.glance.layout.*
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 
 class TodaysDinnerWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("zia_widget_data", Context.MODE_PRIVATE)
-        val dinner = prefs.getString("widget_dinner_title", null)
-        val description = prefs.getString("widget_dinner_description", null)
+        val cached = DinnerWidgetStore.read(context)
+        val dinner = cached?.second?.dinner(Instant.now(), cached.first.owner)
+        val openToday = Intent(Intent.ACTION_VIEW, Uri.parse("zia://home")).apply {
+            setClassName(context.packageName, "com.zia.app.MainActivity")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
 
         provideContent {
-            WidgetContent(dinner, description)
+            WidgetContent(dinner?.title, dinner?.let { "${it.servings} servings • ${it.date}" }, openToday)
         }
     }
 
     @Composable
-    private fun WidgetContent(dinner: String?, description: String?) {
+    private fun WidgetContent(dinner: String?, description: String?, openToday: Intent) {
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .padding(16.dp)
-                .background(GlanceTheme.colors.surface),
+                .background(GlanceTheme.colors.surface)
+                .clickable(actionStartActivity(openToday)),
             verticalAlignment = Alignment.Top
         ) {
             Text(
@@ -42,7 +49,7 @@ class TodaysDinnerWidget : GlanceAppWidget() {
             )
             Spacer(modifier = GlanceModifier.height(8.dp))
             Text(
-                text = dinner ?: "No meal planned",
+                text = dinner ?: "No dinner assigned today",
                 style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             )
             if (description != null) {

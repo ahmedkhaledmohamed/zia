@@ -76,7 +76,8 @@ object Routes {
 }
 
 @Composable
-fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> Unit = {}, accountId: Int? = null) {
+fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> Unit = {}, accountId: Int? = null,
+    openToday: Boolean = false, onTodayConsumed: () -> Unit = {}) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -106,14 +107,18 @@ fun ZiaNavHost(initialMission: String? = null, onInitialMissionConsumed: () -> U
         }
     }
 
-    LaunchedEffect(initialMission) {
+    LaunchedEffect(initialMission, openToday) {
         val target = when (initialMission) {
             "meals" -> Routes.MEAL_PLANNER
             "routines" -> Routes.BEDTIME_ROUTINE
             "chores" -> Routes.CHORES
             else -> null
         }
-        if (target != null) navController.navigate(target) { launchSingleTop = true }
+        if (openToday) {
+            // Keep the previous entry (including a draft or uncertain save) available with Back.
+            navController.navigate(ZiaTab.Home.route) { launchSingleTop = true }
+            onTodayConsumed()
+        } else if (target != null) navController.navigate(target) { launchSingleTop = true }
         if (initialMission != null) onInitialMissionConsumed()
     }
 

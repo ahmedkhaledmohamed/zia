@@ -10,10 +10,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.zia.widgets.DinnerWidgetStore
 
 @Singleton
 class AppSession @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext private val context: Context
 ) {
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -33,9 +34,12 @@ class AppSession @Inject constructor(
     private val _userId = MutableStateFlow(prefs.getInt(KEY_USER_ID, -1).takeIf { it != -1 })
     val userId: StateFlow<Int?> = _userId.asStateFlow()
 
+    init { DinnerWidgetStore.bind(context, _userId.value.takeIf { _isAuthenticated.value }) }
+
     val jwt: String? get() = prefs.getString(KEY_JWT, null)
 
     fun signIn(userId: Int, jwt: String) {
+        DinnerWidgetStore.bind(context, userId)
         prefs.edit()
             .putInt(KEY_USER_ID, userId)
             .putString(KEY_JWT, jwt)
@@ -49,6 +53,7 @@ class AppSession @Inject constructor(
     }
 
     fun signOut() {
+        DinnerWidgetStore.bind(context, null)
         prefs.edit().clear().apply()
         _userId.value = null
         _isAuthenticated.value = false
