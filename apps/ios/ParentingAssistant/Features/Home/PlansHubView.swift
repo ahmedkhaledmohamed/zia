@@ -6,6 +6,8 @@ struct PlansHubView: View {
     @StateObject private var dashboardClient = DashboardClient()
     @State private var summary: TodaySummary?
     @State private var isLoading = true
+    @State private var loadError: String?
+    @State private var createMealPlan = false
 
     // Navigation state
     @State private var navigateToMeals = false
@@ -18,6 +20,14 @@ struct PlansHubView: View {
                 if isLoading {
                     ProgressView()
                         .padding(DS.Spacing.xxl)
+                } else if let loadError {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        DSErrorBannerView(message: loadError)
+                        DSButton("Retry loading plans", icon: "arrow.clockwise", style: .primary) {
+                            loadPlans()
+                        }
+                    }
+                    .padding(DS.Spacing.md)
                 } else {
                     // Meals row
                     planRow(
@@ -28,6 +38,11 @@ struct PlansHubView: View {
                         isActive: summary?.meals.status == .active
                     ) {
                         navigateToMeals = true
+                    }
+
+                    if summary?.savedMealPlan != nil {
+                        Button("Create a new meal plan") { createMealPlan = true }
+                            .padding(DS.Spacing.md)
                     }
 
                     Divider()
@@ -71,6 +86,13 @@ struct PlansHubView: View {
             loadPlans()
         }
         .navigationDestination(isPresented: $navigateToMeals) {
+            if let artifact = summary?.savedMealPlan {
+                ArtifactDetailView(artifact: artifact)
+            } else {
+                MealPlannerView()
+            }
+        }
+        .navigationDestination(isPresented: $createMealPlan) {
             MealPlannerView()
         }
         .navigationDestination(isPresented: $navigateToBedtime) {
@@ -108,7 +130,6 @@ struct PlansHubView: View {
                         Text(title)
                             .font(DS.Typography.labelLarge)
                             .foregroundColor(DS.Colors.textPrimary)
-                            .lineLimit(1)
 
                         if isActive {
                             Text("Ready")
@@ -124,7 +145,6 @@ struct PlansHubView: View {
                     Text(subtitle)
                         .font(DS.Typography.caption.font)
                         .foregroundColor(isActive ? DS.Colors.textSecondary : DS.Colors.textTertiary)
-                        .lineLimit(1)
                 }
 
                 Spacer()
@@ -141,13 +161,14 @@ struct PlansHubView: View {
     // MARK: - Data Loading
 
     private func loadPlans() {
+        isLoading = true
+        loadError = nil
         Task {
             do {
                 let result = try await dashboardClient.fetchTodaySummary()
                 summary = result
             } catch {
-                // Show empty state on error
-                summary = nil
+                loadError = "Could not load saved plans. Retry to see your existing plans."
             }
             isLoading = false
         }

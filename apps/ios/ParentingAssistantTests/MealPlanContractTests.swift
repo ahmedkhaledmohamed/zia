@@ -138,4 +138,40 @@ final class MealPlanContractTests: XCTestCase {
         XCTAssertEqual(preview.shoppingPolicy, "preserve_existing_trips")
     }
 
+    private func artifact(payload: [String: Any]) throws -> Artifact {
+        let encoded = try JSONSerialization.data(withJSONObject: payload)
+        let values = try JSONDecoder().decode([String: AnyCodable].self, from: encoded)
+        return Artifact(id: 12, userId: 1, artifactType: .mealPlan,
+                        title: "Dinner", payload: values, createdAt: Date())
+    }
+
+    func testOldAndroidFinalEnvelopeOpensTheSameRecipesAndAmounts() throws {
+        let saved = try artifact(payload: packet())
+        let plan = try XCTUnwrap(saved.structuredMealPlan)
+        XCTAssertEqual(plan.meals.first?.recipe_id, "rice-beans")
+        XCTAssertEqual(plan.groceries.first?.quantity, 0.75)
+        XCTAssertNil(plan.groceries.last?.quantity)
+    }
+
+    func testMalformedCanonicalPlanDoesNotReviveLegacyAliasForShopping() throws {
+        var envelope = try packet()
+        envelope["meal_plan"] = ["schema_version": 999]
+        XCTAssertNil(try artifact(payload: envelope).structuredMealPlan)
+        XCTAssertNil(try artifact(payload: ["plan_text": "Legacy dinner prose"]).structuredMealPlan)
+    }
+
+    func testInvalidStoredQuantitiesAndDuplicateDaysCannotStartStructuredShopping() throws {
+        let meta = try XCTUnwrap(packet()["meta"] as? [String: Any])
+        let original = try XCTUnwrap(meta["meal_plan"] as? [String: Any])
+        var invalid = original
+        var groceries = try XCTUnwrap(invalid["groceries"] as? [[String: Any]])
+        groceries[0]["quantity"] = -0.5
+        invalid["groceries"] = groceries
+        XCTAssertNil(try artifact(payload: ["meal_plan": invalid]).structuredMealPlan)
+        invalid = original
+        let meals = try XCTUnwrap(invalid["meals"] as? [[String: Any]])
+        invalid["meals"] = meals + [try XCTUnwrap(meals.first)]
+        XCTAssertNil(try artifact(payload: ["meal_plan": invalid]).structuredMealPlan)
+    }
+
 }
