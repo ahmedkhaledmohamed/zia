@@ -2,24 +2,27 @@ package com.zia.app.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zia.app.data.api.ApiClient
 import com.zia.app.data.api.models.ProfileResponse
 import com.zia.app.data.api.models.UsageSummaryResponse
-import com.zia.app.data.api.ApiClient
 import com.zia.app.data.repository.ArtifactRepository
 import com.zia.app.data.repository.ProfileRepository
 import com.zia.app.domain.AppSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class ProfileUiState(
     val isLoading: Boolean = true,
     val profile: ProfileResponse? = null,
     val usage: UsageSummaryResponse? = null,
-    val savedCount: Int = 0,
+    val savedCount: Int? = null,
+    val profileError: String? = null,
+    val usageError: String? = null,
     val showDeleteConfirm: Boolean = false
 )
 
@@ -41,15 +44,23 @@ class ProfileViewModel @Inject constructor(
     fun loadProfile() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            val profile = profileRepository.getProfile(forceRefresh = true).getOrNull()
-            val artifacts = artifactRepository.getArtifacts().getOrDefault(emptyList())
-            val usage = try { apiClient.getUsageSummary() } catch (_: Exception) { null }
+            val profile = profileRepository.getProfile(forceRefresh = true)
+            val artifacts = artifactRepository.getArtifacts()
+            val usage = try {
+                Result.success(apiClient.getUsageSummary())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
 
-            _uiState.value = ProfileUiState(
+            _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                profile = profile,
-                usage = usage,
-                savedCount = artifacts.size
+                profile = profile.getOrNull(),
+                usage = usage.getOrNull(),
+                savedCount = artifacts.getOrNull()?.size,
+                profileError = if (profile.isFailure) "Couldn't load household details. Try again." else null,
+                usageError = if (usage.isFailure) "Couldn't load usage. Try again." else null
             )
         }
     }

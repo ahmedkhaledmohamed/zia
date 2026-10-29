@@ -10,7 +10,9 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -19,6 +21,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.zia.app.ui.chat.ChatScreen
 import com.zia.app.ui.chores.ChoresScreen
 import com.zia.app.ui.home.HomeScreen
@@ -26,6 +29,9 @@ import com.zia.app.ui.home.WeeklyReviewScreen
 import com.zia.app.ui.meals.GroceryChecklistScreen
 import com.zia.app.ui.meals.MealPlannerScreen
 import com.zia.app.ui.profile.ProfileScreen
+import com.zia.app.ui.profile.ProfileViewModel
+import com.zia.app.ui.profile.HouseholdDetailsScreen
+import com.zia.app.ui.profile.UsageScreen
 import com.zia.app.ui.profile.SavedArtifactsScreen
 import com.zia.app.ui.routines.BedtimeRoutineScreen
 
@@ -47,6 +53,8 @@ object Routes {
     const val CHORES = "chores"
     const val SAVED_ARTIFACTS = "saved_artifacts"
     const val WEEKLY_REVIEW = "weekly_review"
+    const val HOUSEHOLD = "household"
+    const val USAGE = "usage"
 }
 
 @Composable
@@ -97,7 +105,13 @@ fun ZiaNavHost() {
             // Tab destinations
             composable(ZiaTab.Home.route) { HomeScreen() }
             composable(ZiaTab.Chat.route) { ChatScreen() }
-            composable(ZiaTab.Profile.route) { ProfileScreen() }
+            composable(ZiaTab.Profile.route) {
+                ProfileScreen(
+                    onHousehold = { navController.navigate(Routes.HOUSEHOLD) },
+                    onSavedPlans = { navController.navigate(Routes.SAVED_ARTIFACTS) },
+                    onUsage = { navController.navigate(Routes.USAGE) }
+                )
+            }
 
             // Feature screens
             composable(Routes.MEAL_PLANNER) {
@@ -117,6 +131,18 @@ fun ZiaNavHost() {
             }
             composable(Routes.WEEKLY_REVIEW) {
                 WeeklyReviewScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.HOUSEHOLD) { entry ->
+                val profileEntry = remember(entry) { navController.getBackStackEntry(ZiaTab.Profile.route) }
+                val viewModel: ProfileViewModel = hiltViewModel(profileEntry)
+                val state by viewModel.uiState.collectAsState()
+                HouseholdDetailsScreen(state, onBack = { navController.popBackStack() }, onRetry = viewModel::loadProfile)
+            }
+            composable(Routes.USAGE) { entry ->
+                val profileEntry = remember(entry) { navController.getBackStackEntry(ZiaTab.Profile.route) }
+                val viewModel: ProfileViewModel = hiltViewModel(profileEntry)
+                val state by viewModel.uiState.collectAsState()
+                UsageScreen(state, onBack = { navController.popBackStack() }, onRetry = viewModel::loadProfile)
             }
         }
     }

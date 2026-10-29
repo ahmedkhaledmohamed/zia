@@ -14,10 +14,10 @@ interface ApiClient {
     suspend fun refreshToken(@Body body: RefreshTokenRequest): AuthResponse
 
     // Profile
-    @GET("v1/profile")
+    @GET("v1/memory/profile")
     suspend fun getProfile(): ProfileResponse
 
-    @PATCH("v1/profile")
+    @PATCH("v1/memory/profile")
     suspend fun updateProfile(@Body body: ProfilePatch): ProfileResponse
 
     // Conversations
