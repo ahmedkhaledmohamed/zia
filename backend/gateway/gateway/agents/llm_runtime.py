@@ -52,6 +52,7 @@ def call_llm_chat(
     temperature: float = 0.3,
     frequency_penalty: float = 0.0,
     presence_penalty: float = 0.0,
+    response_schema: dict | None = None,
 ) -> Dict[str, Any]:
     """
     Call an LLM (OpenAI or Anthropic) with a list of messages.
@@ -63,6 +64,7 @@ def call_llm_chat(
         temperature: Sampling temperature (0.0-2.0, higher = more random)
         frequency_penalty: Penalize frequent tokens (OpenAI only, -2.0 to 2.0)
         presence_penalty: Penalize repeated topics (OpenAI only, -2.0 to 2.0)
+        response_schema: Optional JSON schema for Together structured output.
 
     Returns:
         {
@@ -94,6 +96,7 @@ def call_llm_chat(
             presence_penalty,
             base_url="https://api.together.xyz/v1",
             api_key_env="TOGETHER_API_KEY",
+            response_schema=response_schema,
         )
     else:
         raise ValueError(f"Unknown model provider: {model}")
@@ -108,6 +111,7 @@ def _call_openai_chat(
     presence_penalty: float = 0.0,
     base_url: str = "https://api.openai.com/v1",
     api_key_env: str = "OPENAI_API_KEY",
+    response_schema: dict | None = None,
 ) -> Dict[str, Any]:
     """Call OpenAI-compatible Chat Completion API (works with Together, Groq, etc.)."""
     api_key = os.getenv(api_key_env)
@@ -127,6 +131,13 @@ def _call_openai_chat(
         "frequency_penalty": frequency_penalty,
         "presence_penalty": presence_penalty,
     }
+    if response_schema is not None:
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "meal_selection", "schema": response_schema},
+        }
+        if api_key_env == "TOGETHER_API_KEY" and model == "Qwen/Qwen3.5-9B":
+            payload["reasoning"] = {"enabled": False}
 
     with httpx.Client(timeout=30.0) as client:
         resp = client.post(url, headers=headers, json=payload)
