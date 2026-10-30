@@ -137,6 +137,7 @@ struct AuthenticatedRootView: View {
                     navigateToChores: $navigateToChores,
                     siriQuestion: $siriQuestion
                 )
+                .id(AppSession.shared.userId)
                 .environmentObject(deepLinkManager)
                 .fullScreenCover(isPresented: $showOnboarding) {
                     OnboardingFlowView(isPresented: $showOnboarding) { choice in
@@ -155,7 +156,7 @@ struct AuthenticatedRootView: View {
                 showOnboarding = true
             }
 
-            // Step 44: Sync timezone to backend for time-aware context
+            // Initialize a missing timezone; preserve the household timezone when travelling.
             let profileClient = ProfileClient()
             do {
                 _ = try await profileClient.syncTimezone()
@@ -197,6 +198,8 @@ struct AuthenticatedRootView: View {
             navigateToMeals = true
         case .bedtimeRoutine:
             navigateToRoutines = true
+        case .chores:
+            navigateToChores = true
         }
     }
 

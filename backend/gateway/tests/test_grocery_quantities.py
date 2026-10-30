@@ -13,14 +13,14 @@ def store(monkeypatch):
     profile = {"pantry": {"items": [{"name": "rice", "quantity": 2, "unit": "g"}]}}
     update = MagicMock()
     monkeypatch.setattr(module, "get_connection", connection)
-    monkeypatch.setattr(module, "get_or_create_profile", lambda uid: profile)
-    monkeypatch.setattr(module, "update_profile", update)
     monkeypatch.setattr(module, "get_household_user_ids", lambda uid: [uid])
     return module, connection, profile, update
 
 
 def test_session_creation_preserves_fractional_and_unknown_amounts(store):
     module, connection, _, _ = store
+    cursor = connection.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchone.side_effect = [None, (1,)]
     module.create_grocery_session(1, [{"name": "rice", "quantity": 0.75, "unit": "cup"},
                                     {"name": "salt", "quantity": None, "unit": ""}])
     cursor = connection.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
@@ -36,7 +36,7 @@ def test_same_ingredient_with_different_units_is_not_checked_together(store, act
         {"name": "rice", "unit": "cup", "quantity": 1.5, "checked": False, "skipped": False},
         {"name": "rice", "unit": "g", "quantity": 200, "checked": False, "skipped": False},
     ]}
-    monkeypatch.setattr(module, "get_session", lambda *args: session)
+    monkeypatch.setattr(module, "_locked_session", lambda *args: session)
     ambiguous = getattr(module, action)(1, 1, "rice")
     assert "error" in ambiguous
     result = getattr(module, action)(1, 1, "rice", unit="cup")
@@ -47,14 +47,15 @@ def test_same_ingredient_with_different_units_is_not_checked_together(store, act
 
 
 def test_pantry_never_adds_different_units_or_unknown_amounts(store):
-    module, _, profile, update = store
-    module._add_items_to_pantry(1, [
+    module, _, profile, _ = store
+    result, added = module._merge_pantry(profile["pantry"], [
         {"name": "rice", "quantity": 1.5, "unit": "cup"},
         {"name": "rice", "quantity": 0.5, "unit": "cup"},
         {"name": "salt", "quantity": None, "unit": ""},
     ])
-    assert profile["pantry"]["items"] == [
+    assert result["items"] == [
         {"name": "rice", "quantity": 2, "unit": "g"},
         {"name": "rice", "quantity": 2, "unit": "cup"},
     ]
-    update.assert_called_once()
+    assert added == ["rice", "rice"]
+    assert profile["pantry"]["items"] == [{"name": "rice", "quantity": 2, "unit": "g"}]

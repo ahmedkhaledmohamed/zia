@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
+from gateway.services.profile_context import normalize_profile
 from gateway.tools.groceries import _guess_aisle
 
 
@@ -179,12 +180,52 @@ _RESTRICTION_ALIASES = {
     "gluten": "wheat", "gluten-free": "wheat",
 }
 
+_MEAT_LABELS = (
+    r"beef", r"pork", r"chicken", r"turkey", r"bacon", r"ham", r"sausages?",
+    r"lamb", r"gelatin(?:e)?", r"lard", r"duck", r"veal", r"venison",
+    r"hot[\s-]?dogs?", r"frankfurters?", r"franks", r"bratwursts?",
+    r"pepperoni", r"salami", r"chorizo", r"bologna", r"pancetta", r"prosciutto",
+    r"meatballs?", r"(?:ham)?burgers?",
+)
+_PLANT_LABEL = r"(?:vegan|vegetarian|plant[\s-]based|meatless|veggie)"
+
+
+def _contains_meat(recipe: PlanRecipe) -> bool:
+    """Recognize explicit substitutes without letting a title excuse meat ingredients."""
+    def normalize(value):
+        value = value.lower()
+        # A bread shape is not itself a meat ingredient. This masking affects
+        # dietary classification only; household exclusions still see raw text.
+        value = re.sub(r"\b(?:hot[\s-]?dog|hamburger|burger)\s+(?:buns?|rolls?)\b", "bread rolls", value)
+        value = re.sub(r"\bmeat[\s-]free\b", "plant-based", value)
+        return re.sub(rf"\b(?:not|non)[\s-]+{_PLANT_LABEL}\b", "unverified", value)
+
+    ingredients = [normalize(f"{item.name} {item.source_text}") for item in recipe.ingredients]
+    references = [normalize(recipe.title), *(normalize(step) for step in recipe.instructions)]
+    for label in _MEAT_LABELS:
+        meat = re.compile(rf"\b(?:{label})\b")
+        plant = re.compile(rf"\b{_PLANT_LABEL}\s+(?:{label})\b|\b(?:{label})\s*\({_PLANT_LABEL}\)")
+        # Every occurrence of this food in the ingredient list must be an
+        # explicit alternative. Mixed animal/plant options remain excluded.
+        if any(meat.search(plant.sub("", value)) for value in ingredients):
+            return True
+        declared_plant = any(plant.search(value) for value in ingredients)
+        for value in references:
+            # Cooking steps may refer to the declared plant product by its
+            # shorter name, but newly introduced animal ingredients still fail.
+            if re.search(rf"\b(?:real|regular|unverified)\s+(?:{label})\b", value):
+                return True
+            if not declared_plant and meat.search(plant.sub("", value)):
+                return True
+    return False
+
 
 def _contains(text: str, term: str) -> bool:
     return re.search(rf"\b{re.escape(term)}\b", text, re.IGNORECASE) is not None
 
 
 def restricted_terms(profile: dict) -> set[str]:
+    profile = normalize_profile(profile)
     def values(value):
         if value is None:
             return []
@@ -219,6 +260,7 @@ def restricted_terms(profile: dict) -> set[str]:
 
 
 def recipe_is_allowed(recipe: PlanRecipe, profile: dict) -> bool:
+    profile = normalize_profile(profile)
     text = " ".join([recipe.title] + [f"{i.name} {i.source_text}" for i in recipe.ingredients]
                     + recipe.instructions).lower()
     # Plant alternatives are not dairy ingredients. Keep the plant name so
@@ -230,10 +272,8 @@ def recipe_is_allowed(recipe: PlanRecipe, profile: dict) -> bool:
     supported = {"", "any", "none", "vegetarian", "vegan", "pescatarian"}
     if style not in supported and style not in _RESTRICTION_ALIASES and style not in _ALLERGENS:
         raise ValueError(f"The recipe collection cannot verify the dietary requirement '{style}'.")
-    meat = {"beef", "pork", "chicken", "turkey", "bacon", "ham", "sausage", "lamb",
-            "gelatin", "lard", "duck", "veal"}
-    if style in {"vegetarian", "vegan", "pescatarian"}:
-        terms.update(meat)
+    if style in {"vegetarian", "vegan", "pescatarian"} and _contains_meat(recipe):
+        return False
     if style in {"vegetarian", "vegan"}:
         terms.update(_ALLERGENS["fish"] | _ALLERGENS["shellfish"])
     if style == "vegan":

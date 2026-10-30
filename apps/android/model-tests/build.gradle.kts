@@ -9,7 +9,8 @@ dependencies {
 kotlin { jvmToolchain(17) }
 sourceSets {
     main {
-        kotlin.setSrcDirs(listOf("../app/src/main/java/com/zia/app/data/api/models"))
+        kotlin.setSrcDirs(listOf("../app/src/main/java/com/zia/app/data/api/models",
+            "../widgets/src/main/java/com/zia/widgets/model"))
     }
     test {
         resources.srcDir("../../../contracts/fixtures")

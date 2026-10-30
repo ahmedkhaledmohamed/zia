@@ -1,275 +1,160 @@
 package com.zia.app.ui.onboarding
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.zia.app.ui.components.DSButton
-import com.zia.app.ui.components.DSButtonStyle
-import com.zia.app.ui.theme.DS
+import com.zia.app.data.api.models.*
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(
-    onComplete: (firstPlanChoice: String?) -> Unit,
-    viewModel: OnboardingViewModel = hiltViewModel()
-) {
+fun OnboardingScreen(onComplete: (String?) -> Unit, accountId: Int?,
+    viewModel: OnboardingViewModel = hiltViewModel(key = "onboarding-$accountId")) {
+    HouseholdContextContent(null, true, viewModel, onSaved = onComplete)
+}
+
+@Composable
+fun HouseholdContextScreen(task: HouseholdContextTask, accountId: Int?, onBack: () -> Unit, onSaved: () -> Unit,
+    viewModel: OnboardingViewModel = hiltViewModel(key = "household-context-$accountId-${task.name}")) {
+    HouseholdContextContent(task, false, viewModel, onBack, onSaved = { onSaved() })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HouseholdContextContent(task: HouseholdContextTask?, onboarding: Boolean, viewModel: OnboardingViewModel,
+    onBack: (() -> Unit)? = null, onSaved: (String?) -> Unit) {
     val state by viewModel.state.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 5 })
-
-    LaunchedEffect(state.currentStep) {
-        pagerState.animateScrollToPage(state.currentStep)
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(DS.Spacing.xl)
-    ) {
-        // Progress indicator
-        LinearProgressIndicator(
-            progress = { (state.currentStep + 1) / 5f },
-            modifier = Modifier.fillMaxWidth().padding(bottom = DS.Spacing.xl),
-            trackColor = DS.Colors.primarySoft
-        )
-
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f),
-            userScrollEnabled = false
-        ) { page ->
-            when (page) {
-                0 -> WelcomeStep()
-                1 -> KidsStep(state, viewModel)
-                2 -> AllergiesStep(state, viewModel)
-                3 -> BedtimeStep(state, viewModel)
-                4 -> FirstPlanStep(state, viewModel)
-            }
+    val focus = LocalFocusManager.current
+    var showPrevious by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { viewModel.configure(task, onboarding) }
+    LaunchedEffect(state.saved, state.alreadyCompleted) {
+        if (state.saved || state.alreadyCompleted) {
+            val choice = if (state.alreadyCompleted) null else state.task?.name
+            viewModel.consumeSaved(); onSaved(choice)
         }
-
-        // Navigation buttons
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)
-        ) {
-            if (state.currentStep > 0) {
-                DSButton(
-                    text = "Back",
-                    onClick = { viewModel.previousStep() },
-                    style = DSButtonStyle.Secondary,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            DSButton(
-                text = if (state.currentStep == 4) "Get Started" else "Next",
-                onClick = {
-                    if (state.currentStep == 4) {
-                        viewModel.completeOnboarding()
-                        onComplete(state.firstPlanChoice)
-                    } else {
-                        viewModel.nextStep()
+    }
+    BackHandler(enabled = state.isSaving || state.pending != null) { }
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(state.task?.title ?: "Set up your household") },
+            navigationIcon = { if (onBack != null) TextButton(onClick = onBack,
+                enabled = !state.isSaving && state.pending == null) { Text("Back") } },
+            actions = { TextButton(onClick = { focus.clearFocus() }) { Text("Done") } }) },
+        bottomBar = {
+            if (state.task != null) Column(Modifier.fillMaxWidth().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                when {
+                    state.conflict -> Button(onClick = { focus.clearFocus(); viewModel.load(preserveDraft = true) },
+                        enabled = !state.isLoading && !state.isSaving) { Text("Reload latest details") }
+                    state.draft == null || state.recoveryFailed || state.loadFailed -> Button(
+                        onClick = { viewModel.load(discardRecovery = state.recoveryFailed) }, enabled = !state.isLoading && !state.isSaving) {
+                        Text(if (state.recoveryFailed) "Reload saved details and discard local retry" else "Retry loading details")
                     }
-                },
-                isLoading = state.isSaving,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun WelcomeStep() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text("👋", style = DS.Typography.displayLarge)
-        Spacer(modifier = Modifier.height(DS.Spacing.lg))
-        Text("Welcome to Zia", style = DS.Typography.title, textAlign = TextAlign.Center)
-        Spacer(modifier = Modifier.height(DS.Spacing.sm))
-        Text(
-            "Let's set up your family profile so I can create personalized plans.",
-            style = DS.Typography.body,
-            color = DS.Colors.textSecondary,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun KidsStep(state: OnboardingState, viewModel: OnboardingViewModel) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
-    ) {
-        Text("Tell me about your kids", style = DS.Typography.title)
-        Text("I'll personalize plans based on their ages.", style = DS.Typography.body, color = DS.Colors.textSecondary)
-
-        state.kids.forEachIndexed { index, kid ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(DS.Radius.md)
-            ) {
-                Row(
-                    modifier = Modifier.padding(DS.Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)
-                ) {
-                    OutlinedTextField(
-                        value = kid.name,
-                        onValueChange = { viewModel.updateKid(index, name = it) },
-                        label = { Text("Name") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = kid.age.toString(),
-                        onValueChange = { it.toIntOrNull()?.let { age -> viewModel.updateKid(index, age = age) } },
-                        label = { Text("Age") },
-                        modifier = Modifier.width(72.dp),
-                        singleLine = true
-                    )
-                    if (state.kids.size > 1) {
-                        IconButton(onClick = { viewModel.removeKid(index) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove", tint = DS.Colors.danger)
-                        }
+                    else -> Button(onClick = { focus.clearFocus(); viewModel.save() },
+                        enabled = !state.isLoading && !state.isSaving && (state.pending != null ||
+                            state.task?.needsFood != true || state.draft?.exclusionsConfirmed == true)) {
+                        Text(if (state.isSaving) "Saving…" else if (state.pending != null) "Retry same save" else "Save and continue")
                     }
                 }
             }
         }
-
-        TextButton(onClick = { viewModel.addKid() }) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(DS.Spacing.xs))
-            Text("Add another child")
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AllergiesStep(state: OnboardingState, viewModel: OnboardingViewModel) {
-    val commonAllergies = listOf("Peanuts", "Tree nuts", "Milk", "Eggs", "Wheat", "Soy", "Fish", "Shellfish", "Sesame", "Gluten")
-
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
-    ) {
-        Text("Any food allergies?", style = DS.Typography.title)
-        Text("I'll never suggest recipes with these ingredients.", style = DS.Typography.body, color = DS.Colors.textSecondary)
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(DS.Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(DS.Spacing.sm)
-        ) {
-            commonAllergies.forEach { allergy ->
-                val selected = state.allergies.contains(allergy)
-                FilterChip(
-                    selected = selected,
-                    onClick = { viewModel.toggleAllergy(allergy) },
-                    label = { Text(allergy) },
-                    shape = RoundedCornerShape(DS.Radius.pill)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BedtimeStep(state: OnboardingState, viewModel: OnboardingViewModel) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
-    ) {
-        Text("Bedtime preferences", style = DS.Typography.title)
-        Text("I'll schedule routines around these times.", style = DS.Typography.body, color = DS.Colors.textSecondary)
-
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(DS.Radius.md)) {
-            Column(modifier = Modifier.padding(DS.Spacing.lg)) {
-                Text("Weekday bedtime", style = DS.Typography.labelLarge)
-                Spacer(modifier = Modifier.height(DS.Spacing.sm))
-                Row(horizontalArrangement = Arrangement.spacedBy(DS.Spacing.sm)) {
-                    listOf("7:00 PM", "7:30 PM", "8:00 PM", "8:30 PM", "9:00 PM").forEach { time ->
-                        FilterChip(
-                            selected = state.weekdayBedtime == time,
-                            onClick = { viewModel.setBedtime(weekday = time) },
-                            label = { Text(time, style = DS.Typography.caption) }
-                        )
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
+            .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.isLoading) CircularProgressIndicator()
+            state.notice?.let { Text(it) }
+            if (state.pending != null) Text("These are the details in your pending save. Recover its result before editing.")
+            state.retainedDraft?.let { previous ->
+                TextButton(onClick = { showPrevious = !showPrevious }) { Text("Your previous unsaved entries") }
+                if (showPrevious) {
+                    Text("Adults: ${previous.adultCount}")
+                    previous.children.forEach { Text("${it.name.ifBlank { "Child" }}: ${it.age} years") }
+                    if (previous.task.needsFood) {
+                        Text("Allergies: ${previous.allergies.joinToString().ifBlank { "None listed" }}")
+                        Text("Other exclusions: ${previous.avoidIngredients.joinToString().ifBlank { "None listed" }}")
                     }
+                    if (previous.task.needsBedtime || previous.reviewBedtime) Text("Weekday: ${previous.weekdayBedtime}; weekend: ${previous.weekendBedtime}")
+                    if (previous.notes.isNotEmpty()) Text(previous.notes)
                 }
             }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(DS.Radius.md)) {
-            Column(modifier = Modifier.padding(DS.Spacing.lg)) {
-                Text("Weekend bedtime", style = DS.Typography.labelLarge)
-                Spacer(modifier = Modifier.height(DS.Spacing.sm))
-                Row(horizontalArrangement = Arrangement.spacedBy(DS.Spacing.sm)) {
-                    listOf("7:30 PM", "8:00 PM", "8:30 PM", "9:00 PM", "9:30 PM").forEach { time ->
-                        FilterChip(
-                            selected = state.weekendBedtime == time,
-                            onClick = { viewModel.setBedtime(weekend = time) },
-                            label = { Text(time, style = DS.Typography.caption) }
-                        )
-                    }
+            val draft = state.draft
+            if (state.task == null && !state.isLoading) {
+                Text("Start with one task", style = MaterialTheme.typography.headlineSmall)
+                Text("Add the details this task needs. You can use the other tools later.")
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (state.loadFailed) Button(onClick = { viewModel.load() }) { Text("Retry loading details") }
+                for ((choice, label) in listOf(HouseholdContextTask.meals to "Plan dinners", HouseholdContextTask.routines to "Create a bedtime routine",
+                    HouseholdContextTask.chores to "Plan chores")) {
+                    Button(onClick = { viewModel.selectTask(choice) }, enabled = state.canEdit) { Text(label) }
                 }
-            }
+            } else if (draft != null) ContextFields(draft, state.canEdit, viewModel::edit)
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun FirstPlanStep(state: OnboardingState, viewModel: OnboardingViewModel) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(DS.Spacing.lg)
-    ) {
-        Text("Let's make your first plan!", style = DS.Typography.title)
-        Text("What would be most helpful right now?", style = DS.Typography.body, color = DS.Colors.textSecondary)
-
-        val options = listOf(
-            Triple("🍽️", "Meal Plan", "meals"),
-            Triple("🌙", "Bedtime Routine", "routines"),
-            Triple("📋", "Chore Chart", "chores")
-        )
-
-        options.forEach { (icon, label, mode) ->
-            Card(
-                onClick = { viewModel.selectFirstPlan(mode) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(DS.Radius.md),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (state.firstPlanChoice == mode)
-                        DS.Colors.primaryButton.copy(alpha = 0.1f)
-                    else DS.Colors.cardBackground
-                ),
-                border = if (state.firstPlanChoice == mode)
-                    CardDefaults.outlinedCardBorder()
-                else null
-            ) {
-                Row(
-                    modifier = Modifier.padding(DS.Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(DS.Spacing.md)
-                ) {
-                    Text(icon, style = DS.Typography.title)
-                    Text(label, style = DS.Typography.subtitle)
-                }
-            }
+private fun ContextFields(draft: HouseholdContextDraft, enabled: Boolean,
+    edit: ((HouseholdContextDraft) -> HouseholdContextDraft) -> Unit) {
+    var allergy by rememberSaveable { mutableStateOf("") }
+    var ingredient by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    Text("Household members", style = MaterialTheme.typography.titleLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Adults: ${draft.adultCount}")
+        TextButton(onClick = { edit { it.copy(adultCount = it.adultCount - 1) } }, enabled = enabled && draft.adultCount > 0) { Text("Remove adult") }
+        TextButton(onClick = { edit { it.copy(adultCount = it.adultCount + 1) } }, enabled = enabled && draft.adultCount < 24) { Text("Add adult") }
+    }
+    if (draft.keptAdultNames.isNotEmpty()) Text("Adults kept: ${draft.keptAdultNames.joinToString()}")
+    if (draft.removedAdultNames.isNotEmpty()) Text("Adults removed on save: ${draft.removedAdultNames.joinToString()}")
+    Text("Children and names are optional. Ages are in years; use a decimal for an infant.")
+    draft.children.forEachIndexed { index, child ->
+        OutlinedTextField(child.name, { value -> edit { it.copy(children = it.children.mapIndexed { i, c -> if (i == index) c.copy(name = value) else c }) } },
+            label = { Text("Child name (optional)") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(child.age, { value -> edit { it.copy(children = it.children.mapIndexed { i, c -> if (i == index) c.copy(age = value) else c }) } },
+            label = { Text("Age in years") }, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { edit { it.copy(children = it.children.filterIndexed { i, _ -> i != index }) } }, enabled = enabled) { Text("Remove child") }
+    }
+    TextButton(onClick = { edit { it.copy(children = it.children + ContextChild()) } }, enabled = enabled) { Text("Add child") }
+    OutlinedTextField(draft.notes, { value -> edit { it.copy(notes = value) } }, label = { Text("Household notes") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
+    if (draft.task.needsFood) {
+        Text("Food allergies", style = MaterialTheme.typography.titleLarge)
+        Text("Review all saved allergies, including any added on another device.")
+        draft.allergies.forEach { name ->
+            Row { Text(name, Modifier.weight(1f)); TextButton(onClick = { edit { it.copy(allergies = it.allergies - name, exclusionsConfirmed = false) } }, enabled = enabled) { Text("Remove allergy") } }
         }
+        OutlinedTextField(allergy, { allergy = it; edit { d -> d.copy(exclusionsConfirmed = false) } }, label = { Text("Add a food allergy") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { val value = allergy.trim(); edit { it.copy(allergies = (it.allergies + value).distinctBy(String::lowercase), exclusionsConfirmed = false) }; allergy = ""; focus.clearFocus() },
+            enabled = enabled && allergy.isNotBlank()) { Text("Add allergy") }
+        Text("Other ingredients to avoid", style = MaterialTheme.typography.titleLarge)
+        draft.avoidIngredients.forEach { name ->
+            Row { Text(name, Modifier.weight(1f)); TextButton(onClick = { edit { it.copy(avoidIngredients = it.avoidIngredients - name, exclusionsConfirmed = false) } }, enabled = enabled) { Text("Remove ingredient") } }
+        }
+        OutlinedTextField(ingredient, { ingredient = it; edit { d -> d.copy(exclusionsConfirmed = false) } }, label = { Text("Add an ingredient to avoid") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { val value = ingredient.trim(); edit { it.copy(avoidIngredients = (it.avoidIngredients + value).distinctBy(String::lowercase), exclusionsConfirmed = false) }; ingredient = ""; focus.clearFocus() },
+            enabled = enabled && ingredient.isNotBlank()) { Text("Add ingredient") }
+        if (allergy.isNotEmpty() || ingredient.isNotEmpty()) Text("Add or clear the new entries before confirming.")
+        Row {
+            Checkbox(draft.exclusionsConfirmed, { value -> edit { it.copy(exclusionsConfirmed = value) } }, enabled = enabled && allergy.isEmpty() && ingredient.isEmpty())
+            Text("I reviewed all allergies and ingredients to avoid, including if there are none")
+        }
+        Text("Check recipe ingredients and product labels before preparing food.")
+    }
+    if (draft.task == HouseholdContextTask.all) Row {
+        Switch(draft.reviewBedtime, { value -> edit { it.copy(reviewBedtime = value) } }, enabled = enabled)
+        Text("Review bedtime preferences. Leave off to keep bedtime details unchanged.")
+    }
+    if (draft.task.needsBedtime || (draft.task == HouseholdContextTask.all && draft.reviewBedtime)) {
+        Text("Bedtime", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(draft.weekdayBedtime, { value -> edit { it.copy(weekdayBedtime = value) } }, label = { Text("Weekday bedtime (20:00)") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(draft.weekendBedtime, { value -> edit { it.copy(weekendBedtime = value) } }, label = { Text("Weekend bedtime (20:30)") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
+        Text("Use 24-hour times, such as 20:00. Other schedule details are kept.")
     }
 }

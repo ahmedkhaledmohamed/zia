@@ -269,7 +269,9 @@ struct ArtifactDetailView: View {
                 }
 
                 // Main content section
-                if let planText = artifact.payload["plan_text"]?.value as? String, !planText.isEmpty {
+                if let plan = artifact.structuredMealPlan {
+                    SavedMealPlanContent(plan: plan)
+                } else if let planText = artifact.payload["plan_text"]?.value as? String, !planText.isEmpty {
                     VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text(planText)
                             .font(DS.Typography.bodyLarge)
@@ -331,7 +333,7 @@ struct ArtifactDetailView: View {
                 }
 
                 // Show grocery list if meal plan
-                if artifact.artifactType == .mealPlan,
+                if artifact.artifactType == .mealPlan, artifact.structuredMealPlan == nil,
                    let groceryData = artifact.payload["grocery"]?.value as? [String: AnyCodable],
                    let aislesAnyCodable = groceryData["aisles"]?.value as? [String: AnyCodable] {
 
@@ -637,4 +639,67 @@ struct ArtifactDetailView: View {
 
 #Preview {
     SavedArtifactsView()
+}
+
+
+/// Saved recipe details use the same structured amounts as the shopping request.
+private struct SavedMealPlanContent: View {
+    let plan: StructuredMealPlan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.lg) {
+            Text("Saved dinners")
+                .font(DS.Typography.titleMedium)
+            Text("Day numbers follow this saved plan. It has not been assigned calendar dates.")
+                .font(DS.Typography.bodySmall)
+                .foregroundColor(DS.Colors.textSecondary)
+            ForEach(Array(plan.meals.enumerated()), id: \.offset) { _, meal in
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        Text("Ingredients").font(DS.Typography.labelLarge)
+                        ForEach(Array(meal.ingredients.enumerated()), id: \.offset) { _, item in
+                            Text("\(item.name): \(quantity(item.quantity, unit: item.unit))")
+                                .font(DS.Typography.bodyMedium)
+                        }
+                        Text("Method").font(DS.Typography.labelLarge)
+                        ForEach(Array(meal.instructions.enumerated()), id: \.offset) { index, step in
+                            Text("\(index + 1). \(step)").font(DS.Typography.bodyMedium)
+                        }
+                        Text("Recipe reference: \(meal.recipe_id). Source and kitchen review status are not available in this saved plan. Check ingredients and product labels for your household.")
+                            .font(DS.Typography.bodySmall)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+                    .padding(.vertical, DS.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } label: {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                        Text("Day \(meal.day): \(meal.title)")
+                            .font(DS.Typography.labelLarge)
+                            .foregroundColor(DS.Colors.textPrimary)
+                        Text("\(meal.servings) servings")
+                            .font(DS.Typography.caption.font)
+                            .foregroundColor(DS.Colors.textSecondary)
+                    }
+                }
+                .padding(DS.Spacing.md)
+                .background(DS.Colors.surface)
+                .cornerRadius(DS.Radius.md)
+            }
+            DisclosureGroup("Shopping quantities") {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    ForEach(Array(plan.groceries.enumerated()), id: \.offset) { _, item in
+                        Text("\(item.name): \(quantity(item.quantity, unit: item.unit))")
+                            .font(DS.Typography.bodyMedium)
+                    }
+                }
+                .padding(.vertical, DS.Spacing.sm)
+            }
+        }
+    }
+
+    private func quantity(_ value: Double?, unit: String) -> String {
+        guard let value else { return "Check quantity" }
+        return [value.formatted(.number.precision(.fractionLength(0...3))), unit]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+    }
 }

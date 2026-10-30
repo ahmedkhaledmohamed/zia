@@ -18,7 +18,7 @@ interface ApiClient {
     suspend fun getProfile(): ProfileResponse
 
     @PATCH("v1/memory/profile")
-    suspend fun updateProfile(@Body body: ProfilePatch): ProfileResponse
+    suspend fun updateProfile(@Body body: ProfilePatch, @Header("Authorization") authorization: String? = null): ProfileResponse
 
     // Conversations
     @GET("v1/conversations/active")
@@ -40,11 +40,39 @@ interface ApiClient {
         @Query("limit") limit: Int = 50
     ): List<ArtifactResponse>
 
+    @GET("v1/artifacts/{id}")
+    suspend fun getArtifact(@Path("id") artifactId: Int): ArtifactResponse
+
     @POST("v1/artifacts")
     suspend fun createArtifact(@Body body: ArtifactCreateRequest): ArtifactResponse
 
     @DELETE("v1/artifacts/{id}")
     suspend fun deleteArtifact(@Path("id") artifactId: Int): Response<Unit>
+
+    // Dated meal weeks
+    @GET("v1/meal-weeks/current")
+    suspend fun getCurrentMealWeek(@Query("timezone") timezone: String): MealWeekLookup
+
+    @GET("v1/meal-weeks/covering")
+    suspend fun getMealWeekCovering(@Query("on") date: String): MealWeekLookup
+
+    @GET("v1/meal-weeks/{startsOn}")
+    suspend fun getMealWeek(@Path("startsOn") startsOn: String): MealWeekLookup
+
+    @GET("v1/meal-weeks/recipes")
+    suspend fun getWeekRecipes(@Query("servings") servings: Int, @Query("query") query: String = ""): WeekRecipeChoices
+
+    @POST("v1/meal-weeks/preview")
+    suspend fun previewMealWeek(@Body body: com.google.gson.JsonObject): MealWeekPreview
+
+    @POST("v1/meal-weeks")
+    suspend fun saveMealWeek(@Body body: com.google.gson.JsonObject): MealWeekSnapshot
+
+    @POST("v1/meal-weeks/{id}/preview")
+    suspend fun previewWeekEdit(@Path("id") artifactId: Int, @Body body: com.google.gson.JsonObject): MealWeekPreview
+
+    @POST("v1/meal-weeks/{id}/revisions")
+    suspend fun saveWeekEdit(@Path("id") artifactId: Int, @Body body: com.google.gson.JsonObject): MealWeekSnapshot
 
     // Briefing
     @POST("v1/briefing/daily")
@@ -57,14 +85,17 @@ interface ApiClient {
     @GET("v1/grocery-sessions/active")
     suspend fun getActiveGrocerySession(): ActiveGrocerySessionResponse
 
+    @GET("v1/grocery-sessions/{id}")
+    suspend fun getGrocerySession(@Path("id") sessionId: Int): GrocerySessionResponse
+
     @POST("v1/grocery-sessions/{id}/check")
     suspend fun checkGroceryItem(
         @Path("id") sessionId: Int,
         @Body body: CheckItemRequest
-    ): GrocerySessionResponse
+    ): GroceryProgressResponse
 
     @POST("v1/grocery-sessions/{id}/complete")
-    suspend fun completeGrocerySession(@Path("id") sessionId: Int): GrocerySessionResponse
+    suspend fun completeGrocerySession(@Path("id") sessionId: Int): GroceryProgressResponse
 
     @POST("v1/grocery-sessions/{id}/abandon")
     suspend fun abandonGrocerySession(@Path("id") sessionId: Int): Response<Unit>

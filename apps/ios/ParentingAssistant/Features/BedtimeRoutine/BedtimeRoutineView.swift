@@ -65,6 +65,10 @@ struct BedtimeRoutineView: View {
     }
 
     var body: some View {
+        HouseholdContextGate(task: .routines) { content }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                 // Error message

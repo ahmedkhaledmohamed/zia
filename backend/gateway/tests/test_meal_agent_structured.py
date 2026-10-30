@@ -93,6 +93,22 @@ def test_requested_size_uses_user_days_and_household_servings(agent):
 
 
 @pytest.mark.asyncio
+async def test_legacy_android_exclusions_and_servings_reach_the_real_agent(agent):
+    planner, retrieve, llm, _ = agent
+    retrieve.return_value = [hit("cheese", ["2 cups cheddar"]), hit()]
+    llm.return_value["text"] = '{"meals":[{"recipe_id":"rice","servings":3}]}'
+    result = await planner.run(1, "Plan 1 dinner", {
+        "household": {"adults": 2, "kids": [{"age": 3}]},
+        "preferences": {"allergies": ["Milk"]},
+    }, {"plan_duration": 1})
+    prompt = json.loads(llm.call_args.kwargs["messages"][1]["content"])
+    assert [r["recipe_id"] for r in prompt["recipes"]] == ["rice"]
+    assert prompt["servings"] == 3
+    assert result["meta"]["meal_plan"]["meals"][0]["servings"] == 3
+    assert "allergen-safe" in result["text"]
+
+
+@pytest.mark.asyncio
 async def test_incomplete_index_uses_complete_existing_recipe_records(agent):
     planner, retrieve, llm, _ = agent
     retrieve.return_value = [hit("placeholder")]

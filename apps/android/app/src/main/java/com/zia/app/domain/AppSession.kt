@@ -10,10 +10,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.zia.widgets.DinnerWidgetStore
+import com.zia.app.service.DinnerReminderScheduler
 
 @Singleton
 class AppSession @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext private val context: Context,
+    private val dinnerReminders: DinnerReminderScheduler
 ) {
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -33,9 +36,16 @@ class AppSession @Inject constructor(
     private val _userId = MutableStateFlow(prefs.getInt(KEY_USER_ID, -1).takeIf { it != -1 })
     val userId: StateFlow<Int?> = _userId.asStateFlow()
 
+    init {
+        DinnerWidgetStore.bind(context, _userId.value.takeIf { _isAuthenticated.value })
+        dinnerReminders.refresh()
+    }
+
     val jwt: String? get() = prefs.getString(KEY_JWT, null)
 
     fun signIn(userId: Int, jwt: String) {
+        DinnerWidgetStore.bind(context, userId)
+        dinnerReminders.refresh()
         prefs.edit()
             .putInt(KEY_USER_ID, userId)
             .putString(KEY_JWT, jwt)
@@ -49,6 +59,8 @@ class AppSession @Inject constructor(
     }
 
     fun signOut() {
+        DinnerWidgetStore.bind(context, null)
+        dinnerReminders.refresh()
         prefs.edit().clear().apply()
         _userId.value = null
         _isAuthenticated.value = false

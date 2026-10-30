@@ -3,12 +3,19 @@
 Tracks shopping trips, item checking, and syncs to pantry.
 """
 import json
-from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List, Optional
+import math
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 from gateway.db.connection import get_connection
-from gateway.store.profile import get_or_create_profile, update_profile
 from gateway.store.household_members import get_household_user_ids
+
+
+class ActiveSessionExists(ValueError):
+    def __init__(self, session_id: int):
+        super().__init__("A shopping trip is already active.")
+        self.session_id = session_id
 
 
 def create_grocery_session(
@@ -37,14 +44,27 @@ def create_grocery_session(
         normalized_items.append({
             "name": item.get("name", "Unknown item"),
             "aisle": item.get("aisle", "Other"),
-            "quantity": item.get("quantity", 1),
-            "unit": item.get("unit", ""),
+            "quantity": item.get("quantity"),
+            "unit": item.get("unit") or "",
             "checked": False,
             "checked_at": None,
             "skipped": False,
         })
 
-    with get_connection() as _conn, _conn.cursor() as cur:
+    household_ids = sorted(set(get_household_user_ids(user_id)) | {user_id})
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        # Lock overlapping households in the same order, including when membership changes.
+        for member_id in household_ids:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (f"zia:grocery-start:{member_id}",))
+        cur.execute("""SELECT id, artifact_id FROM grocery_sessions
+                       WHERE user_id=ANY(%s) AND status='in_progress'
+                       ORDER BY started_at DESC LIMIT 1 FOR UPDATE""", (household_ids,))
+        active = cur.fetchone()
+        if active:
+            if artifact_id is not None and active[1] == artifact_id:
+                return active[0]
+            raise ActiveSessionExists(active[0])
         cur.execute(
             """
             INSERT INTO grocery_sessions
@@ -133,242 +153,140 @@ def get_active_session(user_id: int) -> Optional[Dict[str, Any]]:
     }
 
 
-def check_item(
-    session_id: int,
-    user_id: int,
-    item_name: str,
-    checked: bool = True,
-    unit: str | None = None,
-) -> Dict[str, Any]:
-    """
-    Check or uncheck a grocery item.
-
-    Returns updated session info.
-    """
-    session = get_session(session_id, user_id)
-    if not session:
-        return {"error": "Session not found"}
-
-    if session["status"] != "in_progress":
-        return {"error": "Session is not in progress"}
-
-    items = session["items"]
-    matches = [item for item in items if item["name"].lower() == item_name.lower()
-               and (unit is None or item.get("unit", "") == unit)]
-    if len(matches) != 1:
-        return {"error": "Item not found or ambiguous; specify its unit."}
-
-    now = datetime.now(timezone.utc).isoformat()
-    items_checked = 0
-
-    # Find and update the item
-    item_found = False
-    for item in items:
-        if item is matches[0]:
-            item["checked"] = checked
-            item["checked_at"] = now if checked else None
-            item["skipped"] = False  # Unmark skipped if checking
-            item_found = True
-
-        if item["checked"]:
-            items_checked += 1
-
-    if not item_found:
-        return {"error": f"Item '{item_name}' not found"}
-
-    # Update database (M3.2: household-scoped)
-    household_ids = get_household_user_ids(user_id)
-    with get_connection() as _conn, _conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE grocery_sessions
-            SET items = %s, items_checked = %s
-            WHERE id = %s AND user_id = ANY(%s)
-            """,
-            (json.dumps(items), items_checked, session_id, household_ids)
-        )
-
-    return {
-        "session_id": session_id,
-        "items_checked": items_checked,
-        "items_total": session["items_total"],
-        "progress_percent": round(items_checked / session["items_total"] * 100, 1) if session["items_total"] > 0 else 0,
-    }
-
-
-def skip_item(
-    session_id: int,
-    user_id: int,
-    item_name: str,
-    unit: str | None = None,
-) -> Dict[str, Any]:
-    """
-    Mark an item as skipped (not available / decided not to buy).
-    """
-    session = get_session(session_id, user_id)
-    if not session:
-        return {"error": "Session not found"}
-
-    if session["status"] != "in_progress":
-        return {"error": "Session is not in progress"}
-
-    items = session["items"]
-    matches = [item for item in items if item["name"].lower() == item_name.lower()
-               and (unit is None or item.get("unit", "") == unit)]
-    if len(matches) != 1:
-        return {"error": "Item not found or ambiguous; specify its unit."}
-
-    item_found = False
-
-    for item in items:
-        if item is matches[0]:
-            item["skipped"] = True
-            item["checked"] = False
-            item["checked_at"] = None
-            item_found = True
-            break
-
-    if not item_found:
-        return {"error": f"Item '{item_name}' not found"}
-
-    # Recalculate checked count
-    items_checked = sum(1 for item in items if item["checked"])
-
-    # M3.2: household-scoped update
-    household_ids = get_household_user_ids(user_id)
-    with get_connection() as _conn, _conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE grocery_sessions
-            SET items = %s, items_checked = %s
-            WHERE id = %s AND user_id = ANY(%s)
-            """,
-            (json.dumps(items), items_checked, session_id, household_ids)
-        )
-
-    return {"status": "skipped", "item": item_name}
-
-
-def complete_session(
-    session_id: int,
-    user_id: int,
-    notes: Optional[str] = None,
-) -> Dict[str, Any]:
-    """
-    Complete a grocery session.
-
-    If auto_add_to_pantry is True, adds checked items to user's pantry.
-    """
-    session = get_session(session_id, user_id)
-    if not session:
-        return {"error": "Session not found"}
-
-    if session["status"] != "in_progress":
-        return {"error": "Session is already completed or abandoned"}
-
-    items = session["items"]
-    checked_items = [item for item in items if item["checked"]]
-    skipped_items = [item for item in items if item.get("skipped")]
-
-    # Auto-add to pantry if enabled
-    items_added_to_pantry = []
-    if session["auto_add_to_pantry"] and checked_items:
-        items_added_to_pantry = _add_items_to_pantry(user_id, checked_items)
-
-    # Update session status (M3.2: household-scoped)
-    household_ids = get_household_user_ids(user_id)
-    with get_connection() as _conn, _conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE grocery_sessions
-            SET status = 'completed', completed_at = %s, notes = %s
-            WHERE id = %s AND user_id = ANY(%s)
-            """,
-            (datetime.now(timezone.utc), notes, session_id, household_ids)
-        )
-
-    return {
-        "session_id": session_id,
-        "status": "completed",
-        "items_checked": len(checked_items),
-        "items_skipped": len(skipped_items),
-        "items_total": session["items_total"],
-        "items_added_to_pantry": items_added_to_pantry,
-    }
-
-
-def abandon_session(session_id: int, user_id: int) -> Dict[str, Any]:
-    """Abandon a grocery session without completing (M3.2: household-scoped)."""
-    household_ids = get_household_user_ids(user_id)
-    with get_connection() as _conn, _conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE grocery_sessions
-            SET status = 'abandoned', completed_at = %s
-            WHERE id = %s AND user_id = ANY(%s)
-            RETURNING items_checked, items_total
-            """,
-            (datetime.now(timezone.utc), session_id, household_ids)
-        )
-        row = cur.fetchone()
-
+def _locked_session(cur, session_id: int, household_ids: list[int]):
+    cur.execute("""SELECT status, items, items_total, auto_add_to_pantry, items_checked, artifact_id
+                   FROM grocery_sessions WHERE id=%s AND user_id=ANY(%s) FOR UPDATE""",
+                (session_id, household_ids))
+    row = cur.fetchone()
     if not row:
-        return {"error": "Session not found"}
-
-    return {
-        "session_id": session_id,
-        "status": "abandoned",
-        "items_checked": row[0],
-        "items_total": row[1],
-    }
+        return None
+    return {"id": session_id, "status": row[0],
+            "items": row[1] if isinstance(row[1], list) else json.loads(row[1] or "[]"),
+            "items_total": row[2], "auto_add_to_pantry": row[3], "items_checked": row[4],
+            "artifact_id": row[5]}
 
 
-def _add_items_to_pantry(user_id: int, items: List[Dict[str, Any]]) -> List[str]:
-    """
-    Add purchased items to user's pantry.
+def _change_item(session_id: int, user_id: int, item_name: str, unit: str | None, checked: bool | None):
+    household_ids = get_household_user_ids(user_id)
+    with get_connection() as conn, conn.transaction(), conn.cursor() as cur:
+        session = _locked_session(cur, session_id, household_ids)
+        if not session:
+            return {"error": "Session not found"}
+        if session["status"] != "in_progress":
+            return {"error": "Session is not in progress"}
+        items = session["items"]
+        matches = [item for item in items if item["name"].lower() == item_name.lower()
+                   and (unit is None or (item.get("unit") or "") == unit)]
+        if len(matches) != 1:
+            return {"error": "Item not found or ambiguous; specify its unit."}
+        matches[0].update(checked=bool(checked), skipped=checked is None,
+                          checked_at=datetime.now(timezone.utc).isoformat() if checked else None)
+        items_checked = sum(bool(item["checked"]) for item in items)
+        cur.execute("""UPDATE grocery_sessions SET items=%s, items_checked=%s
+                       WHERE id=%s AND user_id=ANY(%s)""",
+                    (json.dumps(items), items_checked, session_id, household_ids))
+        if checked is None:
+            return {"status": "skipped", "item": item_name}
+        return {"session_id": session_id, "items_checked": items_checked,
+                "items_total": session["items_total"],
+                "progress_percent": round(items_checked / session["items_total"] * 100, 1) if session["items_total"] > 0 else 0}
 
-    Merges with existing pantry items, incrementing quantities.
-    """
-    profile = get_or_create_profile(user_id)
-    pantry = profile.get("pantry") or {}
-    pantry_items = pantry.get("items") or []
 
-    added_items = []
+def check_item(session_id: int, user_id: int, item_name: str, checked: bool = True,
+               unit: str | None = None) -> dict[str, Any]:
+    return _change_item(session_id, user_id, item_name, unit, checked)
 
+
+def skip_item(session_id: int, user_id: int, item_name: str,
+              unit: str | None = None) -> dict[str, Any]:
+    return _change_item(session_id, user_id, item_name, unit, None)
+
+
+def _merge_pantry(pantry: dict[str, Any], items: list[dict[str, Any]]):
+    pantry = deepcopy(pantry)
+    pantry_items = pantry.setdefault("items", [])
+    if not isinstance(pantry_items, list) or any(not isinstance(item, dict) for item in pantry_items):
+        raise ValueError("Review pantry quantities before completing this trip.")
+    added = []
     for item in items:
-        item_name = item["name"].lower().strip()
         quantity = item.get("quantity")
         if quantity is None:
-            continue  # A checked item with unknown amount cannot update inventory.
-        unit = item.get("unit", "")
+            continue
+        if type(quantity) not in (int, float) or not math.isfinite(quantity) or quantity <= 0:
+            raise ValueError("Review shopping quantities before completing this trip.")
+        unit = item.get("unit") or ""
+        existing = next((entry for entry in pantry_items
+                         if str(entry.get("name", "")).strip().lower() == item["name"].strip().lower()
+                         and (entry.get("unit") or "") == unit
+                         and type(entry.get("quantity")) in (int, float)), None)
+        if existing is None:
+            pantry_items.append({"name": item["name"], "quantity": quantity, "unit": unit})
+        else:
+            if not math.isfinite(existing["quantity"]) or existing["quantity"] < 0:
+                raise ValueError("Review pantry quantities before completing this trip.")
+            existing["quantity"] += quantity
+        added.append(item["name"])
+    if added:
+        pantry["last_updated"] = datetime.now(timezone.utc).isoformat()
+    return pantry, added
 
-        # Check if item already exists in pantry
-        found = False
-        for pantry_item in pantry_items:
-            if (pantry_item.get("name", "").lower() == item_name
-                    and pantry_item.get("unit", "") == unit
-                    and isinstance(pantry_item.get("quantity"), (int, float))):
-                # Increment quantity
-                pantry_item["quantity"] = pantry_item.get("quantity", 0) + quantity
-                found = True
-                break
 
-        if not found:
-            pantry_items.append({
-                "name": item["name"],  # Keep original case
-                "quantity": quantity,
-                "unit": unit,
-            })
+def _update_pantry(cur, user_id: int, items: list[dict[str, Any]]) -> list[str]:
+    if not any(item.get("quantity") is not None for item in items):
+        return []
+    cur.execute("SELECT touch_user_profile(%s)", (user_id,))
+    cur.execute("SELECT pantry FROM user_profiles WHERE user_id=%s FOR UPDATE", (user_id,))
+    row = cur.fetchone()
+    if not row:
+        raise ValueError("Household pantry is unavailable. Try again.")
+    pantry = row[0] if isinstance(row[0], dict) else json.loads(row[0] or "{}")
+    pantry, added = _merge_pantry(pantry, items)
+    if added:
+        cur.execute("UPDATE user_profiles SET pantry=%s, updated_at=NOW() WHERE user_id=%s",
+                    (json.dumps(pantry), user_id))
+    return added
 
-        added_items.append(item["name"])
 
-    # Update pantry in profile
-    pantry["items"] = pantry_items
-    pantry["last_updated"] = datetime.now(timezone.utc).isoformat()
+def _completion_response(session, added):
+    return {"session_id": session["id"], "status": "completed",
+            "items_checked": sum(bool(item["checked"]) for item in session["items"]),
+            "items_skipped": sum(bool(item.get("skipped")) for item in session["items"]),
+            "items_total": session["items_total"], "items_added_to_pantry": added}
 
-    update_profile(user_id, {"pantry": pantry})
 
-    return added_items
+def complete_session(session_id: int, user_id: int, notes: Optional[str] = None) -> dict[str, Any]:
+    household_ids = get_household_user_ids(user_id)
+    with get_connection() as conn, conn.transaction(), conn.cursor() as cur:
+        session = _locked_session(cur, session_id, household_ids)
+        if not session:
+            return {"error": "Session not found"}
+        checked = [item for item in session["items"] if item["checked"]]
+        if session["status"] == "completed":
+            added = [item["name"] for item in checked if item.get("quantity") is not None] if session["auto_add_to_pantry"] else []
+            return _completion_response(session, added)
+        if session["status"] != "in_progress":
+            return {"error": "Session is already abandoned"}
+        added = _update_pantry(cur, user_id, checked) if session["auto_add_to_pantry"] else []
+        cur.execute("""UPDATE grocery_sessions SET status='completed', completed_at=%s, notes=%s
+                       WHERE id=%s AND user_id=ANY(%s)""",
+                    (datetime.now(timezone.utc), notes, session_id, household_ids))
+        return _completion_response(session, added)
+
+
+def abandon_session(session_id: int, user_id: int) -> dict[str, Any]:
+    household_ids = get_household_user_ids(user_id)
+    with get_connection() as conn, conn.transaction(), conn.cursor() as cur:
+        session = _locked_session(cur, session_id, household_ids)
+        if not session:
+            return {"error": "Session not found"}
+        if session["status"] == "completed":
+            return {"error": "Session is already completed"}
+        if session["status"] != "abandoned":
+            cur.execute("""UPDATE grocery_sessions SET status='abandoned', completed_at=%s
+                           WHERE id=%s AND user_id=ANY(%s)""",
+                        (datetime.now(timezone.utc), session_id, household_ids))
+        return {"session_id": session_id, "status": "abandoned",
+                "items_checked": session["items_checked"], "items_total": session["items_total"]}
 
 
 def get_shopping_stats(user_id: int, days: int = 30) -> Dict[str, Any]:

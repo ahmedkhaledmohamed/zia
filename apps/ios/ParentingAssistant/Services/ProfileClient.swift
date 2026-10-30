@@ -120,8 +120,15 @@ final class ProfileClient: ObservableObject {
     /// - Returns: Updated UserProfileDTO
     /// - Throws: Error if update fails
     func syncTimezone() async throws -> UserProfileDTO {
-        let timezone = TimeZone.current.identifier
-        return try await updatePreferences(["timezone": AnyCodable(timezone)])
+        let profile = try await fetchProfile()
+        if let saved = profile.preferences?["timezone"] {
+            guard let timezone = saved.value as? String, TimeZone(identifier: timezone) != nil else {
+                throw NSError(domain: "ProfileClient", code: 422,
+                    userInfo: [NSLocalizedDescriptionKey: "Review the household timezone before changing dinner dates."])
+            }
+            return profile
+        }
+        return try await updatePreferences(["timezone": AnyCodable(TimeZone.current.identifier)])
     }
 
     // MARK: - Update Consent

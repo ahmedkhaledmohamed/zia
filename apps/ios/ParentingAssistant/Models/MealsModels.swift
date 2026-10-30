@@ -270,3 +270,205 @@ extension StructuredMealPlan {
         }, items: items)
     }
 }
+
+// Dated week responses preserve the artifact ID used by shopping snapshots.
+struct MealDateMapping: Codable {
+    let day: Int
+    let date: String
+}
+
+struct ShoppingQuantityChange: Codable {
+    let name: String
+    let unit: String
+    let before: Double?
+    let after: Double?
+    let wasPresent: Bool
+    let isPresent: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case name, unit, before, after
+        case wasPresent = "was_present"
+        case isPresent = "is_present"
+    }
+}
+
+struct MealWeekSnapshot: Codable {
+    let artifact: Artifact
+    let weekId: String
+    let revision: Int
+    let startsOn: String
+    let timezone: String
+    let previousArtifactId: Int?
+    let sourceArtifactId: Int?
+    let mealDates: [MealDateMapping]
+    let shoppingChanges: [ShoppingQuantityChange]
+    let shoppingPolicy: String
+
+    enum CodingKeys: String, CodingKey {
+        case artifact, revision, timezone
+        case weekId = "week_id"
+        case startsOn = "starts_on"
+        case previousArtifactId = "previous_artifact_id"
+        case sourceArtifactId = "source_artifact_id"
+        case mealDates = "meal_dates"
+        case shoppingChanges = "shopping_changes"
+        case shoppingPolicy = "shopping_policy"
+    }
+}
+
+struct MealWeekPreview: Codable {
+    let startsOn: String
+    let timezone: String
+    let expectedArtifactId: Int?
+    let payload: [String: AnyCodable]
+    let shoppingChanges: [ShoppingQuantityChange]
+    let shoppingPolicy: String
+    let previewHash: String
+
+    enum CodingKeys: String, CodingKey {
+        case timezone, payload
+        case startsOn = "starts_on"
+        case expectedArtifactId = "expected_artifact_id"
+        case shoppingChanges = "shopping_changes"
+        case shoppingPolicy = "shopping_policy"
+        case previewHash = "preview_hash"
+    }
+}
+
+struct MealWeekLookup: Decodable {
+    let week: MealWeekSnapshot?
+    let localToday: String?
+    enum CodingKeys: String, CodingKey {
+        case week
+        case localToday = "local_today"
+    }
+}
+
+struct WeekRecipeChoice: Decodable, Identifiable {
+    var id: String { recipe_id }
+    let recipe_id: String
+    let title: String
+    let servings: Int
+    let ingredients: [PlannedIngredient]
+    let instructions: [String]
+}
+
+struct WeekRecipeResults: Decodable {
+    let recipes: [WeekRecipeChoice]
+}
+
+/// Calendar-only dates never pass through the device's local midnight or DST offset.
+enum MealWeekCalendar {
+    static func date(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.isLenient = false
+        guard let result = formatter.date(from: value), formatter.string(from: result) == value else { return nil }
+        return result
+    }
+
+    static func string(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    static func adding(_ days: Int, to value: String) -> String? {
+        guard let date = date(value) else { return nil }
+        return string(date.addingTimeInterval(Double(days) * 86_400))
+    }
+
+    static func label(_ value: String) -> String {
+        guard let date = date(value) else { return value }
+        let formatter = DateFormatter()
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.setLocalizedDateFormatFromTemplate("EEE d MMM")
+        return formatter.string(from: date)
+    }
+}
+
+extension MealWeekSnapshot {
+    func meal(on date: String) -> StructuredMeal? {
+        guard let day = mealDates.first(where: { $0.date == date })?.day else { return nil }
+        return artifact.structuredMealPlan?.meals.first { $0.day == day }
+    }
+
+    var hasValidDates: Bool {
+        guard let plan = artifact.structuredMealPlan,
+              (1...7).contains(plan.meals.count), plan.meals.count == mealDates.count,
+              Set(mealDates.map(\.day)) == Set(plan.meals.map(\.day)),
+              Set(mealDates.map(\.date)).count == mealDates.count else { return false }
+        return mealDates.allSatisfy { (1...7).contains($0.day)
+            && MealWeekCalendar.adding($0.day - 1, to: startsOn) == $0.date }
+    }
+}
+
+struct PendingMealWeekChange: Codable {
+    let kind: String
+    let baseArtifactId: Int?
+    let body: [String: AnyCodable]
+    let preview: MealWeekPreview
+    let requestId: UUID
+    let previousWeek: MealWeekSnapshot?
+    let overlappingWeek: MealWeekSnapshot?
+    var attempted = false
+
+    var commitBody: [String: AnyCodable] {
+        var result = body
+        result["request_id"] = AnyCodable(requestId.uuidString)
+        result["preview_hash"] = AnyCodable(preview.previewHash)
+        return result
+    }
+}
+
+struct MealWeekAssignment {
+    let sourceArtifactId: Int
+    let startsOn: String
+    let timezone: String
+    let dates: [Int: String]
+    let expectedArtifactId: Int?
+
+    func requestBody() throws -> [String: AnyCodable] {
+        guard sourceArtifactId > 0, TimeZone(identifier: timezone) != nil,
+              MealWeekCalendar.date(startsOn) != nil, (1...7).contains(dates.count),
+              Set(dates.values).count == dates.count,
+              dates.allSatisfy({ day, date in
+                  (1...14).contains(day) && (0..<7).contains { MealWeekCalendar.adding($0, to: startsOn) == date }
+              }), expectedArtifactId.map({ $0 > 0 }) ?? true else {
+            throw NSError(domain: "MealWeek", code: 422, userInfo: [NSLocalizedDescriptionKey:
+                "Choose one to seven dinners with a different date for each, inside this seven-day period."])
+        }
+        var body: [String: AnyCodable] = ["source_artifact_id": AnyCodable(sourceArtifactId),
+            "starts_on": AnyCodable(startsOn), "timezone": AnyCodable(timezone),
+            "meals": AnyCodable(dates.sorted { $0.key < $1.key }.map { day, date in
+                AnyCodable(["source_day": AnyCodable(day), "date": AnyCodable(date)])
+            })]
+        if let expectedArtifactId { body["expected_artifact_id"] = AnyCodable(expectedArtifactId) }
+        return body
+    }
+}
+
+extension DatedDinnerCalendar {
+    static func project(owner: Int, timezone: String, snapshots: [MealWeekSnapshot]) -> Self {
+        let valid = snapshots.filter(\.hasValidDates)
+        let dates = Set(valid.flatMap { snapshot in
+            (0..<7).compactMap { MealWeekCalendar.adding($0, to: snapshot.startsOn) }
+        })
+        let entries: [DatedDinnerEntry] = dates.sorted().compactMap { date in
+            let covering = valid.filter { snapshot in
+                date >= snapshot.startsOn && date <= (MealWeekCalendar.adding(6, to: snapshot.startsOn) ?? "")
+            }.max { first, second in
+                if first.startsOn != second.startsOn { return first.startsOn < second.startsOn }
+                if first.revision != second.revision { return first.revision < second.revision }
+                return first.artifact.id < second.artifact.id
+            }
+            guard let snapshot = covering, let meal = snapshot.meal(on: date) else { return nil }
+            return DatedDinnerEntry(date: date, title: meal.title, servings: meal.servings, artifactId: snapshot.artifact.id)
+        }
+        return Self(ownerId: owner, timezone: timezone, entries: entries)
+    }
+}

@@ -1,22 +1,24 @@
 """Grocery session API endpoints."""
-from typing import Optional, List
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from gateway.auth.dependencies import get_current_user
-from gateway.store.grocery_sessions import (
-    create_grocery_session,
-    get_session,
-    get_active_session,
-    check_item,
-    skip_item,
-    complete_session,
-    abandon_session,
-    get_shopping_stats,
-)
 from gateway.services import analytics
 from gateway.services.meal_plans import StructuredMealPlan, saved_plan_shopping_items
 from gateway.store.artifacts import get_artifact
+from gateway.store.grocery_sessions import (
+    ActiveSessionExists,
+    abandon_session,
+    check_item,
+    complete_session,
+    create_grocery_session,
+    get_active_session,
+    get_session,
+    get_shopping_stats,
+    skip_item,
+)
 from gateway.store.profile import get_or_create_profile
 
 router = APIRouter(prefix="/grocery-sessions", tags=["grocery"])
@@ -27,7 +29,7 @@ router = APIRouter(prefix="/grocery-sessions", tags=["grocery"])
 class GroceryItem(BaseModel):
     name: str
     aisle: Optional[str] = "Other"
-    quantity: Optional[float] = Field(1, gt=0, allow_inf_nan=False)
+    quantity: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     unit: Optional[str] = ""
 
 
@@ -91,13 +93,15 @@ async def start_session(
             "active_session": active,
         }
 
-    session_id = create_grocery_session(
-        user_id=user_id,
-        items=items,
-        artifact_id=req.artifact_id,
-        auto_add_to_pantry=req.auto_add_to_pantry,
-        store_name=req.store_name,
-    )
+    try:
+        session_id = create_grocery_session(
+            user_id=user_id, items=items, artifact_id=req.artifact_id,
+            auto_add_to_pantry=req.auto_add_to_pantry, store_name=req.store_name,
+        )
+    except ActiveSessionExists as exc:
+        return {"error": "active_session_exists",
+                "message": "You have an active shopping session. Complete or abandon it first.",
+                "active_session": get_session(exc.session_id, user_id)}
 
     if session_id is None:
         raise HTTPException(status_code=500, detail="Failed to create session")
@@ -192,16 +196,18 @@ async def complete_grocery_session(
 
     If auto_add_to_pantry is enabled, checked items are added to pantry.
     """
-    result = complete_session(
-        session_id=session_id,
-        user_id=user_id,
-        notes=req.notes if req else None,
-    )
+    try:
+        result = complete_session(
+            session_id=session_id, user_id=user_id, notes=req.notes if req else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
 
     analytics.capture(user_id, "grocery_session_completed", {
+        "session_id": session_id,
         "items_checked": result.get("items_checked"),
         "items_total": result.get("items_total"),
     })

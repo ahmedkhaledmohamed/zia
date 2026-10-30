@@ -85,11 +85,14 @@ def workflow(monkeypatch):
     monkeypatch.setattr(grocery_sessions, "get_active_session", lambda uid: sessions.get(20))
     monkeypatch.setattr(grocery_sessions, "create_grocery_session", create_session)
     monkeypatch.setattr(grocery_sessions, "get_session", lambda sid, uid: sessions[sid])
-    monkeypatch.setattr(shopping_store, "get_session", lambda sid, uid: sessions[sid])
+    monkeypatch.setattr(shopping_store, "_locked_session", lambda cur, sid, ids: sessions[sid])
     monkeypatch.setattr(shopping_store, "get_connection", MagicMock())
     monkeypatch.setattr(shopping_store, "get_household_user_ids", lambda uid: [uid])
-    monkeypatch.setattr(shopping_store, "get_or_create_profile", lambda uid: profile)
-    monkeypatch.setattr(shopping_store, "update_profile", MagicMock())
+    def update_pantry(cur, uid, items):
+        profile["pantry"], added = shopping_store._merge_pantry(profile["pantry"], items)
+        return added
+
+    monkeypatch.setattr(shopping_store, "_update_pantry", update_pantry)
     app = FastAPI()
     for router in [assist.router, artifacts.router, grocery_sessions.router]:
         app.include_router(router, prefix="/v1")
@@ -130,13 +133,18 @@ def test_generation_save_reload_shop_and_inventory_preserve_the_plan(workflow):
     assert session.json()["items"][0]["quantity"] == 0.75
     assert session.json()["items"][-1]["quantity"] is None
     assert client.post("/v1/grocery-sessions/start", json={"artifact_id": 12, "items": items}).json()["id"] == 20
-    for item in items:
+    for index, item in enumerate(items):
         result = client.post("/v1/grocery-sessions/20/check", json={
             "item_name": item["name"], "unit": item["unit"], "checked": True,
         })
         assert result.status_code == 200
+        if index == 0:
+            progress = json.loads((Path(__file__).resolve().parents[3] / "contracts/fixtures/grocery_progress_contract.json").read_text())
+            assert result.json() == progress
     completed = client.post("/v1/grocery-sessions/20/complete", json={})
     assert completed.status_code == 200
+    completion = json.loads((Path(__file__).resolve().parents[3] / "contracts/fixtures/grocery_completion_contract.json").read_text())
+    assert completed.json() == completion
     assert profile["pantry"]["items"] == [
         {"name": "rice", "quantity": 1.0, "unit": "cup"},
         {"name": "beans", "quantity": 1.5, "unit": "can"},
@@ -171,10 +179,33 @@ def test_saved_plan_rechecks_changed_allergies_before_start_or_resume(workflow):
     body = {"artifact_id": artifact_id, "items": []}
     profile["preferences"] = {"diet": {"allergies": ["beans"]}}
     assert client.post("/v1/grocery-sessions/start", json=body).status_code == 400
+
     profile["preferences"] = {}
     assert client.post("/v1/grocery-sessions/start", json=body).status_code == 200
     profile["preferences"] = {"diet": {"allergies": ["beans"]}}
     assert client.post("/v1/grocery-sessions/start", json=body).status_code == 400
+
+
+def test_saved_plan_rechecks_legacy_android_exclusions(workflow):
+    client, profile, _ = workflow
+    artifact_id = save_plan(client)
+    profile["preferences"] = {"allergies": ["beans"]}
+    assert client.post("/v1/grocery-sessions/start", json={
+        "artifact_id": artifact_id, "items": [],
+    }).status_code == 400
+
+
+def test_invalid_context_returns_review_error_before_model_use(workflow, monkeypatch):
+    client, _, model = workflow
+
+    def invalid_context(**kwargs):
+        raise ValueError("Review your household exclusions before planning.")
+
+    monkeypatch.setattr(assist, "build_context", invalid_context)
+    response = client.post("/v1/assist/stream", json={"goal": "Dinner", "mode": "meals"})
+    assert response.status_code == 400
+    assert "exclusions" in response.json()["detail"]
+    model.assert_not_called()
 
 
 def test_saved_plan_items_come_from_meals_and_current_pantry(workflow):

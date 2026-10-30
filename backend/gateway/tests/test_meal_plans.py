@@ -153,6 +153,81 @@ def test_vegetarian_does_not_accept_chicken_broth_based_on_recipe_title():
     assert not recipe_is_allowed(recipe(ingredients=["2 cups chicken broth"]), profile)
 
 
+@pytest.mark.parametrize("style", ["vegetarian", "vegan", "pescatarian"])
+@pytest.mark.parametrize("ingredient", [
+    "2 hot dogs", "2 hot-dogs", "2 hotdogs", "2 frankfurters", "2 bratwursts",
+    "4 slices pepperoni", "2 slices salami", "1 cup chorizo", "2 sausages",
+])
+def test_processed_meat_cannot_become_an_actionable_meat_free_plan(style, ingredient):
+    profile = {"preferences": {"diet": {"diet_style": style}}}
+    candidate = recipe(ingredients=[ingredient])
+    assert not recipe_is_allowed(candidate, profile)
+    with pytest.raises(ValueError, match="exclusion"):
+        build_plan(selection(["rice"], 4), {"rice": candidate}, profile, 1, 4)
+
+
+@pytest.mark.parametrize("ingredient,short_name", [
+    ("2 vegan hot dogs", "hot dogs"), ("2 vegetarian frankfurters", "frankfurters"),
+    ("2 plant-based sausages", "sausages"), ("2 meat-free hotdogs", "hotdogs"),
+    ("2 meatless meatballs", "meatballs"), ("2 veggie burgers", "burgers"), ("2 hot dogs (vegan)", "hot dogs"),
+])
+def test_explicit_plant_product_can_be_referenced_by_shorter_name_in_the_method(ingredient, short_name):
+    candidate = recipe(ingredients=[ingredient, "2 hot dog buns"])
+    # Match the declared product, including a singular/plural change.
+    candidate.instructions = [f"Heat the {short_name} and serve in buns."]
+    profile = {"preferences": {"diet": {"diet_style": "vegan"}}}
+    assert recipe_is_allowed(candidate, profile)
+
+
+def test_declared_plant_hot_dog_is_not_confused_with_a_new_animal_ingredient():
+    candidate = recipe(ingredients=["1 vegan hot dog", "1 hot dog bun"])
+    candidate.instructions = ["Heat hot dogs and place in buns."]
+    profile = {"preferences": {"diet": {"diet_style": "vegetarian"}}}
+    assert recipe_is_allowed(candidate, profile)
+    candidate.instructions = ["Fry hot dogs in lard and serve in buns."]
+    assert not recipe_is_allowed(candidate, profile)
+
+
+@pytest.mark.parametrize("ingredients", [
+    ["2 hot dogs"], ["2 vegan buns and hot dogs"], ["2 vegan hot dogs", "2 beef hot dogs"],
+])
+def test_vegetarian_title_does_not_authorize_unqualified_or_mixed_ingredients(ingredients):
+    candidate = recipe(ingredients=ingredients)
+    candidate.title = "Vegetarian hot dogs"
+    profile = {"preferences": {"diet": {"diet_style": "vegetarian"}}}
+    assert not recipe_is_allowed(candidate, profile)
+
+
+@pytest.mark.parametrize("ingredient", ["2 non-vegan hot dogs", "2 not vegetarian sausages", "2 non meat-free hotdogs"])
+def test_negated_plant_label_does_not_authorize_processed_meat(ingredient):
+    profile = {"preferences": {"diet": {"diet_style": "vegetarian"}}}
+    assert not recipe_is_allowed(recipe(ingredients=[ingredient]), profile)
+
+
+@pytest.mark.parametrize("method", ["Serve with real hot dogs.", "Add regular hot dogs."])
+def test_method_cannot_replace_a_declared_plant_product_with_regular_meat(method):
+    candidate = recipe(ingredients=["2 vegan hot dogs"])
+    candidate.instructions = [method]
+    assert not recipe_is_allowed(candidate, {"preferences": {"diet": {"diet_style": "vegetarian"}}})
+
+
+@pytest.mark.parametrize("restriction", ["soy", "hot dogs"])
+def test_plant_label_never_clears_an_explicit_household_exclusion(restriction):
+    candidate = recipe(ingredients=["2 vegan hot dogs made with soy"])
+    profile = {"preferences": {"diet": {"diet_style": "vegan", "avoid_ingredients": [restriction]}}}
+    assert not recipe_is_allowed(candidate, profile)
+
+
+@pytest.mark.parametrize("style", ["vegetarian", "vegan", "pescatarian"])
+def test_actual_catalog_corn_dogs_are_removed_from_dietary_candidates(style):
+    from gateway.agents.meal_agent import _catalog, recipe_candidates
+
+    record = _catalog()["exp-corn-dogs"]
+    assert "1 lb hot dogs" in record["ingredients"]
+    profile = {"preferences": {"diet": {"diet_style": style}}}
+    assert recipe_candidates([{"meta": record}], profile, 4) == {}
+
+
 @pytest.mark.parametrize("ids,servings,expected_days,match", [
     (["invented"], 4, 1, "outside"),
     (["rice"], 4, 2, "number"),

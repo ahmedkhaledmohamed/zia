@@ -26,6 +26,10 @@ fun ProfileScreen(
     onHousehold: () -> Unit,
     onSavedPlans: () -> Unit,
     onUsage: () -> Unit,
+    onRoutines: () -> Unit,
+    onChores: () -> Unit,
+    onChat: () -> Unit,
+    onReview: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -51,7 +55,8 @@ fun ProfileScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Profile", style = DS.Typography.title) },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            title = { Text("Household", style = DS.Typography.title) },
             actions = {
                 IconButton(onClick = { viewModel.signOut() }) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Sign out")
@@ -99,6 +104,11 @@ fun ProfileScreen(
                         onClick = onHousehold
                     )
                 }
+
+                item { SettingsSection(icon = Icons.Default.Bedtime, title = "Bedtime routines", subtitle = "Create a routine", onClick = onRoutines) }
+                item { SettingsSection(icon = Icons.Default.Checklist, title = "Chores", subtitle = "Plan household tasks", onClick = onChores) }
+                item { SettingsSection(icon = Icons.Default.ChatBubble, title = "Ask Zia", subtitle = "Other family questions", onClick = onChat) }
+                item { SettingsSection(icon = Icons.Default.DateRange, title = "Weekly review", subtitle = "Review your family’s week", onClick = onReview) }
 
                 // Saved artifacts
                 item {

@@ -3,20 +3,23 @@
 Provides endpoints for saving and listing AI-generated artifacts
 such as meal plans and bedtime routines.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any
 from datetime import datetime
 from enum import Enum
+from typing import Any, Dict, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from gateway.auth.dependencies import get_current_user
-from gateway.store.artifacts import (
-    create_artifact,
-    list_artifacts,
-    get_artifact,
-    delete_artifact,
-)
 from gateway.services import analytics
+from gateway.store.artifacts import (
+    ArtifactRequestConflict,
+    create_artifact,
+    delete_artifact,
+    get_artifact,
+    list_artifacts,
+)
 
 router = APIRouter()
 
@@ -40,6 +43,7 @@ class ArtifactCreate(BaseModel):
     artifact_type: ArtifactType = Field(..., description="Type of artifact")
     title: str = Field(..., min_length=1, max_length=256, description="Human-readable title")
     payload: Dict[str, Any] = Field(..., description="Artifact data as JSON")
+    request_id: UUID | None = None
 
 
 class ArtifactOut(BaseModel):
@@ -68,12 +72,17 @@ def api_create_artifact(
     Returns:
         Created artifact with ID and timestamp
     """
-    artifact_id = create_artifact(
-        user_id=user_id,
-        artifact_type=artifact.artifact_type.value,
-        title=artifact.title,
-        payload=artifact.payload
-    )
+    try:
+        kwargs = {"request_id": str(artifact.request_id)} if artifact.request_id is not None else {}
+        artifact_id = create_artifact(
+            user_id=user_id,
+            artifact_type=artifact.artifact_type.value,
+            title=artifact.title,
+            payload=artifact.payload,
+            **kwargs,
+        )
+    except ArtifactRequestConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     if not artifact_id:
         raise HTTPException(status_code=500, detail="Failed to create artifact")
@@ -85,6 +94,7 @@ def api_create_artifact(
 
     analytics.capture(user_id, "artifact_saved", {
         "artifact_type": artifact.artifact_type.value,
+        "artifact_id": artifact_id,
     })
 
     return ArtifactOut(**created)
@@ -162,6 +172,8 @@ def api_delete_artifact(
     """
     # Fetch type before deletion for analytics
     existing = get_artifact(artifact_id, user_id)
+    if existing and "_zia_week" in existing["payload"]:
+        raise HTTPException(409, detail="Dated week revisions preserve saved dinners and shopping snapshots. They cannot be deleted here.")
     ok = delete_artifact(artifact_id=artifact_id, user_id=user_id)
     if not ok:
         raise HTTPException(

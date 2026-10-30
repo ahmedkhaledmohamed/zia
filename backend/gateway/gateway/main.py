@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi_limiter import FastAPILimiter
 
-from .routes import health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision, referral, internal
+from .routes import meal_weeks, health, assist, users, households, feedback, auth, metrics, rag, usage, memory, artifacts, briefing, routine_runs, grocery_sessions, grocery_delivery, conversations, suggestions, push, pages, account, data_export, weekly_review, subscription, household_sharing, well_known, app_info, knowledge, calendar, magic_link, vision, referral, internal
 from .admin import router as admin_router
 from .observability.otel import setup_tracing
 from .observability.logging import configure_logging, get_logger
@@ -153,6 +153,7 @@ app.include_router(feedback.router, prefix="/v1")
 app.include_router(rag.router, prefix="/v1")  # Step 12: RAG endpoints
 app.include_router(usage.router, prefix="/v1")  # Step 14: Usage tracking
 app.include_router(memory.router, prefix="/v1/memory")  # Step 17: Personalization & Memory
+app.include_router(meal_weeks.router, prefix="/v1")
 app.include_router(artifacts.router, prefix="/v1")  # Step 25: AI artifacts
 app.include_router(briefing.router, prefix="/v1")  # Daily briefing agent
 app.include_router(routine_runs.router, prefix="/v1")  # Step 42: Routine run tracking

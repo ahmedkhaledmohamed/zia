@@ -48,10 +48,6 @@ class NotificationScheduler @Inject constructor(
         scheduleDaily(REQUEST_MORNING_BRIEFING, hour, minute, CHANNEL_BRIEFING, "Good morning!", "Tap to see your daily briefing", "zia://home")
     }
 
-    fun scheduleDinnerReminder(hour: Int = 16, minute: Int = 30) {
-        scheduleDaily(REQUEST_DINNER_REMINDER, hour, minute, CHANNEL_MEALS, "Time to prep dinner!", "Check today's meal plan", "zia://meals")
-    }
-
     fun scheduleBedtimeReminder(hour: Int = 19, minute: Int = 30) {
         scheduleDaily(REQUEST_BEDTIME_REMINDER, hour, minute, CHANNEL_ROUTINES, "Bedtime soon", "Start your bedtime routine", "zia://routines")
     }
@@ -134,6 +130,7 @@ class NotificationScheduler @Inject constructor(
 class NotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val channel = intent.getStringExtra(NotificationScheduler.EXTRA_CHANNEL) ?: return
+        if (channel == NotificationScheduler.CHANNEL_MEALS) return // Retired repeating dinner alarm.
         val title = intent.getStringExtra(NotificationScheduler.EXTRA_TITLE) ?: return
         val body = intent.getStringExtra(NotificationScheduler.EXTRA_BODY) ?: ""
         val deepLink = intent.getStringExtra(NotificationScheduler.EXTRA_DEEP_LINK)
