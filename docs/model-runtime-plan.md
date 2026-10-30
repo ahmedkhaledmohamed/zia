@@ -1,6 +1,6 @@
 # Zia open-weight model migration plan
 
-Status: implementation approved for source preparation and offline verification; paid evaluations and publication remain separately gated. Source baseline: `a57bae2e8201531ce76c567708c97e060f9278ca`, inspected 30 October 2026.
+Status: implementation and US$5 total synthetic evaluations approved. The initial memory policy and routing safeguards are merged through PRs #196 and #197. Publication and rollout of subsequent batches remain separately gated. Current source baseline: `4a97988d0d0ad31483f2388f7cdc7100ccd6cc9b`, inspected 30 October 2026; the inventory below records the original audit baseline.
 
 ## Outcome and scope
 
@@ -122,3 +122,10 @@ The first candidate introduces policies for meal selection and memory extraction
 The maintained memory integration check is discovered by the existing PostgreSQL CI job. The local test ran against a task-owned temporary database and removed it afterward. No live model call or production mutation has been performed. The policy/memory batch is deployed through PR #196. Live model-quality and correction/retraction acceptance gates remain unresolved; deployment does not establish that the full migration is complete.
 
 Routing safeguards are the next prepared batch: account/context/model/token-limit cache isolation, zero inference usage on cache hits, explicit failures instead of stub text, no implicit basic-router cross-provider fallback, and removal of prompt/provider-error bodies from relevant logs. Embedding-space compatibility and the remaining specialized model policies are still separate work.
+
+
+### Memory consent follow-up
+
+The migration audit found that learned-fact extraction and prompt injection did not consistently honor the existing AI-memory opt-out. The prepared repair checks current persisted consent before extraction and learned-fact prompt reads; a missing profile, missing opt-in or failed consent lookup does not enable those operations. Context building stops before legacy, cross-domain or feedback reads when opt-in cannot be verified. Automatic fact writes additionally lock and recheck the profile row in the insertion transaction, so a completed opt-out during inference prevents the later memory write. Viewing and deleting existing facts remain available to their owner after opting out.
+
+The consent candidate passes 776 unit/HTTP checks and 36 maintained PostgreSQL integration checks, including revocation during model inference, a write racing a pending opt-out, missing-profile rejection and owner-only deletion while opted out. Provider responses were synthetic, the database was disposable and no production household was modified. No model, schema or native-client contract changes are included. This repair does not resolve natural-language corrections, contradictory legacy facts or the remaining workflow model migrations. The separate extraction-quality PR #198 remains a draft; its measured quality results and full memory acceptance gates must still be reviewed.
