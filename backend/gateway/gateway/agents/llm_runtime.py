@@ -53,6 +53,8 @@ def call_llm_chat(
     frequency_penalty: float = 0.0,
     presence_penalty: float = 0.0,
     response_schema: dict | None = None,
+    schema_name: str = "meal_selection",
+    timeout_seconds: float = 30.0,
 ) -> Dict[str, Any]:
     """
     Call an LLM (OpenAI or Anthropic) with a list of messages.
@@ -97,6 +99,8 @@ def call_llm_chat(
             base_url="https://api.together.xyz/v1",
             api_key_env="TOGETHER_API_KEY",
             response_schema=response_schema,
+            schema_name=schema_name,
+            timeout_seconds=timeout_seconds,
         )
     else:
         raise ValueError(f"Unknown model provider: {model}")
@@ -112,6 +116,8 @@ def _call_openai_chat(
     base_url: str = "https://api.openai.com/v1",
     api_key_env: str = "OPENAI_API_KEY",
     response_schema: dict | None = None,
+    schema_name: str = "meal_selection",
+    timeout_seconds: float = 30.0,
 ) -> Dict[str, Any]:
     """Call OpenAI-compatible Chat Completion API (works with Together, Groq, etc.)."""
     api_key = os.getenv(api_key_env)
@@ -134,12 +140,12 @@ def _call_openai_chat(
     if response_schema is not None:
         payload["response_format"] = {
             "type": "json_schema",
-            "json_schema": {"name": "meal_selection", "schema": response_schema},
+            "json_schema": {"name": schema_name, "schema": response_schema},
         }
         if api_key_env == "TOGETHER_API_KEY" and model == "Qwen/Qwen3.5-9B":
             payload["reasoning"] = {"enabled": False}
 
-    with httpx.Client(timeout=30.0) as client:
+    with httpx.Client(timeout=timeout_seconds) as client:
         resp = client.post(url, headers=headers, json=payload)
         _raise_provider_error(resp, model, "together" if api_key_env == "TOGETHER_API_KEY" else "openai")
         data = resp.json()

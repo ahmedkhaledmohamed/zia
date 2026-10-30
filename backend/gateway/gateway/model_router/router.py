@@ -40,9 +40,9 @@ TOKEN_TO_CENT = 0.00005  # coarse estimate; refine later
 
 class ModelRouter:
     def __init__(self):
-        self.openai = OpenAIClient(api_key=os.getenv("OPENAI_API_KEY"))
-        self.anthropic = AnthropicClient(api_key=os.getenv("ANTHROPIC_API_KEY"))
-        self.oss = OSSClient(api_key=os.getenv("HF_API_TOKEN") or os.getenv("TOGETHER_API_KEY"))
+        self._openai = None
+        self._anthropic = None
+        self._oss = None
         self._groq: Optional[GroqClient] = None  # lazy-init to avoid error when key missing
         self.model_planning = os.getenv("MODEL_PLANNING", "groq/llama-3.3-70b-versatile")
         self.model_synthesis = os.getenv("MODEL_SYNTHESIS", "groq/llama-3.3-70b-versatile")
@@ -53,6 +53,24 @@ class ModelRouter:
         self.output_tokens = 0
         self.total_tokens = 0
         self.models_used = {}  # {provider/model: count}
+
+    @property
+    def openai(self):
+        if self._openai is None:
+            self._openai = OpenAIClient(api_key=os.getenv("OPENAI_API_KEY"))
+        return self._openai
+
+    @property
+    def anthropic(self):
+        if self._anthropic is None:
+            self._anthropic = AnthropicClient(api_key=os.getenv("ANTHROPIC_API_KEY"))
+        return self._anthropic
+
+    @property
+    def oss(self):
+        if self._oss is None:
+            self._oss = OSSClient(api_key=os.getenv("HF_API_TOKEN") or os.getenv("TOGETHER_API_KEY"))
+        return self._oss
 
     @property
     def groq(self) -> GroqClient:
