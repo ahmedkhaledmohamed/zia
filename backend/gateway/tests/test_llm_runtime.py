@@ -4,17 +4,19 @@ Tests for gateway.agents.llm_runtime module.
 Validates LLM call dispatching (OpenAI vs Anthropic), run_planner,
 run_synthesis, and embed_and_retrieve wrapper functions.
 """
-import pytest
 import json
-from unittest.mock import patch, MagicMock, AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+import pytest
 
 from gateway.agents.llm_runtime import (
+    ProviderRequestError,
     call_llm_chat,
+    embed_and_retrieve,
     run_planner,
     run_synthesis,
-    embed_and_retrieve,
 )
-
 
 MOCK_OPENAI_RESPONSE = {
     "choices": [{"message": {"content": "Test OpenAI response"}}],
@@ -81,6 +83,40 @@ class TestCallLlmChat:
         """Unknown model provider should raise ValueError."""
         with pytest.raises(ValueError, match="Unknown model provider"):
             call_llm_chat("unsupported/test-model", SAMPLE_MESSAGES)
+
+    @pytest.mark.parametrize("status,detail,reason", [
+        (400, "Model does not exist", "model_unavailable"),
+        (400, "Input exceeds maximum context length", "context_length_exceeded"),
+        (400, "Unsupported parameter temperature", "unsupported_parameter"),
+        (402, "Insufficient credit balance", "insufficient_credit"),
+        (500, "Internal server error", "request_rejected"),
+    ])
+    def test_provider_failure_logs_only_safe_diagnostic(self, status, detail, reason, caplog):
+        response = httpx.Response(status, json={"error": {
+            "message": detail + "; private household prompt; secret-key",
+        }}, request=httpx.Request("POST", "https://api.together.xyz/v1/chat/completions"))
+        with patch("gateway.agents.llm_runtime.httpx.Client") as client, \
+             patch.dict("os.environ", {"TOGETHER_API_KEY": "secret-key"}):
+            client.return_value.__enter__.return_value.post.return_value = response
+            with pytest.raises(ProviderRequestError) as error:
+                call_llm_chat("together/test/model", SAMPLE_MESSAGES)
+
+        diagnostic = json.loads(caplog.records[-1].message)
+        assert diagnostic == {"event": "llm_request_rejected", "provider": "together",
+                              "model": "test/model", "status_code": status, "reason": reason}
+        assert "secret-key" not in caplog.text + str(error.value)
+        assert "private household prompt" not in caplog.text + str(error.value)
+
+    def test_together_success_uses_configured_model_and_preserves_response(self):
+        response = httpx.Response(200, json=MOCK_OPENAI_RESPONSE,
+                                  request=httpx.Request("POST", "https://api.together.xyz/v1/chat/completions"))
+        with patch("gateway.agents.llm_runtime.httpx.Client") as client, \
+             patch.dict("os.environ", {"TOGETHER_API_KEY": "test-key"}):
+            post = client.return_value.__enter__.return_value.post
+            post.return_value = response
+            result = call_llm_chat("together/test/model", SAMPLE_MESSAGES)
+        assert result["text"] == "Test OpenAI response"
+        assert post.call_args.kwargs["json"]["model"] == "test/model"
 
 
 class TestRunPlanner:

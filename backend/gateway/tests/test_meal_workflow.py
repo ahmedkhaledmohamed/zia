@@ -208,6 +208,35 @@ def test_invalid_context_returns_review_error_before_model_use(workflow, monkeyp
     model.assert_not_called()
 
 
+@pytest.mark.parametrize("empty_stream", [False, True])
+def test_failed_generation_does_not_record_success_or_charge(workflow, monkeypatch, empty_stream):
+    from gateway.agents.llm_runtime import ProviderRequestError
+
+    client, _, model = workflow
+    model.side_effect = ProviderRequestError("Generation is temporarily unavailable. Please try again later.")
+    if empty_stream:
+        async def no_result(**kwargs):
+            if False:
+                yield ("", None)
+        orchestrator = MagicMock()
+        orchestrator.run_streaming = no_result
+        monkeypatch.setattr(assist, "ParentingOrchestrator", lambda db: orchestrator)
+    database = MagicMock()
+    analytics = MagicMock()
+    monkeypatch.setattr(assist, "SessionLocal", database)
+    monkeypatch.setattr(assist.analytics, "capture", analytics)
+    response = client.post("/v1/assist/stream", json={
+        "goal": "Plan 1 dinner", "mode": "meals", "plan_duration": 1, "servings": 6,
+    })
+    stream = list(events(response.text))
+    assert [e["event"] for e in stream] == ["context", "error"]
+    database.assert_not_called()
+    assist._incr_cost.assert_not_called()
+    assist.kg_extract_and_store.assert_not_called()
+    assert not any(call.args[1] == "ai_request_completed" for call in analytics.call_args_list)
+    assert not any(call.kwargs.get("role") == "assistant" for call in assist.add_message.call_args_list)
+
+
 def test_saved_plan_items_come_from_meals_and_current_pantry(workflow):
     client, profile, _ = workflow
     artifact_id = save_plan(client)
