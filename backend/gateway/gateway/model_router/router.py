@@ -31,11 +31,6 @@ class GenerateParams(BaseModel):
     model_hint: Optional[str] = None
     budget_cents: int = 5
 
-FALLBACKS = {
-    "planning": ["groq/llama-3.3-70b-versatile", "oss/meta-llama/Llama-3.2-3B-Instruct"],
-    "synthesis": ["groq/llama-3.3-70b-versatile", "oss/meta-llama/Llama-3.2-3B-Instruct"],
-}
-
 TOKEN_TO_CENT = 0.00005  # coarse estimate; refine later
 
 class ModelRouter:
@@ -105,7 +100,7 @@ class ModelRouter:
                 elif provider.startswith("oss"):
                     result = await self.oss.generate(model, params.system, params.prompt, min(params.max_tokens,self.token_limit), params.temperature)
                 else:
-                    result = {"provider":"stub","model":"stub-0","output_text":"(stubbed provider)"}
+                    raise ValueError("Unsupported model provider")
 
                 # Extract token usage from result if available
                 usage = result.get("usage", {})
@@ -168,7 +163,7 @@ class ModelRouter:
                     "phase": phase,
                     "error_type": error_type,
                 })
-                sentry_sdk.capture_exception(e)
+                sentry_sdk.capture_message("llm_generate_error", level="error")
             except Exception:
                 pass
 
@@ -178,31 +173,20 @@ class ModelRouter:
                 model=model,
                 phase=phase,
                 error_type=error_type,
-                error_message=str(e),
             )
-            raise
+            raise RuntimeError("Configured model request failed") from None
 
     async def generate(self, params: GenerateParams, phase: Literal["planning","synthesis"]="planning",
                        allowed_models: Optional[list[str]] = None) -> dict[str, Any]:
-        # pick primary then fallbacks, respecting allowed_models
-        chain = [params.model_hint or (self.model_planning if phase=="planning" else self.model_synthesis)] + FALLBACKS[phase]
-        seen = []
-        for spec in chain:
-            if spec in seen: continue
-            seen.append(spec)
-            if allowed_models and spec not in allowed_models: continue
-            provider, model = self._parse(spec)
-            try:
-                # naive token estimate: len(prompt)/4 + max_tokens
-                approx_tokens = len(params.prompt) // 4 + params.max_tokens
-                if not self._cost_ok(approx_tokens, params.budget_cents):
-                    continue
-                return await self._gen_once(provider, model, params, phase=phase)
-            except Exception as e:
-                # try next
-                continue
-        # last resort
-        return {"provider":"stub","model":"stub-0","output_text":"(fell back to stub after failures or budget cap)"}
+        # A failed request must not change its provider or data destination.
+        spec = params.model_hint or (self.model_planning if phase == "planning" else self.model_synthesis)
+        if allowed_models is not None and spec not in allowed_models:
+            raise ValueError("Configured model is not allowed for this request")
+        approx_tokens = len(params.prompt) // 4 + params.max_tokens
+        if not self._cost_ok(approx_tokens, params.budget_cents):
+            raise ValueError("Configured model request exceeds its budget")
+        provider, model = self._parse(spec)
+        return await self._gen_once(provider, model, params, phase=phase)
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         model = os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-large")

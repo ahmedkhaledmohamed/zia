@@ -4,19 +4,20 @@ Tests for gateway.agents.routing module.
 Validates model selection (choose_model), run_planner_routed,
 run_synthesis_routed, cache key generation, and cache behavior.
 """
-import os
 import json
-import pytest
-from unittest.mock import patch, MagicMock
+import os
+from unittest.mock import MagicMock, patch
 
+import pytest
+
+from gateway.agents import routing
 from gateway.agents.routing import (
+    _cache_key,
+    _should_cache,
     choose_model,
     run_planner_routed,
     run_synthesis_routed,
-    _cache_key,
-    _should_cache,
 )
-
 
 MOCK_LLM_RESULT = {
     "text": '{"query": "quick family dinner"}',
@@ -202,14 +203,14 @@ class TestCacheHelpers:
 
     def test_cache_key_deterministic(self):
         """Same inputs produce the same cache key."""
-        k1 = _cache_key("planner", "meals", "plan dinner")
-        k2 = _cache_key("planner", "meals", "plan dinner")
+        k1 = _cache_key("planner", "meals", "plan dinner", user_id=1, system="context", model="model", max_tokens=200)
+        k2 = _cache_key("planner", "meals", "plan dinner", user_id=1, system="context", model="model", max_tokens=200)
         assert k1 == k2
 
     def test_cache_key_varies_by_step(self):
         """Different steps produce different cache keys."""
-        k1 = _cache_key("planner", "meals", "plan dinner")
-        k2 = _cache_key("synthesis", "meals", "plan dinner")
+        k1 = _cache_key("planner", "meals", "plan dinner", user_id=1, system="context", model="model", max_tokens=200)
+        k2 = _cache_key("synthesis", "meals", "plan dinner", user_id=1, system="context", model="model", max_tokens=200)
         assert k1 != k2
 
     def test_should_cache_disabled_by_default(self):
@@ -223,3 +224,77 @@ class TestCacheHelpers:
         with patch.dict(os.environ, {"CACHE_ENABLE": "true", "CACHE_MAX_PROMPT_CHARS": "50"}):
             assert _should_cache("x" * 51) is False
             assert _should_cache("x" * 49) is True
+
+
+@pytest.fixture
+def scoped_cache(monkeypatch):
+    values = {}
+    redis = MagicMock()
+    redis.get.side_effect = values.get
+    redis.setex.side_effect = lambda key, ttl, value: values.__setitem__(key, value)
+    monkeypatch.setattr(routing, "_redis", lambda: redis)
+    monkeypatch.setenv("CACHE_ENABLE", "true")
+    monkeypatch.setenv("ROUTING_CHEAP_MODEL", "together/model-a")
+    model = MagicMock(side_effect=lambda selected, system, prompt, **kwargs:
+        {"text": system, "usage": {"total_tokens": 20}, "cost_usd": .001})
+    monkeypatch.setattr(routing, "run_planner", model)
+    monkeypatch.setattr(routing, "run_synthesis", model)
+    return values, model
+
+
+@pytest.mark.parametrize("operation", [run_planner_routed, run_synthesis_routed])
+def test_cache_reuses_only_same_account_context_model_and_token_limit(scoped_cache, monkeypatch, operation):
+    _, model = scoped_cache
+    args = {"intent": "routines", "user_prompt": "Help us", "system": "Household one context",
+            "user_id": 1, "max_tokens": 200}
+    first = operation(**args)
+    repeated = operation(**args)
+    assert first["text"] == repeated["text"]
+    assert repeated["meta"]["cache_hit"] is True
+    assert repeated["usage"]["total_tokens"] == 0
+    assert repeated["cost_usd"] == 0
+    assert model.call_count == 1
+    operation(**{**args, "user_id": 2})
+    operation(**{**args, "system": "Changed household context"})
+    operation(**{**args, "max_tokens": 100})
+    monkeypatch.setenv("ROUTING_CHEAP_MODEL", "together/model-b")
+    operation(**args)
+    assert model.call_count == 5
+
+
+def test_wrong_owner_envelope_cannot_be_replayed_even_under_same_key(scoped_cache):
+    values, model = scoped_cache
+    args = {"intent": "routines", "user_prompt": "Help us", "system": "Context", "user_id": 1}
+    run_planner_routed(**args)
+    key = next(iter(values))
+    payload = json.loads(values[key]); payload["_cache_user_id"] = 2
+    payload["text"] = "Another account's private output"
+    values[key] = json.dumps(payload)
+    result = run_planner_routed(**args)
+    assert result["text"] == "Context"
+    assert result["meta"]["cache_hit"] is False
+    assert model.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_streaming_obeys_same_cache_ownership(scoped_cache, monkeypatch):
+    values, _ = scoped_cache
+    args = {"intent": "routines", "user_prompt": "Help us", "system": "Account one output",
+            "user_id": 1, "max_tokens": 800}
+    run_synthesis_routed(**args)
+    calls = []
+
+    async def stream(*args, **kwargs):
+        calls.append(args)
+        yield ("Account two output", None)
+        yield ("", {"input_tokens": 2, "output_tokens": 3, "total_tokens": 5})
+
+    from gateway.agents import llm_runtime
+    monkeypatch.setattr(llm_runtime, "stream_llm_chat", stream)
+    same = await routing.stream_synthesis_routed(**args)
+    assert same["text"] == "Account one output"
+    assert calls == []
+    other = await routing.stream_synthesis_routed(**{**args, "user_id": 2})
+    assert other["text"] == "Account two output"
+    assert len(calls) == 1
+    assert len(values) == 2

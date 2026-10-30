@@ -340,7 +340,8 @@ class EnhancedModelRouter(ModelRouter):
             except Exception as e:
                 last_error = e
                 logger.warning(
-                    f"Model {model_spec} failed for {agent_name}/{phase}: {str(e)}"
+                    "model_request_failed", model=model_spec, agent=agent_name,
+                    phase=phase, error_type=type(e).__name__,
                 )
 
                 # Update health on failure
@@ -367,25 +368,10 @@ class EnhancedModelRouter(ModelRouter):
 
         # All models failed
         logger.error(
-            f"All models failed for {agent_name}/{phase}. "
-            f"Chain: {model_chain}, Last error: {last_error}"
+            "model_chain_unavailable", agent=agent_name, phase=phase,
+            error_type=type(last_error).__name__ if last_error else "no_available_model",
         )
-
-        # Return stub response
-        return {
-            "provider": "stub",
-            "model": "stub-fallback",
-            "output_text": "(All models in chain failed. Please try again.)",
-            "_routing_metadata": {
-                "agent": agent_name,
-                "phase": phase,
-                "error": str(last_error) if last_error else "Unknown error",
-                "complexity": complexity.value,
-                "fallback_count": fallback_count,
-                "model_chain": model_chain,
-                "all_failed": True,
-            },
-        }
+        raise RuntimeError("Configured model chain is unavailable") from None
 
     async def generate(
         self,
