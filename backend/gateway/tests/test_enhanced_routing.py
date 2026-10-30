@@ -220,9 +220,14 @@ class TestEnhancedModelRouter:
         assert health.circuit_state == "closed"
 
     @pytest.mark.asyncio
-    async def test_fallback_chain(self):
-        """Test fallback chain execution."""
+    @pytest.mark.parametrize("model_chain", [
+        ["openai/gpt-4o-mini"],
+        ["openai/gpt-4o-mini", "anthropic/claude-3-5-sonnet-latest"],
+    ])
+    async def test_fallback_chain(self, model_chain):
+        """Only an explicitly configured alternative can recover a failure."""
         router = EnhancedModelRouter()
+        router.config.select_model_for_request = Mock(return_value=model_chain)
 
         # Track which models were tried
         tried_models = []
@@ -252,20 +257,19 @@ class TestEnhancedModelRouter:
             budget_cents=100,  # High budget to ensure multiple models in chain
         )
 
-        result = await router.generate_with_config(
-            agent_name="meal_planner",
-            phase="planning",
-            params=params,
-            profile={},
-        )
-
-        # If fallback worked, we should have success
-        if len(tried_models) > 1:
-            assert result["output_text"] == "Success from fallback"
-            assert result["_routing_metadata"]["fallback_count"] >= 1
+        if len(model_chain) == 1:
+            with pytest.raises(RuntimeError, match="Configured model chain is unavailable"):
+                await router.generate_with_config(
+                    agent_name="meal_planner", phase="planning", params=params, profile={},
+                )
+            assert tried_models == model_chain
         else:
-            # If only one model in chain and it failed, expect error message
-            assert "All models" in result.get("output_text", "") or len(tried_models) == 1
+            result = await router.generate_with_config(
+                agent_name="meal_planner", phase="planning", params=params, profile={},
+            )
+            assert tried_models == model_chain
+            assert result["output_text"] == "Success from fallback"
+            assert result["_routing_metadata"]["fallback_count"] == 1
 
     @pytest.mark.asyncio
     async def test_health_based_routing(self):

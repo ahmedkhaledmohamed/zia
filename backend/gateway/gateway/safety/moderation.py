@@ -48,7 +48,7 @@ def ensure_safe_prompt(prompt: str, age: int | None = None):
 
     # Medical content filter
     if MEDICAL_RE.search(prompt):
-        logger.warn("safety_block", reason="medical_content", prompt=prompt[:100])
+        logger.warn("safety_block", reason="medical_content")
         refusal_text = os.getenv(
             "SAFETY_MEDICAL_REFUSAL_TEXT",
             "I can't provide medical guidance. For health concerns, please consult a pediatrician."
