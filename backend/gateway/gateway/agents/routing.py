@@ -33,15 +33,18 @@ def _should_cache(prompt: str) -> bool:
     return len(prompt) <= max_chars
 
 
-def _cache_key(step: Step, intent: str, prompt: str) -> str:
-    """Generate cache key from step, intent, and prompt (shared across users)."""
-    h = hashlib.sha256()
-    h.update(prompt.encode("utf-8"))
-    return f"cache:{step}:{intent}:{h.hexdigest()}"
+def _cache_key(step: Step, intent: str, prompt: str, *, user_id: int,
+               system: str, model: str, max_tokens: int) -> str:
+    """Scope cached output to its account, context and generation policy."""
+    context = json.dumps({"prompt": prompt, "system": system, "model": model,
+                          "max_tokens": max_tokens}, sort_keys=True, ensure_ascii=False)
+    digest = hashlib.sha256(context.encode("utf-8")).hexdigest()
+    return f"cache:v2:{user_id}:{step}:{intent}:{digest}"
 
 
-def _cache_get(step: Step, intent: str, prompt: str, user_id: int) -> Optional[Dict[str, Any]]:
-    """Retrieve cached result if available and from a different user.
+def _cache_get(step: Step, intent: str, prompt: str, user_id: int, *,
+               system: str, model: str, max_tokens: int) -> Optional[Dict[str, Any]]:
+    """Retrieve cached output only for its owning account and exact context.
 
     Args:
         step: Planning or synthesis step
@@ -50,28 +53,32 @@ def _cache_get(step: Step, intent: str, prompt: str, user_id: int) -> Optional[D
         user_id: Current user ID
 
     Returns:
-        Cached result if found and created by a different user, None otherwise
+        Cached result for this account/context, None otherwise
     """
-    if not _should_cache(prompt):
+    if type(user_id) is not int or user_id <= 0 or not _should_cache(prompt):
         return None
     r = _redis()
     if not r:
         return None
-    key = _cache_key(step, intent, prompt)
+    key = _cache_key(step, intent, prompt, user_id=user_id, system=system,
+                     model=model, max_tokens=max_tokens)
     raw = r.get(key)
     if not raw:
         return None
     try:
         cached = json.loads(raw)
-        # Skip cache if same user generated it (force fresh results)
-        if cached.get("_cache_user_id") == user_id:
+        # Owner verification also rejects malformed or legacy cached output.
+        if (not isinstance(cached, dict) or cached.get("_cache_user_id") != user_id
+                or not isinstance(cached.get("text"), str)
+                or not isinstance(cached.get("meta", {}), dict)):
             return None
         return cached
     except Exception:
         return None
 
 
-def _cache_set(step: Step, intent: str, prompt: str, user_id: int, value: Dict[str, Any]) -> None:
+def _cache_set(step: Step, intent: str, prompt: str, user_id: int, value: Dict[str, Any], *,
+               system: str, model: str, max_tokens: int) -> None:
     """Store result in cache with TTL and user ID.
 
     Args:
@@ -81,12 +88,13 @@ def _cache_set(step: Step, intent: str, prompt: str, user_id: int, value: Dict[s
         user_id: Current user ID (to track who created this cache entry)
         value: Result to cache
     """
-    if not _should_cache(prompt):
+    if type(user_id) is not int or user_id <= 0 or not _should_cache(prompt):
         return
     r = _redis()
     if not r:
         return
-    key = _cache_key(step, intent, prompt)
+    key = _cache_key(step, intent, prompt, user_id=user_id, system=system,
+                     model=model, max_tokens=max_tokens)
     ttl = int(os.getenv("CACHE_TTL_S", "300"))
     try:
         # Store user_id with cached value to prevent same-user cache hits
@@ -137,13 +145,13 @@ def run_planner_routed(
     max_tokens: int = 600
 ) -> Dict[str, Any]:
     """
-    Run planner with model routing and cross-user caching.
+    Run planner with model routing and account-scoped caching.
 
     Args:
         intent: User intent (meal_planning, routines, generic)
         user_prompt: User message
         system: System prompt
-        user_id: Current user ID (cache shared across users, but not for same user)
+        user_id: Current user ID (cache scoped to this account)
         max_tokens: Max output tokens
 
     Returns:
@@ -158,20 +166,19 @@ def run_planner_routed(
             }
         }
     """
-    # 1. cache lookup (skip if same user generated the cache)
-    cached = _cache_get("planner", intent, user_prompt, user_id)
+    model = choose_model("planner", intent, user_prompt)
+    cached = _cache_get("planner", intent, user_prompt, user_id,
+                        system=system, model=model, max_tokens=max_tokens)
     if cached:
         # Remove internal cache metadata before returning
         cached.pop("_cache_user_id", None)
         # Honor cached text + usage; cost is zero for this request.
         cached["cost_usd"] = 0.0
+        cached["usage"] = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
         cached.setdefault("meta", {})
         cached["meta"]["cache_hit"] = True
         cached["meta"]["cache_step"] = "planner"
         return cached
-
-    # 2. model routing
-    model = choose_model("planner", intent, user_prompt)
 
     # 3. run LLM
     res = run_planner(model, system, user_prompt, max_tokens=max_tokens)
@@ -183,7 +190,8 @@ def run_planner_routed(
     })
 
     # 4. store in cache with user_id
-    _cache_set("planner", intent, user_prompt, user_id, res)
+    _cache_set("planner", intent, user_prompt, user_id, res,
+               system=system, model=model, max_tokens=max_tokens)
 
     return res
 
@@ -202,7 +210,7 @@ def run_synthesis_routed(
         intent: User intent (meal_planning, routines, generic)
         user_prompt: User message
         system: System prompt
-        user_id: Current user ID (cache shared across users, but not for same user)
+        user_id: Current user ID (cache scoped to this account)
         max_tokens: Max output tokens
 
     Returns:
@@ -217,17 +225,19 @@ def run_synthesis_routed(
             }
         }
     """
-    cached = _cache_get("synthesis", intent, user_prompt, user_id)
+    model = choose_model("synthesis", intent, user_prompt)
+    cached = _cache_get("synthesis", intent, user_prompt, user_id,
+                        system=system, model=model, max_tokens=max_tokens)
     if cached:
         # Remove internal cache metadata before returning
         cached.pop("_cache_user_id", None)
         cached["cost_usd"] = 0.0
+        cached["usage"] = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
         cached.setdefault("meta", {})
         cached["meta"]["cache_hit"] = True
         cached["meta"]["cache_step"] = "synthesis"
         return cached
 
-    model = choose_model("synthesis", intent, user_prompt)
     res = run_synthesis(model, system, user_prompt, max_tokens=max_tokens)
     res.setdefault("meta", {})
     res["meta"].update({
@@ -236,7 +246,8 @@ def run_synthesis_routed(
         "cache_step": "synthesis",
     })
 
-    _cache_set("synthesis", intent, user_prompt, user_id, res)
+    _cache_set("synthesis", intent, user_prompt, user_id, res,
+               system=system, model=model, max_tokens=max_tokens)
 
     return res
 
@@ -268,10 +279,13 @@ async def stream_synthesis_routed(
     from gateway.agents.llm_runtime import stream_llm_chat
 
     # Check cache first
-    cached = _cache_get("synthesis", intent, user_prompt, user_id)
+    model = choose_model("synthesis", intent, user_prompt)
+    cached = _cache_get("synthesis", intent, user_prompt, user_id,
+                        system=system, model=model, max_tokens=max_tokens)
     if cached:
         cached.pop("_cache_user_id", None)
         cached["cost_usd"] = 0.0
+        cached["usage"] = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
         cached.setdefault("meta", {})
         cached["meta"]["cache_hit"] = True
         cached["meta"]["cache_step"] = "synthesis"
@@ -284,7 +298,6 @@ async def stream_synthesis_routed(
                 await on_token(text[i:i+chunk_size])
         return cached
 
-    model = choose_model("synthesis", intent, user_prompt)
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": user_prompt},
@@ -314,6 +327,7 @@ async def stream_synthesis_routed(
     }
 
     # Cache the result
-    _cache_set("synthesis", intent, user_prompt, user_id, res)
+    _cache_set("synthesis", intent, user_prompt, user_id, res,
+               system=system, model=model, max_tokens=max_tokens)
 
     return res

@@ -1,6 +1,6 @@
 # Zia open-weight model migration plan
 
-Status: implementation and a US$5 total synthetic evaluation budget approved. The initial memory policy is merged in PR #196; subsequent publication and rollout remain separately gated. Current source baseline: `dec96f635fa9ab5df18505133a6d4d44b6578f84`, inspected 30 October 2026.
+Status: implementation and a US$5 total synthetic evaluation budget approved. The initial memory policy is merged in PR #196; subsequent publication and rollout remain separately gated. Current source baseline: `4a97988d0d0ad31483f2388f7cdc7100ccd6cc9b`, inspected 30 October 2026.
 
 ## Outcome and scope
 
@@ -117,7 +117,7 @@ Remaining runtime checks need deliberately scoped access or approval: effective 
 
 ## Implementation progress
 
-PR #196 merged the initial task policies, lazy provider clients and strict user-evidence memory extraction. Only memory consumes the new policy so far; the verified meal request is preserved. Automatic correction/retraction semantics and contradictory legacy memories still need design and isolated-store tests. Other agents, embedding compatibility and judges are not migrated. Routing/cache isolation and explicit failure changes are prepared separately and await publication approval.
+PR #196 merged the initial task policies, lazy provider clients and strict user-evidence memory extraction. Only memory consumes the new policy so far; the verified meal request is preserved. Automatic correction/retraction semantics and contradictory legacy memories still need design and isolated-store tests. Other agents, embedding compatibility and judges are not migrated. PR #197 merged and automatically deployed account/context/model/token-limit cache isolation, explicit failures instead of stub output, and sanitized routing diagnostics.
 
 The follow-up memory candidate shares the exact production request and validation helpers with a bounded evaluator, clarifies extraction of explicit preferences and schedules, rejects Arabic questions, and estimates known Together model costs using their actual catalog rates. Invalid batches produce no writes. The optional larger-model override is experimental; Qwen remains the default for both declared tasks. No production setting changes are part of this candidate.
 
@@ -142,6 +142,6 @@ PYTHONPATH=gateway python -m gateway.eval.memory_extraction --dry-run --corpus-v
 
 Paid runs require `--allow-paid`, an approved private ledger with current model-specific price verification, and a private key file. Neither belongs in the repository. Preserve cumulative reservations across runs. Candidate discovery is not a rollout approval.
 
-The follow-up source passes 767 unit/HTTP checks and the maintained 33 PostgreSQL integration checks against a disposable local database; lint introduces no findings relative to the baseline. The isolated memory boundary additionally verifies English/Arabic persistence, account isolation, deduplication, owner-only deletion and preservation of existing records on invalid output/provider failure. This does not test a full production schema migration. The full migration remains incomplete until correction/retraction and the other workload gates pass.
+The follow-up source passes 778 unit/HTTP checks after integration with PR #197 and the maintained 33 PostgreSQL integration checks against a disposable local database; lint introduces no findings relative to the baseline. The isolated memory boundary additionally verifies English/Arabic persistence, account isolation, deduplication, owner-only deletion and preservation of existing records on invalid output/provider failure. This does not test a full production schema migration. The full migration remains incomplete until correction/retraction and the other workload gates pass.
 
 Model references: [Qwen publisher model card](https://huggingface.co/Qwen/Qwen3.5-9B), [GPT-OSS open-weight license and capabilities](https://developers.openai.com/api/docs/models/gpt-oss-120b), [Together model catalog and pricing](https://docs.together.ai/docs/serverless/models), [Together reasoning controls](https://docs.together.ai/docs/inference/chat/reasoning).
