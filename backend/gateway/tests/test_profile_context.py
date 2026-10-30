@@ -105,3 +105,32 @@ def test_explicit_empty_canonical_children_does_not_revive_a_stale_alias():
     profile = {"household": {"adults": 2, "kids": [], "children": [{"age": 5}]}}
     assert normalize_profile(profile)["household"]["kids"] == []
     assert household_servings(profile["household"]) == 2
+
+
+@pytest.mark.parametrize("consent", [False, None, "true", 1])
+def test_unverified_consent_does_not_load_memory_or_legacy_context(monkeypatch, consent):
+    monkeypatch.setattr(builder, "get_or_create_profile", lambda _: {"consent_ai": consent})
+    readers = []
+    for name in ["query_memories", "get_graph_context", "build_cross_domain_context", "get_user_feedback_stats"]:
+        reader = MagicMock()
+        monkeypatch.setattr(builder, name, reader)
+        readers.append(reader)
+    db = MagicMock()
+    result = builder.build_context(db, 7, ["meals"], "Plan dinner")
+    assert result["profile"] == {}
+    assert result["memories"] == []
+    for reader in readers:
+        reader.assert_not_called()
+    db.query.assert_not_called()
+
+
+def test_profile_lookup_failure_cannot_reenable_legacy_personalization(monkeypatch):
+    monkeypatch.setattr(builder, "get_or_create_profile", MagicMock(side_effect=RuntimeError("unavailable")))
+    reader = MagicMock()
+    monkeypatch.setattr(builder, "get_graph_context", reader)
+    monkeypatch.setattr(builder, "get_time_context", lambda **kw: {})
+    db = MagicMock()
+    result = builder.build_context(db, 7)
+    assert result["memories"] == []
+    reader.assert_not_called()
+    db.query.assert_not_called()

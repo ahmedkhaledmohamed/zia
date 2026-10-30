@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from gateway.model_router.task_policy import structured_chat
-from gateway.store.profile import query_memories, upsert_memory
+from gateway.store.profile import ai_memory_allowed, query_memories, upsert_memory
 
 # Map extraction categories to memory kinds
 CATEGORY_TO_KIND = {
@@ -117,6 +117,8 @@ def extract_facts(
     if not user_message.strip() or len(user_message) > 4000:
         return []
     try:
+        if not ai_memory_allowed(user_id):
+            return []
         schema = FactBatch.model_json_schema()
         result = structured_chat(
             "memory_extraction",
@@ -176,6 +178,7 @@ def upsert_fact(user_id: int, fact: Dict[str, Any]) -> Optional[int]:
             key=full_key,
             value=value,
             ttl_days=ttl,
+            require_ai_consent=True,
         )
     except Exception:
         logger.warning("memory_operation_unavailable")
@@ -220,6 +223,8 @@ def get_graph_context(
     kg_kinds = list(CATEGORY_TO_KIND.values())
 
     try:
+        if not ai_memory_allowed(user_id):
+            return ""
         memories = query_memories(
             user_id=user_id,
             kinds=kg_kinds,

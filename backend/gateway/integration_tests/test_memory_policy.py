@@ -30,6 +30,7 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
         persistence.RetryPersistenceTests.setUp(self)
         with psycopg.connect(self.dsn, autocommit=True) as conn:
             conn.execute("ALTER TABLE user_memories ALTER COLUMN value TYPE JSONB USING value::jsonb")
+            conn.execute("ALTER TABLE user_profiles ADD COLUMN consent_ai BOOLEAN NOT NULL DEFAULT TRUE")
 
     def test_corpus_storage_isolation_deduplication_and_deletion(self):
         corpus = json.loads((Path(__file__).parents[1] /
@@ -68,3 +69,54 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
             self.assertEqual(len(profile.query_memories(1)), 12)
             self.assertTrue(profile.delete_memory(1, before[0]["id"]))
             self.assertEqual(len(profile.query_memories(1)), 11)
+
+
+    def test_opt_out_blocks_inference_and_context_but_preserves_owner_deletion(self):
+        fact = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        mid = kg.upsert_fact(1, fact)
+        self.assertIsInstance(mid, int)
+        with psycopg.connect(self.dsn, autocommit=True) as conn:
+            conn.execute("UPDATE user_profiles SET consent_ai=FALSE WHERE user_id=1")
+        with patch.object(kg, "structured_chat") as provider:
+            self.assertEqual(kg.extract_and_store(1, "Mira likes rice.", "", {"consent_ai": True}), 0)
+            provider.assert_not_called()
+        self.assertEqual(kg.get_graph_context(1), "")
+        self.assertEqual(len(kg.list_facts_for_user(1)), 1)
+        self.assertFalse(profile.delete_memory(3, mid))
+        self.assertTrue(profile.delete_memory(1, mid))
+        with psycopg.connect(self.dsn, autocommit=True) as conn:
+            conn.execute("UPDATE user_profiles SET consent_ai=TRUE WHERE user_id=1")
+        self.assertEqual(kg.get_graph_context(1), "")
+        self.assertTrue(profile.ai_memory_allowed(3))
+        self.assertFalse(profile.ai_memory_allowed(999))
+
+    def test_consent_revoked_during_inference_prevents_later_write(self):
+        fact = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        def revoke(*args):
+            with psycopg.connect(self.dsn, autocommit=True) as conn:
+                conn.execute("UPDATE user_profiles SET consent_ai=FALSE WHERE user_id=1")
+            return {"text": json.dumps({"facts": [fact]})}
+        with patch.object(kg, "structured_chat", side_effect=revoke) as provider:
+            self.assertEqual(kg.extract_and_store(1, "Mira likes rice.", ""), 0)
+            provider.assert_called_once()
+        self.assertEqual(profile.query_memories(1), [])
+
+    def test_guarded_write_serializes_with_pending_consent_revocation(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        started = Event()
+        def write():
+            started.set()
+            return profile.upsert_memory(1, "kg_preference", "kg/test", {"subject": "Mira"},
+                                         require_ai_consent=True)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with psycopg.connect(self.dsn) as conn, conn.transaction():
+                conn.execute("UPDATE user_profiles SET consent_ai=FALSE WHERE user_id=1")
+                future = executor.submit(write)
+                self.assertTrue(started.wait(timeout=5))
+            self.assertIsNone(future.result(timeout=5))
+        self.assertEqual(profile.query_memories(1), [])
+        self.assertIsNone(profile.upsert_memory(999, "kg_preference", "kg/test", {},
+                                               require_ai_consent=True))

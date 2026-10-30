@@ -104,17 +104,27 @@ def update_profile(user_id: int, patch: Dict[str, Any], *, expected_revision=Non
 
 # -------- Memories --------
 
+def ai_memory_allowed(user_id: int) -> bool:
+    """Check the current persisted opt-in without creating or loading a profile."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT consent_ai FROM user_profiles WHERE user_id=%s", (user_id,))
+        row = cur.fetchone()
+    return row is not None and row[0] is True
+
+
 def upsert_memory(
     user_id: int,
     kind: str,
     key: Optional[str],
     value: Dict[str, Any],
-    ttl_days: Optional[int] = None
-) -> int:
+    ttl_days: Optional[int] = None,
+    *, require_ai_consent: bool = False,
+) -> int | None:
     """Insert or update a memory.
 
     If key is provided, upserts based on (user_id, key).
     Otherwise, always inserts a new row.
+    Automatic AI writes lock and recheck consent in the write transaction.
     """
     ttl = ttl_days if ttl_days is not None else TTL_DAYS
     exp = (dt.datetime.utcnow() + dt.timedelta(days=ttl)) if ttl > 0 else None
@@ -128,7 +138,12 @@ def upsert_memory(
         # No encryption - store as JSONB
         enc = json.dumps(value)
 
-    with get_connection() as _conn, _conn.cursor() as cur:
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        if require_ai_consent:
+            cur.execute("SELECT consent_ai FROM user_profiles WHERE user_id=%s FOR SHARE", (user_id,))
+            consent = cur.fetchone()
+            if consent is None or consent[0] is not True:
+                return None
         if key:
             # Upsert by key
             cur.execute("""

@@ -18,6 +18,7 @@ def fact(**updates):
 def extraction(monkeypatch):
     provider = MagicMock(return_value={"text": json.dumps({"facts": [fact()]})})
     store = MagicMock(return_value=12)
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
     monkeypatch.setattr(kg, "structured_chat", provider)
     monkeypatch.setattr(kg, "upsert_memory", store)
     return provider, store
@@ -32,6 +33,7 @@ def test_explicit_fact_is_stored_for_requesting_user_with_evidence(extraction):
     assert store.call_args.kwargs["value"]["evidence"] == "Mira likes rice."
     assert store.call_args.kwargs["kind"] == "kg_preference"
     assert store.call_args.kwargs["ttl_days"] == 180
+    assert store.call_args.kwargs["require_ai_consent"] is True
 
 
 @pytest.mark.parametrize("message", [
@@ -104,3 +106,31 @@ def test_non_latin_facts_keep_distinct_stable_keys_and_can_be_stored(extraction)
     assert first != kg._make_key("سمير", "يحب", "الحليب")
     assert kg._make_key("Mira", "likes", "rice") == "mira_likes_rice"
     assert kg._make_key("Mira", "likes", "a" * 200) != kg._make_key("Mira", "likes", "a" * 199 + "b")
+
+
+@pytest.mark.parametrize("consent", [False, None, "true", 1])
+def test_current_opt_out_blocks_provider_call_even_with_stale_profile(extraction, monkeypatch, consent):
+    provider, store = extraction
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: consent is True)
+    assert kg.extract_and_store(7, "Mira likes rice.", "", {"consent_ai": True}) == 0
+    provider.assert_not_called()
+    store.assert_not_called()
+
+
+def test_unverifiable_consent_fails_closed_without_private_logs(extraction, monkeypatch, caplog):
+    provider, store = extraction
+    def unavailable(_):
+        raise RuntimeError("private household and secret-key")
+    monkeypatch.setattr(kg, "ai_memory_allowed", unavailable)
+    assert kg.extract_and_store(7, "Mira likes rice.", "") == 0
+    provider.assert_not_called()
+    store.assert_not_called()
+    assert "secret-key" not in caplog.text
+
+
+def test_opt_out_keeps_learned_facts_out_of_prompt_context(monkeypatch):
+    query = MagicMock()
+    monkeypatch.setattr(kg, "query_memories", query)
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: False)
+    assert kg.get_graph_context(7) == ""
+    query.assert_not_called()
