@@ -296,7 +296,7 @@ SUPPORT_HTML = f"""
 
             <div class="faq-item">
                 <p class="faq-question">Is my family's data private?</p>
-                <p class="faq-answer">Yes! We take privacy seriously. Your family profile and preferences are securely stored and never sold to third parties. We only use your data to personalize your experience. See our <a href="/privacy">Privacy Policy</a> for details.</p>
+                <p class="faq-answer">Yes! We take privacy seriously. Your family profile and preferences are securely stored and never sold to third parties. We use data to provide and operate the service, including personalization, shared household features, and diagnostics. See our <a href="/privacy">Privacy Policy</a> for details.</p>
             </div>
 
             <div class="faq-item">
@@ -321,7 +321,7 @@ SUPPORT_HTML = f"""
         </div>
 
         <footer>
-            <p>&copy; 2024 Zia. All rights reserved.</p>
+            <p>&copy; 2026 Zia. All rights reserved.</p>
             <p><a href="/privacy">Privacy Policy</a></p>
         </footer>
     </div>
@@ -349,7 +349,7 @@ PRIVACY_HTML = f"""
         </header>
 
         <div class="updated-date">
-            <strong>Last Updated:</strong> December 6, 2024
+            <strong>Last Updated:</strong> October 29, 2026
         </div>
 
         <div class="card">
@@ -365,9 +365,9 @@ PRIVACY_HTML = f"""
                 <h2>Information We Collect</h2>
 
                 <h3>Account Information</h3>
-                <p>When you sign in with Apple, we receive:</p>
+                <p>When you sign in with Apple or Google, we receive account information supplied by that service:</p>
                 <ul>
-                    <li>Your Apple ID identifier (a unique, anonymous ID)</li>
+                    <li>Your provider account identifier, used to recognize your account</li>
                     <li>Your name (if you choose to share it)</li>
                     <li>Your email address (if you choose to share it)</li>
                 </ul>
@@ -395,7 +395,7 @@ PRIVACY_HTML = f"""
                 <p>We automatically collect:</p>
                 <ul>
                     <li>App usage patterns and feature interactions</li>
-                    <li>Device information (iOS version, device type)</li>
+                    <li>Device information (operating system, app version, device type)</li>
                     <li>Crash reports and performance data</li>
                 </ul>
             </div>
@@ -407,7 +407,7 @@ PRIVACY_HTML = f"""
                 <p>We use your information to:</p>
                 <ul>
                     <li>Personalize AI-generated meal plans, routines, and chores</li>
-                    <li>Ensure food safety by avoiding allergens in meal suggestions</li>
+                    <li>Apply the dietary exclusions you provide to meal suggestions. Review ingredients and product labels before preparing food; suggestions do not guarantee allergy safety</li>
                     <li>Improve and optimize our AI recommendations</li>
                     <li>Send you relevant notifications and reminders</li>
                     <li>Provide customer support</li>
@@ -417,8 +417,9 @@ PRIVACY_HTML = f"""
                 <ul>
                     <li>Sell your personal data to third parties</li>
                     <li>Use your data for advertising purposes</li>
-                    <li>Share your family information with other users</li>
+                    <li>Make your family information public</li>
                 </ul>
+                <p>Members of a shared household can access shared plans, grocery trips, and other household content.</p>
             </div>
         </div>
 
@@ -427,19 +428,22 @@ PRIVACY_HTML = f"""
                 <h2>Third-Party Services</h2>
                 <p>We use the following third-party services to operate Zia:</p>
 
-                <h3>Apple Sign-In</h3>
-                <p>We use Apple's authentication service for secure sign-in. Apple's privacy policy applies to their handling of your Apple ID.</p>
+                <h3>Apple and Google Sign-In</h3>
+                <p>We use Apple and Google to verify sign-in. Their privacy policies apply to information they process during authentication.</p>
 
                 <h3>AI Services (Anthropic Claude & OpenAI)</h3>
                 <p>Your prompts and family context are sent to AI services to generate personalized content. These services:</p>
                 <ul>
-                    <li>Do not retain your data for training purposes</li>
+                    <li>Handle submitted information under their applicable service terms and privacy policies</li>
                     <li>Process data securely with encryption</li>
                     <li>Are bound by their respective privacy policies</li>
                 </ul>
 
-                <h3>Cloud Hosting (DigitalOcean)</h3>
-                <p>Our servers are hosted on DigitalOcean's secure cloud infrastructure in the United States, with industry-standard security measures.</p>
+                <h3>Usage Analytics and Error Monitoring</h3>
+                <p>When enabled, providers including PostHog and Sentry process diagnostic and interaction data to help operate and improve the service.</p>
+
+                <h3>Hosting and Database Services (Vercel and Neon)</h3>
+                <p>The API runs on Vercel, and application data is stored in Neon Postgres. These providers process data to operate the service. The current backend and database are configured in the United States.</p>
             </div>
         </div>
 
@@ -451,7 +455,6 @@ PRIVACY_HTML = f"""
                     <li>All data is transmitted using TLS encryption (HTTPS)</li>
                     <li>Data is stored in secure, encrypted databases</li>
                     <li>Access to user data is restricted to authorized personnel</li>
-                    <li>We regularly review and update our security practices</li>
                 </ul>
                 <p>While we strive to protect your information, no method of transmission over the internet is 100% secure. We cannot guarantee absolute security.</p>
             </div>
@@ -499,7 +502,7 @@ PRIVACY_HTML = f"""
         </div>
 
         <footer>
-            <p>&copy; 2024 Zia. All rights reserved.</p>
+            <p>&copy; 2026 Zia. All rights reserved.</p>
             <p><a href="/support">Support</a></p>
         </footer>
     </div>
