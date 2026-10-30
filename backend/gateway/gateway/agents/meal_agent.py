@@ -123,11 +123,21 @@ class MealPlannerAgent(BaseAgent):
             "recipes": [r.model_dump() for r in candidates.values()],
         }, ensure_ascii=False, default=str)
         model = choose_model("planner", "meal_planning", user)
+        # Production rejects this legacy model as unavailable. Migrate meal
+        # selection only; other agents retain their configured model routing.
+        if model == "together/meta-llama/Llama-3.3-70B-Instruct-Turbo":
+            model = "together/Qwen/Qwen3.5-9B"
+        options = {}
+        if model == "together/Qwen/Qwen3.5-9B":
+            schema = PlanSelection.model_json_schema()
+            system += " Follow this JSON schema: " + json.dumps(schema)
+            options["response_schema"] = schema
         # Avoid the legacy cross-user response cache and do not block the event loop.
         result = await asyncio.to_thread(
             call_llm_chat, model=model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             max_tokens=1200, temperature=0,
+            **options,
         )
         selected = PlanSelection.model_validate_json(result["text"])
         plan = build_plan(selected, candidates, profile, days, servings)

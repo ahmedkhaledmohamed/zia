@@ -118,6 +118,22 @@ class TestCallLlmChat:
         assert result["text"] == "Test OpenAI response"
         assert post.call_args.kwargs["json"]["model"] == "test/model"
 
+    def test_qwen_meal_request_enforces_schema_without_reasoning(self):
+        schema = {"type": "object", "properties": {"meals": {"type": "array"}}}
+        response = httpx.Response(200, json=MOCK_OPENAI_RESPONSE,
+                                  request=httpx.Request("POST", "https://api.together.xyz/v1/chat/completions"))
+        with patch("gateway.agents.llm_runtime.httpx.Client") as client, \
+             patch.dict("os.environ", {"TOGETHER_API_KEY": "test-key"}):
+            post = client.return_value.__enter__.return_value.post
+            post.return_value = response
+            call_llm_chat("together/Qwen/Qwen3.5-9B", SAMPLE_MESSAGES, response_schema=schema)
+        payload = post.call_args.kwargs["json"]
+        assert payload["model"] == "Qwen/Qwen3.5-9B"
+        assert payload["response_format"] == {
+            "type": "json_schema", "json_schema": {"name": "meal_selection", "schema": schema},
+        }
+        assert payload["reasoning"] == {"enabled": False}
+
 
 class TestRunPlanner:
     """Tests for run_planner helper."""

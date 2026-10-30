@@ -59,6 +59,26 @@ async def test_invalid_selection_emits_no_unvalidated_tokens(agent):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("configured", [
+    "together/meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    "together/Qwen/Qwen3.5-9B",
+    "openai/gpt-4o-mini",
+])
+async def test_unavailable_meal_model_migrates_to_structured_selection(agent, monkeypatch, configured):
+    planner, _, llm, module = agent
+    monkeypatch.setattr(module, "choose_model", lambda *args: configured)
+    result = await planner.run(1, "Plan 1 dinner", {}, {"plan_duration": 1, "servings": 6})
+    expected = "together/Qwen/Qwen3.5-9B" if configured.startswith("together/") else configured
+    assert llm.call_args.kwargs["model"] == expected
+    assert result["meta"]["planning_model"] == expected
+    assert result["meta"]["meal_plan"]["meals"][0]["recipe_id"] == "rice"
+    if expected.startswith("together/"):
+        assert llm.call_args.kwargs["response_schema"] == module.PlanSelection.model_json_schema()
+    else:
+        assert "response_schema" not in llm.call_args.kwargs
+
+
+@pytest.mark.asyncio
 async def test_excluded_recipe_never_reaches_model(agent):
     planner, retrieve, llm, _ = agent
     retrieve.return_value = [hit("cheese", ["2 cups cheddar"]), hit()]
