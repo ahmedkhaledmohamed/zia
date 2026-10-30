@@ -142,8 +142,14 @@ def _call_openai_chat(
             "type": "json_schema",
             "json_schema": {"name": schema_name, "schema": response_schema},
         }
-        if api_key_env == "TOGETHER_API_KEY" and model == "Qwen/Qwen3.5-9B":
-            payload["reasoning"] = {"enabled": False}
+        if api_key_env == "TOGETHER_API_KEY":
+            from gateway.model_router.task_policy import TEXT_MODELS
+            specification = TEXT_MODELS.get("together/" + model)
+            if specification is not None:
+                if specification.reasoning is not None:
+                    payload["reasoning"] = {"enabled": specification.reasoning}
+                if specification.reasoning_effort is not None:
+                    payload["reasoning_effort"] = specification.reasoning_effort
 
     with httpx.Client(timeout=timeout_seconds) as client:
         resp = client.post(url, headers=headers, json=payload)
@@ -159,6 +165,12 @@ def _call_openai_chat(
     # Rough cost estimation for gpt-4o-mini
     # $0.15 per 1M input tokens, $0.60 per 1M output tokens
     cost_usd = (input_tokens * 0.15 / 1_000_000) + (output_tokens * 0.60 / 1_000_000)
+    if api_key_env == "TOGETHER_API_KEY":
+        from gateway.model_router.task_policy import TEXT_MODELS
+        specification = TEXT_MODELS.get("together/" + model)
+        if specification is not None:
+            cost_usd = float((input_tokens * specification.input_usd_per_million
+                              + output_tokens * specification.output_usd_per_million) / 1_000_000)
 
     return {
         "text": text,

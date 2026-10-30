@@ -2,10 +2,31 @@
 
 import os
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Literal
 
 Task = Literal["meal_selection", "memory_extraction"]
 QWEN = "together/Qwen/Qwen3.5-9B"
+MEMORY_CANDIDATE = "together/openai/gpt-oss-120b"
+
+
+@dataclass(frozen=True)
+class TextModel:
+    context_tokens: int
+    input_usd_per_million: Decimal
+    output_usd_per_million: Decimal
+    reasoning: bool | None = False
+    reasoning_effort: str | None = None
+
+
+# Verified open-weight candidates; catalog prices must be rechecked before paid runs.
+# GPT-OSS is an explicit experimental override, not a recommended memory default.
+# https://developers.openai.com/api/docs/models/gpt-oss-120b
+# https://huggingface.co/Qwen/Qwen3.5-9B
+TEXT_MODELS = {
+    QWEN: TextModel(262144, Decimal("0.17"), Decimal("0.25")),
+    MEMORY_CANDIDATE: TextModel(131072, Decimal("0.15"), Decimal("0.60"), None, "low"),
+}
 
 
 @dataclass(frozen=True)
@@ -14,7 +35,7 @@ class TaskPolicy:
     model: str
     max_tokens: int
     timeout_seconds: float = 30.0
-    version: str = "1"
+    version: str = "2"
 
 
 def policy_for(task: Task) -> TaskPolicy:
@@ -28,8 +49,11 @@ def policy_for(task: Task) -> TaskPolicy:
     model = os.getenv(variable, QWEN).strip()
     # Extend deliberately after capability/quality checks, never by implicit
     # provider fallback or by inheriting an unrelated global model setting.
-    if model != QWEN:
+    allowed = TEXT_MODELS if task == "memory_extraction" else {QWEN}
+    if model not in allowed:
         raise ValueError(f"Unsupported model policy for {task}")
+    if task == "memory_extraction" and model == MEMORY_CANDIDATE:
+        max_tokens = 2000
     return TaskPolicy(task=task, model=model, max_tokens=max_tokens)
 
 

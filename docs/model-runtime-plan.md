@@ -1,6 +1,6 @@
 # Zia open-weight model migration plan
 
-Status: implementation approved for source preparation and offline verification; paid evaluations and publication remain separately gated. Source baseline: `a57bae2e8201531ce76c567708c97e060f9278ca`, inspected 30 October 2026.
+Status: implementation and a US$5 total synthetic evaluation budget approved. The initial memory policy is merged in PR #196; subsequent publication and rollout remain separately gated. Current source baseline: `dec96f635fa9ab5df18505133a6d4d44b6578f84`, inspected 30 October 2026.
 
 ## Outcome and scope
 
@@ -63,7 +63,7 @@ Use deterministic assertions and human-readable rubrics first. A model judging i
 
 Measure complete-request latency, time to useful output where streaming exists, timeout/error rate and cost per successful workflow. Compare candidates on the same synthetic cases. Proposed user-experience targets are a meal plan within 15 seconds and routine/general first useful output within 5 seconds under normal conditions; treat these as targets to validate, not promises or production percentiles inferred from a tiny sample. If a candidate misses quality or latency gates, keep the previous working policy or prepare a reviewed exception.
 
-Offline tests use mocked provider I/O and isolated persistence. Live synthetic evaluation requires explicit spend approval. Propose a maximum **US$5 total** for this migration's bounded candidate checks; keep a cost ledger and stop at the cap. This is a proposed spending limit, not authorization. Obtain approval before any live call, top-up or paid service. Unknown pricing or unavailable account credit stops a paid run rather than triggering another provider.
+Offline tests use mocked provider I/O and isolated persistence. Live synthetic evaluation requires explicit spend approval. Propose a maximum **US$5 total** for this migration's bounded candidate checks; keep a cost ledger and stop at the cap. Ahmed subsequently approved this US$5 total cap for synthetic evaluations. This excludes production writes, top-ups and new paid services. Unknown pricing or unavailable account credit stops a paid run rather than triggering another provider.
 
 ## Rollout, rollback and privacy
 
@@ -79,7 +79,7 @@ Review the actual provider organization's privacy/retention settings and model l
 
 The agent may autonomously complete authorized audits, source preparation, synthetic fixtures, offline tests, scoped refactoring and review packages after this implementation plan is approved. It must preserve existing exact-commit, PR merge and deployment rules. No standing approval for future commits/merges or paid calls is created by the goal.
 
-Current state: static entry-point inventory completed; implementation approved. First policy/memory candidate passes 754 unit/HTTP tests and 33 local PostgreSQL integration tests; all provider responses were synthetic. Live evaluations, runtime configuration inspection, correction semantics, index checks and rollout remain outstanding. Spend approval is pending. Maintain progress and restart instructions in the existing private task handoff; this document tracks the product plan without personal records.
+Current state: static entry-point inventory completed; initial policy/memory foundation merged in PR #196. Live synthetic memory comparisons are recorded below. Correction semantics, other task policies, index checks and rollout acceptance remain outstanding. Maintain restart instructions and private operational evidence in the existing task handoff.
 
 ## Static dependency inventory, 30 October 2026
 
@@ -117,6 +117,31 @@ Remaining runtime checks need deliberately scoped access or approval: effective 
 
 ## Implementation progress
 
-The first candidate introduces policies for meal selection and memory extraction; only memory consumes the new policy so far, preserving the verified meal request. Unreviewed model overrides fail explicitly. Provider clients initialize lazily. Memory uses a bounded schema with complete user-statement evidence and no assistant/profile facts. Invalid batches produce no writes and sanitized failure logs. A 24-case synthetic English/Arabic target corpus is prepared. These are implementation and offline-boundary results, not proof of model quality. Automatic correction/retraction semantics and contradictory legacy memories still need design and isolated-store tests before the memory migration is release-ready. Other agents, legacy routing/cache failures, embedding compatibility and judges are not migrated yet.
+PR #196 merged the initial task policies, lazy provider clients and strict user-evidence memory extraction. Only memory consumes the new policy so far; the verified meal request is preserved. Automatic correction/retraction semantics and contradictory legacy memories still need design and isolated-store tests. Other agents, embedding compatibility and judges are not migrated. Routing/cache isolation and explicit failure changes are prepared separately and await publication approval.
 
-The maintained memory integration check is discovered by the existing PostgreSQL CI job. The local test ran against a task-owned temporary database and removed it afterward. No live model call or production mutation has been performed. This candidate must remain a draft until live quality and correction/retraction acceptance gates are resolved.
+The follow-up memory candidate shares the exact production request and validation helpers with a bounded evaluator, clarifies extraction of explicit preferences and schedules, rejects Arabic questions, and estimates known Together model costs using their actual catalog rates. Invalid batches produce no writes. The optional larger-model override is experimental; Qwen remains the default for both declared tasks. No production setting changes are part of this candidate.
+
+### Synthetic memory evaluation, 30 October 2026
+
+| Request configuration | Cases passed | Median request time | Decision |
+| --- | --- | --- | --- |
+| Initial Qwen3.5 9B prompt | 22/24 | Not used for selection | Missed two explicit statements |
+| Revised Qwen prompt, calibration expansion | 35/36 | Not used for selection | Arabic preference omitted |
+| Frozen final prompt, Qwen3.5 9B | 46/48 | 461 ms | Retain current default; two omissions remain |
+| Same frozen prompt, GPT-OSS 120B, low reasoning | 41/48 | 1,449 ms | Do not promote; five rejected batches and two omissions |
+
+The final 48 cases contain 36 calibration cases and 12 final test cases added before the final prompt run. Qwen passed all 12 final test cases and all 24 negative cases; its two remaining omissions were an Arabic preference and a household activity preference. GPT-OSS passed 9/12 final test cases. Complete-statement evidence validation rejected its five invalid batches. Scores describe one run per configuration, not repeatability or real-household quality. The corpus deliberately covers only a small memory extraction boundary; these are not meal, medical or full-assistant evaluations.
+
+The two final comparisons used matching corpus, system/schema and extraction-source hashes. Reports keep validated synthetic facts, timing and sanitized failure categories; provider error bodies and credentials are excluded. A rejected candidate request is retained in the private budget ledger and was not retried. The ledger books uncertain usage conservatively, reserves before each request, locks concurrent runs and stops at the approved total cap. There have been no live production memory writes during this evaluation.
+
+Run a request-free check from `backend/`:
+
+```sh
+PYTHONPATH=gateway python -m gateway.eval.memory_extraction --dry-run --corpus-version 3 --output /tmp/zia-memory-dry-run.json
+```
+
+Paid runs require `--allow-paid`, an approved private ledger with current model-specific price verification, and a private key file. Neither belongs in the repository. Preserve cumulative reservations across runs. Candidate discovery is not a rollout approval.
+
+The follow-up source passes 767 unit/HTTP checks and the maintained 33 PostgreSQL integration checks against a disposable local database; lint introduces no findings relative to the baseline. The isolated memory boundary additionally verifies English/Arabic persistence, account isolation, deduplication, owner-only deletion and preservation of existing records on invalid output/provider failure. This does not test a full production schema migration. The full migration remains incomplete until correction/retraction and the other workload gates pass.
+
+Model references: [Qwen publisher model card](https://huggingface.co/Qwen/Qwen3.5-9B), [GPT-OSS open-weight license and capabilities](https://developers.openai.com/api/docs/models/gpt-oss-120b), [Together model catalog and pricing](https://docs.together.ai/docs/serverless/models), [Together reasoning controls](https://docs.together.ai/docs/inference/chat/reasoning).

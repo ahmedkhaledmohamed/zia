@@ -67,6 +67,15 @@ def test_negation_is_preserved_in_saved_statement(extraction):
     assert store.call_args.kwargs["value"]["predicate"] == "does not like"
 
 
+def test_arabic_question_cannot_be_saved_as_a_literal_statement(extraction):
+    provider, store = extraction
+    provider.return_value = {"text": json.dumps({"facts": [fact(
+        subject="هل", predicate="نور", object="تفضل العدس؟", evidence="هل نور تفضل العدس؟",
+    )]})}
+    assert kg.extract_and_store(7, "هل نور تفضل العدس؟", "") == 0
+    store.assert_not_called()
+
+
 @pytest.mark.parametrize("response", ["bad JSON", '[]', '{"facts":[]}', '{"facts":[null]}'])
 def test_empty_or_malformed_batch_never_writes(extraction, response):
     provider, store = extraction
