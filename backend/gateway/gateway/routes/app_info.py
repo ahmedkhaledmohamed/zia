@@ -96,7 +96,7 @@ def get_privacy_content():
     """
     return LegalContent(
         title="Privacy Policy",
-        last_updated="2024-12-06",
+        last_updated="2026-10-29",
         sections=[
             {
                 "heading": "Introduction",
@@ -107,7 +107,7 @@ def get_privacy_content():
                 "subsections": [
                     {
                         "title": "Account Information",
-                        "body": "When you sign in with Apple, we receive your Apple ID identifier, name, and email (if shared).",
+                        "body": "When you sign in with Apple or Google, we receive the provider account identifier and any name or email that service shares.",
                     },
                     {
                         "title": "Family Profile Data",
@@ -127,28 +127,32 @@ def get_privacy_content():
                 "heading": "How We Use Your Information",
                 "items": [
                     "Personalize AI-generated meal plans, routines, and chores",
-                    "Ensure food safety by avoiding allergens",
+                    "Apply your dietary exclusions to meal suggestions. Review ingredients and product labels; suggestions do not guarantee allergy safety",
                     "Improve AI recommendations",
                     "Send relevant notifications and reminders",
                     "Provide customer support",
                     "Analyze app performance",
                 ],
-                "body_after": "We do not sell your data, use it for advertising, or share family information with other users.",
+                "body_after": "We do not sell your data or use it for advertising. Members of a shared household can access shared plans, grocery trips, and other household content.",
             },
             {
                 "heading": "Third-Party Services",
                 "subsections": [
                     {
-                        "title": "Apple Sign-In",
-                        "body": "Used for secure authentication.",
+                        "title": "Apple and Google Sign-In",
+                        "body": "Used to verify sign-in under the authentication provider’s privacy policy.",
                     },
                     {
                         "title": "AI Services (Anthropic Claude & OpenAI)",
-                        "body": "Prompts are processed securely. These services do not retain data for training.",
+                        "body": "Prompts and relevant family context are sent to these providers to generate content, under their applicable service terms and privacy policies.",
                     },
                     {
-                        "title": "Cloud Hosting (DigitalOcean)",
-                        "body": "Servers hosted in the United States with industry-standard security.",
+                        "title": "Hosting and Database Services (Vercel and Neon)",
+                        "body": "The API runs on Vercel and application data is stored in Neon Postgres. The current backend and database are configured in the United States.",
+                    },
+                    {
+                        "title": "Usage Analytics and Error Monitoring",
+                        "body": "When enabled, providers including PostHog and Sentry process diagnostic and interaction data to help operate and improve the service.",
                     },
                 ],
             },
@@ -178,7 +182,7 @@ def get_support_content():
     """Structured support/FAQ content for the landing page."""
     return LegalContent(
         title="Support",
-        last_updated="2024-12-06",
+        last_updated="2026-10-29",
         sections=[
             {
                 "heading": "Contact Us",
