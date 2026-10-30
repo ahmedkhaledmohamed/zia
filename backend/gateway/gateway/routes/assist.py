@@ -294,6 +294,9 @@ async def assist_stream(
                     result = final_result
                     full_text = final_result["text"]
 
+            if result is None:
+                raise RuntimeError("Generation finished without a plan. Please try again.")
+
             # Apply safety postcheck
             mode = result["meta"].get("intent", inp.mode or "generic") if result else "generic"
             chk = postcheck(mode, full_text)
@@ -359,7 +362,9 @@ async def assist_stream(
                 "event":"error",
                 "data": str(e)
             })
-            final_answer = ""
+            # Failed requests must not enter successful-run accounting,
+            # activation metrics, conversation persistence or evaluation.
+            return
 
         elapsed = int((time.perf_counter()-start)*1000)
 

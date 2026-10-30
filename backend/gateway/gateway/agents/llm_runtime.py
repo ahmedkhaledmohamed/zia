@@ -4,13 +4,45 @@ Unified LLM runtime for agents.
 Provides consistent interfaces for calling OpenAI and Anthropic models,
 as well as helpers for embedding and RAG retrieval.
 """
-import os
 import json
-from typing import Dict, List, Any, Optional
+import logging
+import os
+import re
+from typing import Any, Dict, List, Optional
+
 import httpx
 
 from gateway.model_router import ModelRouter
-from gateway.rag.retrieve import search_recipes, search_knowledge, search_all
+from gateway.rag.retrieve import search_all, search_knowledge, search_recipes
+
+
+class ProviderRequestError(RuntimeError):
+    """A provider failure with a client-safe message."""
+
+
+def _raise_provider_error(response: httpx.Response, model: str, provider: str):
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError:
+        # Classify the response in memory; providers may echo private input.
+        detail = response.text.lower()
+        reason = "request_rejected"
+        for category, fragments in (
+            ("model_unavailable", ("model_not_available", "model_not_found", "deprecated", "does not exist")),
+            ("context_length_exceeded", ("context_length", "context length", "maximum context")),
+            ("unsupported_parameter", ("unsupported parameter", "unknown parameter", "invalid parameter")),
+            ("insufficient_credit", ("insufficient", "credit balance", "payment required")),
+        ):
+            if any(fragment in detail for fragment in fragments):
+                reason = category
+                break
+        diagnostic = {
+            "event": "llm_request_rejected", "provider": provider,
+            "model": model if re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", model) else "invalid_identifier",
+            "status_code": response.status_code, "reason": reason,
+        }
+        logging.getLogger(__name__).error(json.dumps(diagnostic))
+        raise ProviderRequestError("Generation is temporarily unavailable. Please try again later.") from None
 
 
 def call_llm_chat(
@@ -98,7 +130,7 @@ def _call_openai_chat(
 
     with httpx.Client(timeout=30.0) as client:
         resp = client.post(url, headers=headers, json=payload)
-        resp.raise_for_status()
+        _raise_provider_error(resp, model, "together" if api_key_env == "TOGETHER_API_KEY" else "openai")
         data = resp.json()
 
     text = data["choices"][0]["message"]["content"]
