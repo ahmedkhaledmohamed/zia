@@ -6,6 +6,8 @@ struct MealWeekPage: View {
     let openWeek: () -> Void
     let openShop: () -> Void
     let createPlan: () -> Void
+    let openBedtime: () -> Void
+    let openChores: () -> Void
     @EnvironmentObject private var model: MealWeekClient
     @State private var usePantry = false
     @State private var shopping = false
@@ -52,6 +54,17 @@ struct MealWeekPage: View {
     }
 
     @ViewBuilder private var todayContent: some View {
+        Section("Family tools") {
+            Button(action: createPlan) {
+                Label("Create a meal plan", systemImage: "fork.knife")
+            }
+            Button(action: openBedtime) {
+                Label("Plan a bedtime routine", systemImage: "moon.stars")
+            }
+            Button(action: openChores) {
+                Label("Plan chores", systemImage: "checklist")
+            }
+        }
         Section(MealWeekCalendar.label(model.today)) {
             if let snapshot = model.current, let dinner = snapshot.meal(on: model.today) {
                 Text(model.error == nil ? "Tonight’s dinner" : "Last loaded dinner").foregroundStyle(.secondary)
@@ -66,7 +79,6 @@ struct MealWeekPage: View {
                 Text("Choose a saved plan, then review its dates.").foregroundStyle(.secondary)
                 Button("Choose a saved plan") { Task { await model.chooseSource() } }
             }
-            Button("Create a meal plan", action: createPlan)
         }
     }
 
