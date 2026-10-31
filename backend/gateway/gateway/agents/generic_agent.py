@@ -5,15 +5,15 @@ This is a fallback agent for requests that don't fit into meal planning
 or routine categories. It uses RAG to retrieve relevant parenting knowledge
 and synthesizes helpful advice.
 """
-import os
 import json
-from typing import Dict, Any, AsyncGenerator, Tuple, Optional
+import os
+from typing import Any, AsyncGenerator, Dict, Optional, Tuple
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve, stream_llm_chat
-from gateway.agents.routing import run_synthesis_routed, choose_model
+from gateway.agents.routing import choose_model, run_synthesis_routed
 from gateway.services.localization import get_language_instruction
-
+from gateway.services.profile_context import normalize_profile
 
 _BEHAVIORAL_KEYWORDS = [
     "tantrum", "meltdown", "hitting", "biting", "behavior", "behaviour",
@@ -77,10 +77,11 @@ class GenericParentingAgent(BaseAgent):
                 "meta": {"topics": [...]}
             }
         """
+        profile = normalize_profile(profile)
         # Extract household info from profile
         household = profile.get("household", {})
-        children = household.get("children", [])
-        child_ages = [child.get("age") for child in children if child.get("age")]
+        children = household["kids"]
+        child_ages = [child["age_years"] for child in children if child.get("age_years") is not None]
 
         # Phase 1: RAG - retrieve relevant parenting knowledge
         # Domain-aware keyword detection for better retrieval
@@ -111,6 +112,7 @@ class GenericParentingAgent(BaseAgent):
 Provide practical, evidence-based advice for parenting questions.
 
 Guidelines:
+- Give the requested number of short actionable steps; keep the whole answer under 220 words
 - Be warm and encouraging
 - Give specific, actionable suggestions
 - Acknowledge that every child is different
@@ -175,10 +177,11 @@ Provide helpful parenting advice.
             - During streaming: (token, None)
             - At end: ("", {text, usage, cost_usd, meta})
         """
+        profile = normalize_profile(profile)
         # Extract household info from profile
         household = profile.get("household", {})
-        children = household.get("children", [])
-        child_ages = [child.get("age") for child in children if child.get("age")]
+        children = household["kids"]
+        child_ages = [child["age_years"] for child in children if child.get("age_years") is not None]
 
         # Phase 1: RAG - retrieve relevant parenting knowledge
         domain_filter = _detect_domain(prompt)
@@ -204,6 +207,7 @@ Provide helpful parenting advice.
 Provide practical, evidence-based advice for parenting questions.
 
 Guidelines:
+- Give the requested number of short actionable steps; keep the whole answer under 220 words
 - Be warm and encouraging
 - Give specific, actionable suggestions
 - Acknowledge that every child is different
