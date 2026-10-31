@@ -45,7 +45,8 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
             self.assertEqual(payload["response_format"]["json_schema"]["name"], "memory_extraction")
             message = json.loads(payload["messages"][1]["content"])["user_message"]
             output = "invalid JSON" if message == "invalid-output" else json.dumps({"facts": expected[message]})
-            return httpx.Response(200, json={"choices": [{"message": {"content": output}}]})
+            return httpx.Response(200, json={"choices": [{"message": {"content": output}}],
+                                                   "usage": {"prompt_tokens": 20, "completion_tokens": 20}})
 
         environment = {"TOGETHER_API_KEY": "synthetic-key", "MODEL_MEMORY_EXTRACTION": QWEN}
         # Only provider I/O is replaced. Policy, validation, SQL and ownership run.

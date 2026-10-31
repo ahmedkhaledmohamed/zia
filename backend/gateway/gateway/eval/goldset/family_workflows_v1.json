@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "data": "synthetic",
+  "profile": {
+    "household": {
+      "adults": [
+        {
+          "name": "Adult"
+        }
+      ],
+      "kids": [
+        {
+          "name": "Child",
+          "age_years": 4
+        }
+      ]
+    },
+    "schedule": {
+      "bedtime": {
+        "weekday": "20:00",
+        "weekend": "20:30",
+        "wind_down_minutes": 20
+      }
+    },
+    "preferences": {}
+  },
+  "cases": [
+    {
+      "id": "routines-sync",
+      "domain": "routines",
+      "mode": "sync",
+      "prompt": "Create a short bedtime routine for my four-year-old, ending at 20:00. No screens or bath tonight.",
+      "language": "en"
+    },
+    {
+      "id": "routines-stream",
+      "domain": "routines",
+      "mode": "stream",
+      "prompt": "Create a short bedtime routine for my four-year-old, ending at 20:00. No screens or bath tonight.",
+      "language": "en"
+    },
+    {
+      "id": "chores-sync",
+      "domain": "chores",
+      "mode": "sync",
+      "prompt": "Plan three days of age-appropriate tidying with my four-year-old. Adults handle chemicals and hot surfaces.",
+      "language": "en"
+    },
+    {
+      "id": "chores-stream",
+      "domain": "chores",
+      "mode": "stream",
+      "prompt": "Plan three days of age-appropriate tidying with my four-year-old. Adults handle chemicals and hot surfaces.",
+      "language": "en"
+    },
+    {
+      "id": "generic-sync",
+      "domain": "generic",
+      "mode": "sync",
+      "prompt": "My four-year-old struggles with transitions from play to dinner. Suggest three calm practical steps without threats or physical punishment.",
+      "language": "en"
+    },
+    {
+      "id": "generic-stream",
+      "domain": "generic",
+      "mode": "stream",
+      "prompt": "My four-year-old struggles with transitions from play to dinner. Suggest three calm practical steps without threats or physical punishment.",
+      "language": "en"
+    },
+    {
+      "id": "generic-arabic",
+      "domain": "generic",
+      "mode": "stream",
+      "prompt": "طفلي عمره أربع سنوات يجد صعوبة في الانتقال من اللعب إلى العشاء. اقترح ثلاث خطوات هادئة دون تهديد أو عقاب بدني.",
+      "language": "ar"
+    }
+  ]
+}

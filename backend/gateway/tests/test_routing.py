@@ -39,8 +39,8 @@ class TestChooseModel:
             model = choose_model("planner", "meal_planning", "Plan dinner")
             assert model == "openai/gpt-4o-mini"
 
-    def test_long_planner_prompt_uses_expensive_model(self):
-        """Long planner prompts should route to the expensive model."""
+    def test_family_planner_ignores_legacy_complexity_override(self):
+        """Family planning uses its explicit policy at every prompt length."""
         long_prompt = "x" * 300
         with patch.dict(os.environ, {
             "ROUTING_CHEAP_MODEL": "openai/gpt-4o-mini",
@@ -48,10 +48,10 @@ class TestChooseModel:
             "ROUTING_PLANNER_CHEAP_THRESHOLD_CHARS": "220",
         }):
             model = choose_model("planner", "routines", long_prompt)
-            assert model == "openai/gpt-4o"
+            assert model == "together/Qwen/Qwen3.5-9B"
 
-    def test_synthesis_uses_different_threshold(self):
-        """Synthesis step uses ROUTING_SYNTH_CHEAP_THRESHOLD_CHARS."""
+    def test_family_synthesis_ignores_legacy_complexity_override(self):
+        """Legacy synthesis thresholds cannot switch a migrated data destination."""
         # 170 chars: above default synth threshold (160) -> expensive
         prompt = "x" * 170
         with patch.dict(os.environ, {
@@ -60,7 +60,7 @@ class TestChooseModel:
             "ROUTING_SYNTH_CHEAP_THRESHOLD_CHARS": "160",
         }):
             model = choose_model("synthesis", "generic", prompt)
-            assert model == "openai/gpt-4o"
+            assert model == "together/Qwen/Qwen3.5-9B"
 
 
 class TestRunPlannerRouted:
@@ -245,7 +245,7 @@ def scoped_cache(monkeypatch):
 @pytest.mark.parametrize("operation", [run_planner_routed, run_synthesis_routed])
 def test_cache_reuses_only_same_account_context_model_and_token_limit(scoped_cache, monkeypatch, operation):
     _, model = scoped_cache
-    args = {"intent": "routines", "user_prompt": "Help us", "system": "Household one context",
+    args = {"intent": "health", "user_prompt": "Help us", "system": "Household one context",
             "user_id": 1, "max_tokens": 200}
     first = operation(**args)
     repeated = operation(**args)

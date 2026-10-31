@@ -12,6 +12,7 @@ import json
 from typing import Dict, Any, Literal, Optional
 
 from gateway.agents.llm_runtime import run_planner, run_synthesis
+from gateway.model_router.task_policy import routed_policy
 from gateway.services.redis_pool import get_redis as _shared_redis
 
 Step = Literal["planner", "synthesis"]
@@ -36,10 +37,12 @@ def _should_cache(prompt: str) -> bool:
 def _cache_key(step: Step, intent: str, prompt: str, *, user_id: int,
                system: str, model: str, max_tokens: int) -> str:
     """Scope cached output to its account, context and generation policy."""
-    context = json.dumps({"prompt": prompt, "system": system, "model": model,
+    policy = routed_policy(step, intent)
+    context = json.dumps({"policy": (policy.task, policy.version) if policy else None,
+                          "prompt": prompt, "system": system, "model": model,
                           "max_tokens": max_tokens}, sort_keys=True, ensure_ascii=False)
     digest = hashlib.sha256(context.encode("utf-8")).hexdigest()
-    return f"cache:v2:{user_id}:{step}:{intent}:{digest}"
+    return f"cache:v3:{user_id}:{step}:{intent}:{digest}"
 
 
 def _cache_get(step: Step, intent: str, prompt: str, user_id: int, *,
@@ -97,7 +100,7 @@ def _cache_set(step: Step, intent: str, prompt: str, user_id: int, value: Dict[s
                      model=model, max_tokens=max_tokens)
     ttl = int(os.getenv("CACHE_TTL_S", "300"))
     try:
-        # Store user_id with cached value to prevent same-user cache hits
+        # Verify this owner again when the cached result is read
         value_with_user = {**value, "_cache_user_id": user_id}
         r.setex(key, ttl, json.dumps(value_with_user))
     except Exception:
@@ -119,6 +122,10 @@ def choose_model(step: Step, intent: str, prompt: str) -> str:
     Returns:
         Model identifier (e.g., "openai/gpt-4o-mini")
     """
+    policy = routed_policy(step, intent)
+    if policy is not None:
+        return policy.model
+
     cheap = os.getenv("ROUTING_CHEAP_MODEL", os.getenv("MODEL_SYNTHESIS", "groq/llama-3.3-70b-versatile"))
     expensive = os.getenv("ROUTING_EXPENSIVE_MODEL", os.getenv("MODEL_PLANNING", "groq/llama-3.3-70b-versatile"))
 
@@ -130,11 +137,18 @@ def choose_model(step: Step, intent: str, prompt: str) -> str:
     else:
         thr = int(os.getenv("ROUTING_SYNTH_CHEAP_THRESHOLD_CHARS", "160"))
 
-    # Simple rule: short → cheap, long → expensive.
+    # Legacy selection remains for workloads awaiting their own quality gates.
     # You can special-case intents later, e.g. always expensive for routines.
     if n <= thr:
         return cheap
     return expensive
+
+
+def _request_model(step: Step, intent: str, prompt: str, max_tokens: int) -> str:
+    policy = routed_policy(step, intent)
+    if policy is not None and (type(max_tokens) is not int or not 0 < max_tokens <= policy.max_tokens):
+        raise ValueError("Family generation exceeds its token policy")
+    return choose_model(step, intent, prompt)
 
 
 def run_planner_routed(
@@ -166,7 +180,7 @@ def run_planner_routed(
             }
         }
     """
-    model = choose_model("planner", intent, user_prompt)
+    model = _request_model("planner", intent, user_prompt, max_tokens)
     cached = _cache_get("planner", intent, user_prompt, user_id,
                         system=system, model=model, max_tokens=max_tokens)
     if cached:
@@ -204,7 +218,7 @@ def run_synthesis_routed(
     max_tokens: int = 800
 ) -> Dict[str, Any]:
     """
-    Run synthesis with model routing and cross-user caching.
+    Run synthesis with model routing and account-scoped caching.
 
     Args:
         intent: User intent (meal_planning, routines, generic)
@@ -225,7 +239,7 @@ def run_synthesis_routed(
             }
         }
     """
-    model = choose_model("synthesis", intent, user_prompt)
+    model = _request_model("synthesis", intent, user_prompt, max_tokens)
     cached = _cache_get("synthesis", intent, user_prompt, user_id,
                         system=system, model=model, max_tokens=max_tokens)
     if cached:
@@ -279,7 +293,7 @@ async def stream_synthesis_routed(
     from gateway.agents.llm_runtime import stream_llm_chat
 
     # Check cache first
-    model = choose_model("synthesis", intent, user_prompt)
+    model = _request_model("synthesis", intent, user_prompt, max_tokens)
     cached = _cache_get("synthesis", intent, user_prompt, user_id,
                         system=system, model=model, max_tokens=max_tokens)
     if cached:

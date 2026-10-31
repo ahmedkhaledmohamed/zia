@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from gateway.model_router import ModelRouter
+from gateway.model_router.task_policy import TEXT_MODELS
 from gateway.rag.retrieve import search_all, search_knowledge, search_recipes
 
 
@@ -142,23 +143,32 @@ def _call_openai_chat(
             "type": "json_schema",
             "json_schema": {"name": schema_name, "schema": response_schema},
         }
-        if api_key_env == "TOGETHER_API_KEY" and model == "Qwen/Qwen3.5-9B":
-            payload["reasoning"] = {"enabled": False}
+    if api_key_env == "TOGETHER_API_KEY":
+        payload.update(_open_model_options(model))
 
     with httpx.Client(timeout=timeout_seconds) as client:
         resp = client.post(url, headers=headers, json=payload)
         _raise_provider_error(resp, model, "together" if api_key_env == "TOGETHER_API_KEY" else "openai")
         data = resp.json()
 
+    if (api_key_env == "TOGETHER_API_KEY" and "together/" + model in TEXT_MODELS
+            and data["choices"][0].get("finish_reason") == "length"):
+        raise ProviderRequestError("Generation exceeded its output limit. Please try a smaller request.")
     text = data["choices"][0]["message"]["content"]
     usage = data.get("usage", {})
     input_tokens = usage.get("prompt_tokens", 0)
     output_tokens = usage.get("completion_tokens", 0)
     total_tokens = usage.get("total_tokens", input_tokens + output_tokens)
 
+    if api_key_env == "TOGETHER_API_KEY" and "together/" + model in TEXT_MODELS:
+        _require_open_usage(usage, text)
+
     # Rough cost estimation for gpt-4o-mini
     # $0.15 per 1M input tokens, $0.60 per 1M output tokens
     cost_usd = (input_tokens * 0.15 / 1_000_000) + (output_tokens * 0.60 / 1_000_000)
+
+    if api_key_env == "TOGETHER_API_KEY" and "together/" + model in TEXT_MODELS:
+        cost_usd = _open_model_cost(model, input_tokens, output_tokens)
 
     return {
         "text": text,
@@ -289,6 +299,31 @@ def _call_groq_chat(
 from typing import AsyncGenerator, Tuple
 
 
+def _open_model_options(model: str) -> dict:
+    specification = TEXT_MODELS.get("together/" + model)
+    if specification is None:
+        return {}
+    options = {}
+    if specification.reasoning is not None:
+        options["reasoning"] = {"enabled": specification.reasoning}
+    if specification.reasoning_effort is not None:
+        options["reasoning_effort"] = specification.reasoning_effort
+    return options
+
+
+def _open_model_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    specification = TEXT_MODELS["together/" + model]
+    return float((input_tokens * specification.input_usd_per_million
+                  + output_tokens * specification.output_usd_per_million) / 1_000_000)
+
+
+def _require_open_usage(usage: dict, text: str):
+    if (not isinstance(text, str) or not text.strip()
+            or any(type(usage.get(key)) is not int or usage[key] <= 0
+                   for key in ("prompt_tokens", "completion_tokens"))):
+        raise ProviderRequestError("Generation did not return complete content and usage.")
+
+
 async def stream_openai_chat(
     model: str,
     messages: List[Dict[str, str]],
@@ -323,9 +358,16 @@ async def stream_openai_chat(
         "stream_options": {"include_usage": True},
     }
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    managed = api_key_env == "TOGETHER_API_KEY" and "together/" + model in TEXT_MODELS
+    if managed:
+        payload.update(_open_model_options(model))
+    finished = False
+    has_content = False
+    async with httpx.AsyncClient(timeout=30.0 if managed else 60.0) as client:
         async with client.stream("POST", url, headers=headers, json=payload) as resp:
-            resp.raise_for_status()
+            if resp.is_error:
+                await resp.aread()
+                _raise_provider_error(resp, model, "together" if api_key_env == "TOGETHER_API_KEY" else "openai")
             usage_data = None
 
             async for line in resp.aiter_lines():
@@ -340,12 +382,18 @@ async def stream_openai_chat(
                 except json.JSONDecodeError:
                     continue
 
+                if managed and "error" in chunk:
+                    raise ProviderRequestError("Generation is temporarily unavailable. Please try again later.")
+
                 # Check for usage in final chunk
                 if "usage" in chunk and chunk["usage"] is not None:
                     usage = chunk["usage"]
                     input_tokens = usage.get("prompt_tokens", 0)
                     output_tokens = usage.get("completion_tokens", 0)
-                    cost_usd = (input_tokens * 0.15 / 1_000_000) + (output_tokens * 0.60 / 1_000_000)
+                    if managed:
+                        _require_open_usage(usage, "stream")
+                    cost_usd = (_open_model_cost(model, input_tokens, output_tokens) if managed else
+                                (input_tokens * 0.15 + output_tokens * 0.60) / 1_000_000)
                     usage_data = {
                         "input_tokens": input_tokens,
                         "output_tokens": output_tokens,
@@ -356,11 +404,18 @@ async def stream_openai_chat(
                 # Extract token from delta
                 choices = chunk.get("choices", [])
                 if choices:
+                    finish = choices[0].get("finish_reason")
+                    if managed and finish is not None and finish != "stop":
+                        raise ProviderRequestError("Generation ended before completion.")
+                    finished = finish == "stop" or finished
                     delta = choices[0].get("delta", {})
                     content = delta.get("content", "")
                     if content:
+                        has_content = bool(content.strip()) or has_content
                         yield (content, None)
 
+            if managed and (not finished or not has_content or usage_data is None):
+                raise ProviderRequestError("Generation did not return complete content and usage.")
             # Yield final usage data
             if usage_data:
                 yield ("", usage_data)
