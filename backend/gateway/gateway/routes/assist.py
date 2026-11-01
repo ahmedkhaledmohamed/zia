@@ -307,14 +307,24 @@ async def assist_stream(
             # Build meta with intent/agent info
             meta = result.get("meta", {}) if result else {}
 
-            # Emit final event with full response
+            # Keep the validated runnable steps available to existing native clients.
+            final_data = {
+                "plan_text": final_text,
+                "meta": meta,
+                "conversation_id": conversation_id,
+            }
+            if "steps" in result:
+                final_data["steps"] = [{
+                    **step,
+                    "title": postcheck(mode, step["title"])["text"],
+                    "description": postcheck(mode, step["description"])["text"],
+                } for step in result["steps"]]
+            if "total_duration_minutes" in result:
+                final_data["total_duration_minutes"] = result["total_duration_minutes"]
+
             yield json.dumps({
                 "event":"final",
-                "data":{
-                    "plan_text": final_text,
-                    "meta": meta,
-                    "conversation_id": conversation_id
-                }
+                "data": final_data,
             })
 
             # Store assistant message in conversation (fire-and-forget)

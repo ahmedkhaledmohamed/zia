@@ -37,13 +37,34 @@ struct RoutineFinalPayload: Codable {
     var age: Int?
 
     // Step 42: Run Mode structured steps (parsed from "steps" key)
+    var steps: [RoutineRunStep]?
     var totalDurationMinutes: Int?
 
     enum CodingKeys: String, CodingKey {
         case plan_text
         case meta
         case age
+        case steps
         case totalDurationMinutes = "total_duration_minutes"
+    }
+
+    func artifactPayload() throws -> [String: AnyCodable] {
+        try JSONDecoder().decode([String: AnyCodable].self, from: JSONEncoder().encode(self))
+    }
+}
+
+extension Artifact {
+    var runnableRoutineSteps: [RoutineRunStep] {
+        guard artifactType == .bedtimeRoutine,
+              let value = payload["steps"],
+              let data = try? JSONEncoder().encode(value),
+              let steps = try? JSONDecoder().decode([RoutineRunStep].self, from: data),
+              !steps.isEmpty,
+              steps.map(\.order) == Array(steps.indices),
+              steps.allSatisfy({ (1...120).contains($0.durationMinutes)
+                  && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { return [] }
+        return steps
     }
 }
 

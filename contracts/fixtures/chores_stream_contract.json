@@ -1,0 +1,24 @@
+{
+  "plan_text": "Monday\n1. Put toys away (5 min)\n2. Wipe the table (5 min)",
+  "meta": {
+    "days": [
+      {
+        "label": "Monday",
+        "tasks": [
+          {
+            "title": "Put toys away",
+            "assignee": null,
+            "duration_minutes": 5,
+            "kid_friendly": null
+          },
+          {
+            "title": "Wipe the table",
+            "assignee": null,
+            "duration_minutes": 5,
+            "kid_friendly": null
+          }
+        ]
+      }
+    ]
+  }
+}

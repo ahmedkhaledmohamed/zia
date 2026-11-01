@@ -1,0 +1,13 @@
+{
+  "plan_text": "1. Quiet time (5 min): Sit together calmly.",
+  "steps": [
+    {
+      "order": 0,
+      "title": "Quiet time",
+      "description": "Sit together calmly.",
+      "icon": "circle.fill",
+      "duration_minutes": 5
+    }
+  ],
+  "total_duration_minutes": 5
+}

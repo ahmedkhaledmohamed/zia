@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import fastapi  # noqa: F401 -- load framework telemetry before optional dependency stubs
 import pytest
 
 # ---------------------------------------------------------------------------

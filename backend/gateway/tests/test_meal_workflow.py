@@ -266,3 +266,53 @@ def test_legacy_saved_plan_requires_regeneration_instead_of_guessed_quantities(w
     })
     assert response.status_code == 200
     assert client.post("/v1/grocery-sessions/start", json={"artifact_id": 12, "items": []}).status_code == 400
+
+
+@pytest.mark.parametrize("mode,redact", [("routines", False), ("routines", True), ("chores", False)])
+def test_family_stream_preserves_native_cards_through_real_agents_and_http(workflow, monkeypatch, mode, redact):
+    from gateway.agents import chores_agent, routine_agent
+
+    client, _, _ = workflow
+    usage = {"input_tokens": 20, "output_tokens": 20, "total_tokens": 40}
+    routine = mode == "routines"
+    module = routine_agent if routine else chores_agent
+    plan = ({"routine_type": "bedtime", "age_range": "6-8", "search_query": "calm routine"}
+            if routine else {"chore_type": "tidying", "frequency": "weekly",
+            "time_of_day": "evening", "duration_minutes": 10,
+            "week": [{"label": "Monday", "tasks": ["Put toys away", "Wipe the table"]}]})
+    monkeypatch.setattr(module, "run_planner_routed", lambda **kw: {
+        "text": json.dumps(plan), "usage": usage, "cost_usd": .0001, "meta": {}})
+    if redact:
+        monkeypatch.setattr(assist, "postcheck", lambda domain, text: {"text": text.replace("555-0100", "[redacted]")})
+    if routine:
+        monkeypatch.setattr(module, "structured_chat", lambda *a, **kw: {
+            "text": json.dumps({"steps": [{"title": "Quiet time", "description": "Sit together calmly." + (" Call 555-0100." if redact else ""),
+                                           "duration_minutes": 5}], "tip": ""}),
+            "usage": usage, "cost_usd": .0001, "model": "test/model"})
+        monkeypatch.setattr(module, "embed_and_retrieve", AsyncMock(return_value=[]))
+        monkeypatch.setattr(module, "list_artifacts", lambda **kw: [])
+    response = client.post("/v1/assist/stream", json={"goal": "Help our family", "mode": mode})
+    assert response.status_code == 200
+    stream = list(events(response.text))
+    assert not any(e["event"] == "error" for e in stream), stream
+    final = next(e["data"] for e in stream if e["event"] == "final")
+    name = "routine" if routine else "chores"
+    golden = json.loads((Path(__file__).resolve().parents[3] / f"contracts/fixtures/{name}_stream_contract.json").read_text())
+    if redact:
+        golden["plan_text"] += " Call [redacted]."
+        golden["steps"][0]["description"] += " Call [redacted]."
+    assert final["plan_text"] == golden["plan_text"]
+    if routine:
+        assert final["steps"] == golden["steps"]
+        assert final["total_duration_minutes"] == golden["total_duration_minutes"]
+        assert sum(s["duration_minutes"] for s in final["steps"]) == final["total_duration_minutes"]
+        payload = {key: final[key] for key in ("plan_text", "steps", "total_duration_minutes")}
+    else:
+        assert final["meta"]["days"] == golden["meta"]["days"]
+        assert final["meta"]["days"] == final["meta"]["artifact"]["payload"]["days"]
+        payload = {"plan_text": final["plan_text"], "days": final["meta"]["days"]}
+    saved = client.post("/v1/artifacts", json={
+        "artifact_type": "bedtime_routine" if routine else "chore_schedule",
+        "title": "Family plan", "payload": payload})
+    assert saved.status_code == 200
+    assert client.get("/v1/artifacts/12").json()["payload"] == payload

@@ -401,6 +401,7 @@ struct BedtimeRoutineView: View {
         errorMessage = nil
         feedbackState = .none  // Reset feedback state
         currentRunId = nil
+        savedArtifactId = nil
 
         // Build goal from preset selections
         var goal = "Create a bedtime routine for a \(selectedAge) year old child"
@@ -442,7 +443,7 @@ struct BedtimeRoutineView: View {
                     planText = data.planText
                     routineSteps = data.steps
                     runModeSteps = data.runModeSteps  // Step 42: Run Mode steps
-                    totalDuration = nil
+                    totalDuration = data.runModeSteps.isEmpty ? nil : data.runModeSteps.reduce(0) { $0 + $1.durationMinutes }
                     errorMessage = nil
 
                 case .failure(let error):
@@ -491,11 +492,16 @@ struct BedtimeRoutineView: View {
 
         Task {
             do {
-                _ = try await artifactsClient.saveArtifact(
+                if !runModeSteps.isEmpty {
+                    payload = try RoutineFinalPayload(plan_text: planText, steps: runModeSteps,
+                        totalDurationMinutes: totalDuration).artifactPayload()
+                }
+                let artifact = try await artifactsClient.saveArtifact(
                     type: .bedtimeRoutine,
                     title: title,
                     payload: payload
                 )
+                savedArtifactId = artifact.id
                 isSaving = false
                 saveSuccessMessage = "Routine saved successfully!"
 

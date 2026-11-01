@@ -57,6 +57,7 @@ def _schedule_result(plan: dict, planning_result: dict) -> dict:
                      "time_of_day": plan["time_of_day"], "duration_minutes": plan["duration_minutes"],
                      "planning_model": meta.get("routed_model"), "planning_cache_hit": meta.get("cache_hit", False),
                      "synthesis_model": None, "synthesis_cache_hit": False,
+                     "days": days,
                      "artifact": {"type": "chore_schedule", "payload": {"plan_text": text, "days": days}}}}
 
 

@@ -242,6 +242,7 @@ struct ArtifactDetailView: View {
     @State private var errorMessage: String?
     @State private var successMessage: String?
     @State private var showShopping = false
+    @State private var showRoutineRun = false
 
     var body: some View {
         ScrollView {
@@ -484,7 +485,20 @@ struct ArtifactDetailView: View {
                 }
 
                 // Show routine steps if routine
-                if artifact.artifactType == .bedtimeRoutine,
+                if !artifact.runnableRoutineSteps.isEmpty {
+                    Text("Routine Steps")
+                        .font(DS.Typography.titleMedium)
+                    ForEach(artifact.runnableRoutineSteps) { step in
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            Text("\(step.order + 1). \(step.title) · \(step.durationMinutes) min")
+                                .font(DS.Typography.bodyMedium)
+                            Text(step.description)
+                                .foregroundStyle(DS.Colors.textSecondary)
+                        }
+                    }
+                    Button("Start Routine") { showRoutineRun = true }
+                        .buttonStyle(.borderedProminent)
+                } else if artifact.artifactType == .bedtimeRoutine,
                    let stepsData = artifact.payload["steps"]?.value as? [[String: Any]],
                    !stepsData.isEmpty {
 
@@ -562,6 +576,10 @@ struct ArtifactDetailView: View {
                 GroceryChecklistView(items: plan.groceryList.sessionItems, artifactId: artifact.id,
                                      onComplete: { showShopping = false })
             }
+        }
+        .fullScreenCover(isPresented: $showRoutineRun) {
+            RoutineRunView(steps: artifact.runnableRoutineSteps, routineType: "bedtime", artifactId: artifact.id,
+                           onComplete: { showRoutineRun = false }, onAbandon: { showRoutineRun = false })
         }
         .onAppear {
             calendarManager.checkAuthorizationStatus()

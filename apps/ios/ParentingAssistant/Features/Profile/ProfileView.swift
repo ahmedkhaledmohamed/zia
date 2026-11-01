@@ -216,8 +216,12 @@ struct ProfileView: View {
                                 .background(DS.Colors.divider)
 
                             // Privacy Policy
-                            DSSettingsRow(icon: "doc.text", title: "Privacy Policy") {
-                                DSSettingsRowChevron()
+                            if let policyURL = URL(string: "https://parenting-assistant-api.vercel.app/privacy") {
+                                Link(destination: policyURL) {
+                                    DSSettingsRow(icon: "doc.text", title: "Privacy Policy") {
+                                        DSSettingsRowChevron()
+                                    }
+                                }
                             }
 
                             #if DEBUG
