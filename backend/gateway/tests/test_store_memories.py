@@ -120,7 +120,7 @@ class TestDeleteMemory:
     @patch("gateway.store.profile.get_connection")
     def test_delete_returns_true_when_found(self, mock_conn_fn):
         cur = MagicMock()
-        cur.rowcount = 1
+        cur.fetchone.return_value = ("preference", "manual-key")
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)
@@ -131,7 +131,7 @@ class TestDeleteMemory:
     @patch("gateway.store.profile.get_connection")
     def test_delete_returns_false_when_not_found(self, mock_conn_fn):
         cur = MagicMock()
-        cur.rowcount = 0
+        cur.fetchone.return_value = None
         ctx = MagicMock()
         ctx.__enter__ = MagicMock(return_value=cur)
         ctx.__exit__ = MagicMock(return_value=False)

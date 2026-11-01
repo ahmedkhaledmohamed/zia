@@ -121,3 +121,90 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
         self.assertEqual(profile.query_memories(1), [])
         self.assertIsNone(profile.upsert_memory(999, "kg_preference", "kg/test", {},
                                                require_ai_consent=True))
+
+
+    def test_forget_during_inference_blocks_recreation_without_erasing_other_facts(self):
+        fact = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        mid = kg.upsert_fact(1, fact)
+        other = {**fact, "object": "pears", "evidence": "Mira likes pears."}
+        self.assertIsInstance(kg.upsert_fact(1, other), int)
+
+        def forget(*args):
+            self.assertTrue(profile.delete_memory(1, mid))
+            return {"text": json.dumps({"facts": [fact]})}
+
+        with patch.object(kg, "structured_chat", side_effect=forget):
+            self.assertEqual(kg.extract_and_store(1, "Mira likes rice.", ""), 0)
+        self.assertEqual([m["value"]["object"] for m in profile.query_memories(1)], ["pears"])
+        self.assertNotIn("rice", kg.get_graph_context(1))
+        self.assertIsNone(kg.upsert_fact(1, fact))
+        self.assertIsInstance(kg.upsert_fact(3, fact), int)
+        self.assertIn("rice", kg.get_graph_context(3))
+
+        with psycopg.connect(self.dsn) as conn:
+            markers = conn.execute("SELECT key,value,expires_at FROM user_memories WHERE kind=%s",
+                                   (profile.RETRACTION_KIND,)).fetchall()
+        self.assertEqual(len(markers), 1)
+        key, value, expiry = markers[0]
+        self.assertTrue(key.startswith("retracted/"))
+        self.assertNotIn("mira", key)
+        self.assertNotIn("rice", key)
+        self.assertEqual(value, {"source": "user_retraction"})
+        self.assertIsNone(expiry)
+        self.assertEqual(profile.query_memories(1, kinds=[profile.RETRACTION_KIND],
+                                               include_expired=True), [])
+        self.assertFalse(profile.delete_memory(1, mid))
+
+    def test_failed_retraction_rolls_back_deletion(self):
+        mid = profile.upsert_memory(1, "kg_preference", "kg/mira_likes_rice", {"text": "rice"})
+        with psycopg.connect(self.dsn, autocommit=True) as conn:
+            conn.execute("""CREATE OR REPLACE FUNCTION fail_retraction() RETURNS TRIGGER AS $$
+                BEGIN IF NEW.kind='memory_retraction' THEN
+                    RAISE EXCEPTION 'synthetic retraction failure';
+                END IF; RETURN NEW; END; $$ LANGUAGE plpgsql;
+                CREATE TRIGGER retraction_failure BEFORE INSERT ON user_memories
+                FOR EACH ROW EXECUTE FUNCTION fail_retraction();""")
+        with self.assertRaises(psycopg.errors.RaiseException):
+            profile.delete_memory(1, mid)
+        self.assertEqual([m["id"] for m in profile.query_memories(1)], [mid])
+
+    def test_non_knowledge_deletion_does_not_suppress_manual_memory(self):
+        mid = profile.upsert_memory(1, "preference", "manual/rice", {"text": "rice"})
+        self.assertFalse(profile.delete_memory(3, mid))
+        self.assertTrue(profile.delete_memory(1, mid))
+        with psycopg.connect(self.dsn) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM user_memories").fetchone()[0], 0)
+        self.assertIsInstance(profile.upsert_memory(1, "preference", "manual/rice", {"text": "rice"}), int)
+
+    def test_guarded_writer_waits_for_retraction_transaction(self):
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import nullcontext
+        from threading import current_thread
+
+        mid = profile.upsert_memory(1, "kg_preference", "kg/mira_likes_rice", {"text": "rice"})
+        owner = current_thread()
+        connection = profile.get_connection
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with psycopg.connect(self.dsn) as conn, conn.transaction(), patch.object(
+                profile, "get_connection", side_effect=lambda:
+                nullcontext(conn) if current_thread() is owner else connection(),
+            ):
+                self.assertTrue(profile.delete_memory(1, mid))
+                future = pool.submit(profile.upsert_memory, 1, "kg_preference",
+                                     "kg/mira_likes_rice", {"text": "rice"},
+                                     require_ai_consent=True)
+                waiting = False
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline and not future.done():
+                    with psycopg.connect(self.dsn, autocommit=True) as observer:
+                        waiting = observer.execute("""SELECT count(*) FROM pg_stat_activity
+                        WHERE wait_event_type='Lock'
+                        AND strpos(query,'SELECT consent_ai FROM user_profiles') > 0""").fetchone()[0] > 0
+                    if waiting:
+                        break
+                    time.sleep(.01)
+                self.assertTrue(waiting, "Extraction writer must wait for the pending retraction")
+            self.assertIsNone(future.result(timeout=5))
+        self.assertEqual(profile.query_memories(1), [])
