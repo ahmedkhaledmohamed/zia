@@ -94,6 +94,16 @@ struct ProfileView: View {
                         }
                     }
 
+                    DSCard(title: "Zia’s memory") {
+                        NavigationLink {
+                            LearnedFactsView().id(session.userId)
+                        } label: {
+                            DSSettingsRow(icon: "brain.head.profile", title: "Review saved observations") {
+                                DSSettingsRowChevron()
+                            }
+                        }
+                    }
+
                     // Subscription Status (M-PAY.5)
                     subscriptionCard
 
@@ -481,4 +491,111 @@ struct ProfileView: View {
 
 #Preview {
     ProfileView()
+}
+
+private struct LearnedFactsView: View {
+    @ObservedObject private var session = AppSession.shared
+    @StateObject private var client = AccountClient()
+    @State private var facts: [AccountClient.LearnedFact] = []
+    @State private var loading = true
+    @State private var deletingId: Int?
+    @State private var pendingDeletion: AccountClient.LearnedFact?
+    @State private var loadedAccountId: Int?
+    @State private var requestId = UUID()
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            Section {
+                Text("Review observations saved from your conversations. Forget any that are wrong or outdated.")
+                    .foregroundStyle(.secondary)
+            }
+            if loading { ProgressView("Loading saved observations…") }
+            if let error {
+                Section {
+                    Text(error).foregroundStyle(.red)
+                    Button("Try again") { Task { await load() } }
+                        .disabled(loading || deletingId != nil)
+                }
+            }
+            if !loading && error == nil && facts.isEmpty {
+                ContentUnavailableView("No saved observations", systemImage: "brain.head.profile",
+                    description: Text("Observations Zia saves from your conversations will appear here."))
+            }
+            Section("Saved observations") {
+                ForEach(facts) { fact in
+                    HStack(alignment: .top, spacing: 16) {
+                        Text(fact.summary)
+                        Spacer()
+                        if deletingId == fact.id {
+                            ProgressView("Forgetting…")
+                        } else {
+                            Button("Forget", role: .destructive) { pendingDeletion = fact }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Forget saved observation: \(fact.summary)")
+                                .disabled(loading || deletingId != nil)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Saved observations")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Refresh", systemImage: "arrow.clockwise") { Task { await load() } }
+                    .disabled(loading || deletingId != nil)
+            }
+        }
+        .task { await load() }
+        .refreshable { if !loading && deletingId == nil { await load() } }
+        .confirmationDialog("Forget this saved observation?", isPresented: Binding(
+            get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }
+        ), titleVisibility: .visible, presenting: pendingDeletion) { fact in
+            Button("Forget", role: .destructive) { Task { await forget(fact) } }
+            Button("Cancel", role: .cancel) { pendingDeletion = nil }
+        } message: { fact in
+            Text(fact.summary)
+        }
+    }
+
+    @MainActor private func load() async {
+        guard let accountId = session.userId else {
+            facts = []
+            error = AccountClient.MemoryError.signedOut.localizedDescription
+            loading = false
+            return
+        }
+        if loadedAccountId != accountId { facts = [] }
+        let currentRequest = UUID()
+        requestId = currentRequest
+        loadedAccountId = accountId
+        loading = true
+        error = nil
+        do {
+            let loaded = try await client.learnedFacts(accountId: accountId)
+            guard !Task.isCancelled, requestId == currentRequest, session.userId == accountId else { return }
+            facts = loaded
+        } catch {
+            guard !Task.isCancelled, requestId == currentRequest, session.userId == accountId else { return }
+            self.error = (error as? AccountClient.MemoryError)?.localizedDescription
+                ?? "Couldn't load your saved observations. Try again."
+        }
+        if requestId == currentRequest { loading = false }
+    }
+
+    @MainActor private func forget(_ fact: AccountClient.LearnedFact) async {
+        guard let accountId = loadedAccountId, accountId == session.userId, deletingId == nil else { return }
+        deletingId = fact.id
+        error = nil
+        do {
+            try await client.forgetLearnedFact(fact.id, accountId: accountId)
+            guard session.userId == accountId, loadedAccountId == accountId else { return }
+            facts.removeAll { $0.id == fact.id }
+        } catch {
+            guard session.userId == accountId, loadedAccountId == accountId else { return }
+            self.error = (error as? AccountClient.MemoryError)?.localizedDescription
+                ?? "Couldn't forget this observation. Try again."
+        }
+        deletingId = nil
+    }
 }

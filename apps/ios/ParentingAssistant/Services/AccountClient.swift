@@ -1,8 +1,73 @@
 import Foundation
+import Combine
 
 /// Client for account management operations
 @MainActor
 final class AccountClient: ObservableObject {
+    private let memorySession: URLSession
+
+    init(memorySession: URLSession = URLSession(configuration: .ephemeral)) {
+        self.memorySession = memorySession
+    }
+
+    struct LearnedFact: Decodable, Identifiable {
+        let id: Int
+        let summary: String
+    }
+
+    private struct LearnedFactsResponse: Decodable {
+        let facts: [LearnedFact]
+    }
+
+    enum MemoryError: LocalizedError {
+        case signedOut, invalidResponse, unavailable
+
+        var errorDescription: String? {
+            switch self {
+            case .signedOut: return "Please sign in again to manage saved observations."
+            case .invalidResponse: return "Couldn't read your saved observations. Try again."
+            case .unavailable: return "Couldn't reach your saved observations. Try again."
+            }
+        }
+    }
+
+    func learnedFacts(accountId: Int) async throws -> [LearnedFact] {
+        let data = try await memoryRequest(path: "v1/profile/knowledge", method: "GET",
+                                           accountId: accountId, accepted: [200])
+        guard let response = try? JSONDecoder().decode(LearnedFactsResponse.self, from: data),
+              Set(response.facts.map(\.id)).count == response.facts.count,
+              response.facts.allSatisfy({ $0.id > 0 && !$0.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            throw MemoryError.invalidResponse
+        }
+        return response.facts
+    }
+
+    func forgetLearnedFact(_ id: Int, accountId: Int) async throws {
+        guard id > 0 else { throw MemoryError.invalidResponse }
+        // A fact already deleted by another request has reached the desired state.
+        _ = try await memoryRequest(path: "v1/profile/knowledge/\(id)", method: "DELETE",
+                                    accountId: accountId, accepted: [204, 404])
+    }
+
+    private func memoryRequest(path: String, method: String, accountId: Int,
+                               accepted: Set<Int>) async throws -> Data {
+        guard AppSession.shared.userId == accountId, let jwt = AppSession.shared.jwt else {
+            throw MemoryError.signedOut
+        }
+        var request = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
+        request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let (data, response) = try await memorySession.data(for: request)
+        guard !Task.isCancelled, AppSession.shared.userId == accountId else {
+            throw CancellationError()
+        }
+        guard let http = response as? HTTPURLResponse else { throw MemoryError.invalidResponse }
+        if http.statusCode == 401 { throw MemoryError.signedOut }
+        guard accepted.contains(http.statusCode) else { throw MemoryError.unavailable }
+        return data
+    }
 
     struct DataSummary: Codable {
         let userId: Int
