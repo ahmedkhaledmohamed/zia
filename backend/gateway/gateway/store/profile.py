@@ -14,6 +14,7 @@ Pantry structure:
 }
 """
 import datetime as dt
+import hashlib
 import json
 import os
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,13 @@ from gateway.db.connection import get_connection
 from gateway.services.profile_review import merge_context, snapshot
 
 TTL_DAYS = int(os.getenv("MEMORY_TTL_DAYS", "90"))
+RETRACTION_KIND = "memory_retraction"
+
+
+def _retraction_key(user_id: int, key: str) -> str:
+    # Do not retain the original, potentially human-readable fact key.
+    digest = hashlib.sha256(f"{user_id}\0{key}".encode()).hexdigest()
+    return "retracted/" + digest
 
 
 # -------- Profiles --------
@@ -144,6 +152,13 @@ def upsert_memory(
             consent = cur.fetchone()
             if consent is None or consent[0] is not True:
                 return None
+            if key:
+                cur.execute("""
+                    SELECT 1 FROM user_memories
+                    WHERE user_id=%s AND key=%s AND kind=%s
+                """, (user_id, _retraction_key(user_id, key), RETRACTION_KIND))
+                if cur.fetchone() is not None:
+                    return None
         if key:
             # Upsert by key
             cur.execute("""
@@ -176,8 +191,9 @@ def query_memories(
     limit: int = 100
 ) -> List[Dict[str, Any]]:
     """Query user memories with optional filters."""
-    conds = ["user_id=%s"]
-    vals = [user_id]
+    # Retraction markers are internal metadata, never user facts or context.
+    conds = ["user_id=%s", "kind <> %s"]
+    vals = [user_id, RETRACTION_KIND]
 
     if kinds:
         conds.append("kind = ANY(%s)")
@@ -243,10 +259,29 @@ def query_memories(
 
 
 def delete_memory(user_id: int, mem_id: int) -> bool:
-    """Delete a memory by ID (only if owned by user_id)."""
-    with get_connection() as _conn, _conn.cursor() as cur:
+    """Remove an owned memory; block automatic recreation of its exact KG key.
+
+    The profile lock serializes with consent-guarded extraction writes. A writer
+    finishing first is deleted; one finishing later sees the retraction marker.
+    The marker retains no original key, value or evidence. Semantically equivalent
+    facts with different keys still require the separate correction policy.
+    """
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        cur.execute("SELECT user_id FROM user_profiles WHERE user_id=%s FOR UPDATE", (user_id,))
         cur.execute(
-            "DELETE FROM user_memories WHERE id=%s AND user_id=%s",
-            (mem_id, user_id)
+            "DELETE FROM user_memories WHERE id=%s AND user_id=%s RETURNING kind, key",
+            (mem_id, user_id),
         )
-        return cur.rowcount > 0
+        row = cur.fetchone()
+        if row is None:
+            return False
+        kind, key = row
+        if kind in {"kg_preference", "kg_schedule", "kg_history", "kg_pattern"} and key:
+            cur.execute("""
+                INSERT INTO user_memories (user_id, kind, key, value, expires_at)
+                VALUES (%s, %s, %s, %s, NULL)
+                ON CONFLICT (user_id, key) DO UPDATE
+                  SET kind=EXCLUDED.kind, value=EXCLUDED.value, expires_at=NULL
+            """, (user_id, RETRACTION_KIND, _retraction_key(user_id, key),
+                  json.dumps({"source": "user_retraction"})))
+        return True
