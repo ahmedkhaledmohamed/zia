@@ -14,6 +14,7 @@ Pantry structure:
 }
 """
 import datetime as dt
+import hashlib
 import json
 import os
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,13 @@ from gateway.db.connection import get_connection
 from gateway.services.profile_review import merge_context, snapshot
 
 TTL_DAYS = int(os.getenv("MEMORY_TTL_DAYS", "90"))
+RETRACTION_KIND = "memory_retraction"
+
+
+def _retraction_key(user_id: int, key: str) -> str:
+    # Do not retain the original, potentially human-readable fact key.
+    digest = hashlib.sha256(f"{user_id}\0{key}".encode()).hexdigest()
+    return "retracted/" + digest
 
 
 # -------- Profiles --------
@@ -104,18 +112,31 @@ def update_profile(user_id: int, patch: Dict[str, Any], *, expected_revision=Non
 
 # -------- Memories --------
 
+def ai_memory_allowed(user_id: int) -> bool:
+    """Check the current persisted opt-in without creating or loading a profile."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT consent_ai FROM user_profiles WHERE user_id=%s", (user_id,))
+        row = cur.fetchone()
+    return row is not None and row[0] is True
+
+
 def upsert_memory(
     user_id: int,
     kind: str,
     key: Optional[str],
     value: Dict[str, Any],
-    ttl_days: Optional[int] = None
-) -> int:
+    ttl_days: Optional[int] = None,
+    *, require_ai_consent: bool = False,
+    observed_at: dt.datetime | None = None,
+) -> int | None:
     """Insert or update a memory.
 
     If key is provided, upserts based on (user_id, key).
     Otherwise, always inserts a new row.
+    Automatic AI writes lock and recheck consent in the write transaction.
     """
+    if observed_at is not None and (observed_at.tzinfo is None or observed_at.utcoffset() is None):
+        raise ValueError("Memory observation time must include a timezone")
     ttl = ttl_days if ttl_days is not None else TTL_DAYS
     exp = (dt.datetime.utcnow() + dt.timedelta(days=ttl)) if ttl > 0 else None
 
@@ -128,19 +149,32 @@ def upsert_memory(
         # No encryption - store as JSONB
         enc = json.dumps(value)
 
-    with get_connection() as _conn, _conn.cursor() as cur:
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        if require_ai_consent:
+            cur.execute("SELECT consent_ai FROM user_profiles WHERE user_id=%s FOR SHARE", (user_id,))
+            consent = cur.fetchone()
+            if consent is None or consent[0] is not True:
+                return None
+            if key:
+                cur.execute("""
+                    SELECT 1 FROM user_memories
+                    WHERE user_id=%s AND key=%s AND kind=%s
+                """, (user_id, _retraction_key(user_id, key), RETRACTION_KIND))
+                if cur.fetchone() is not None:
+                    return None
         if key:
             # Upsert by key
             cur.execute("""
-                INSERT INTO user_memories (user_id, kind, key, value, expires_at)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO user_memories (user_id, kind, key, value, expires_at, created_at)
+                VALUES (%s, %s, %s, %s, %s, COALESCE(%s::timestamptz, NOW()))
                 ON CONFLICT (user_id, key) DO UPDATE
                   SET value=EXCLUDED.value,
                       kind=EXCLUDED.kind,
                       expires_at=EXCLUDED.expires_at,
-                      created_at=NOW()
+                      created_at=EXCLUDED.created_at
+                WHERE %s::timestamptz IS NULL OR user_memories.created_at <= EXCLUDED.created_at
                 RETURNING id
-            """, (user_id, kind, key, enc, exp))
+            """, (user_id, kind, key, enc, exp, observed_at, observed_at))
         else:
             # Always insert new (no key means no deduplication)
             cur.execute("""
@@ -150,7 +184,7 @@ def upsert_memory(
             """, (user_id, kind, None, enc, exp))
 
         row = cur.fetchone()
-        return int(row[0])
+        return int(row[0]) if row is not None else None
 
 
 def query_memories(
@@ -161,8 +195,9 @@ def query_memories(
     limit: int = 100
 ) -> List[Dict[str, Any]]:
     """Query user memories with optional filters."""
-    conds = ["user_id=%s"]
-    vals = [user_id]
+    # Retraction markers are internal metadata, never user facts or context.
+    conds = ["user_id=%s", "kind <> %s"]
+    vals = [user_id, RETRACTION_KIND]
 
     if kinds:
         conds.append("kind = ANY(%s)")
@@ -180,7 +215,7 @@ def query_memories(
         SELECT id, kind, key, value, created_at, expires_at
         FROM user_memories
         WHERE {where}
-        ORDER BY id DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT %s
     """
     vals.append(limit)
@@ -227,11 +262,42 @@ def query_memories(
     return out
 
 
+def retracted_memory_keys(user_id: int, keys: list[str]) -> set[str]:
+    """Check candidate keys without returning internal retraction metadata."""
+    candidates = {_retraction_key(user_id, key): key for key in keys}
+    if not candidates:
+        return set()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT key FROM user_memories
+            WHERE user_id=%s AND kind=%s AND key=ANY(%s)""",
+                    (user_id, RETRACTION_KIND, list(candidates)))
+        return {candidates[row[0]] for row in cur.fetchall()}
+
+
 def delete_memory(user_id: int, mem_id: int) -> bool:
-    """Delete a memory by ID (only if owned by user_id)."""
-    with get_connection() as _conn, _conn.cursor() as cur:
+    """Remove an owned memory; block automatic recreation of its exact KG key.
+
+    The profile lock serializes with consent-guarded extraction writes. A writer
+    finishing first is deleted; one finishing later sees the retraction marker.
+    The marker retains no original key, value or evidence. Semantically equivalent
+    facts with different keys still require the separate correction policy.
+    """
+    with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
+        cur.execute("SELECT user_id FROM user_profiles WHERE user_id=%s FOR UPDATE", (user_id,))
         cur.execute(
-            "DELETE FROM user_memories WHERE id=%s AND user_id=%s",
-            (mem_id, user_id)
+            "DELETE FROM user_memories WHERE id=%s AND user_id=%s RETURNING kind, key",
+            (mem_id, user_id),
         )
-        return cur.rowcount > 0
+        row = cur.fetchone()
+        if row is None:
+            return False
+        kind, key = row
+        if kind in {"kg_preference", "kg_schedule", "kg_history", "kg_pattern"} and key:
+            cur.execute("""
+                INSERT INTO user_memories (user_id, kind, key, value, expires_at)
+                VALUES (%s, %s, %s, %s, NULL)
+                ON CONFLICT (user_id, key) DO UPDATE
+                  SET kind=EXCLUDED.kind, value=EXCLUDED.value, expires_at=NULL
+            """, (user_id, RETRACTION_KIND, _retraction_key(user_id, key),
+                  json.dumps({"source": "user_retraction"})))
+        return True

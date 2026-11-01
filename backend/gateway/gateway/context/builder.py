@@ -52,8 +52,10 @@ def build_context(
     try:
         prof = get_or_create_profile(user_id)
 
-        # Check consent before loading AI-enhanced data
-        if prof.get("consent_ai", True):
+        # A failed/missing opt-in must not fall through to learned or legacy context.
+        if prof.get("consent_ai") is not True:
+            return context
+        if prof.get("consent_ai") is True:
             normalized = normalize_profile(prof)
             context["profile"] = {
                 key: normalized.get(key, {})
@@ -136,12 +138,12 @@ def build_context(
         # Invalid exclusions must not become an empty planning profile.
         raise
     except Exception:
-        # Don't fail if profile loading fails - continue with legacy household
-        # Still try to add basic time context
+        # Consent could not be verified. Keep basic time context only.
         try:
             context["time"] = get_time_context()
         except Exception:
             pass
+        return context
 
     # M3.5: Language preference from profile (can be overridden by Accept-Language header)
     try:

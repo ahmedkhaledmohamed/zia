@@ -3,7 +3,7 @@ import json
 import os
 import random
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -104,6 +104,7 @@ async def assist_stream(
     user_id: int = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    memory_observed_at = datetime.now(UTC)
     # Step 31: Pass domain-specific context to build_context
     # For meals mode, pass domains=["meals"] to get meal-specific memories
     # For routines mode, pass domains=["routines"] to get routine-specific memories
@@ -338,6 +339,7 @@ async def assist_stream(
                         user_message=inp.goal,
                         ai_response=final_text[:800],
                         profile=profile_data,
+                        observed_at=memory_observed_at,
                     )
                 except Exception:
                     pass  # Don't fail if knowledge extraction fails

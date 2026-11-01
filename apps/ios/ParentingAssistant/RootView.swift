@@ -29,11 +29,14 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            MealWeekPage(page: .today, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals })
+            MealWeekPage(page: .today, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals },
+                         openBedtime: { destination = .routines }, openChores: { destination = .chores })
                 .tabItem { Label("Today", systemImage: "house") }.tag(0)
-            MealWeekPage(page: .week, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals })
+            MealWeekPage(page: .week, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals },
+                         openBedtime: { destination = .routines }, openChores: { destination = .chores })
                 .tabItem { Label("Week", systemImage: "calendar") }.tag(1)
-            MealWeekPage(page: .shop, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals })
+            MealWeekPage(page: .shop, openWeek: { selectedTab = 1 }, openShop: { selectedTab = 2 }, createPlan: { destination = .meals },
+                         openBedtime: { destination = .routines }, openChores: { destination = .chores })
                 .tabItem { Label("Shop", systemImage: "cart") }.tag(2)
             ProfileView()
                 .tabItem { Label("Household", systemImage: "person.2") }.tag(3)

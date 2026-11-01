@@ -8,22 +8,25 @@ Uses a two-phase approach:
 
 Enhanced with structured step extraction for Run Mode (Step 42).
 """
+import asyncio
 import os
-import json
 import re
-import numpy as np
+import unicodedata
 from datetime import date
-from typing import Dict, Any, List, AsyncGenerator, Tuple, Optional
+from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from gateway.agents.base import BaseAgent
 from gateway.agents.llm_runtime import embed_and_retrieve
-from gateway.agents.routing import run_planner_routed, run_synthesis_routed, choose_model
-from gateway.agents.llm_runtime import stream_llm_chat
-from gateway.store.artifacts import list_artifacts
+from gateway.agents.routing import run_planner_routed
 from gateway.model_router import ModelRouter
-from gateway.services.time_context import build_time_hints_for_routines
+from gateway.model_router.task_policy import structured_chat
 from gateway.services.localization import get_language_instruction
-
+from gateway.services.profile_context import normalize_profile
+from gateway.services.time_context import build_time_hints_for_routines
+from gateway.store.artifacts import list_artifacts
 
 # Step icon mappings for Run Mode
 STEP_ICON_MAPPINGS = {
@@ -195,7 +198,7 @@ def _extract_steps_from_text(text: str) -> List[Dict[str, Any]]:
         # "1. Step title" (no description)
         r'^\s*(\d+)[.)\]]\s*[*•-]?\s*\**(.+?)\**\s*$',
         # "• Step title: description" or "- Step title: description"
-        r'^\s*[•*-]\s*\**([^:.\n-]+?)\**\s*[:–-]\s*(.+?)$',
+        r'^\s*[•*-]\s+\**([^:.\n-]+?)\**\s*[:–-]\s*(.+?)$',
         # "Step 1: Title" format
         r'^\s*[Ss]tep\s*(\d+)\s*[:–-]\s*\**(.+?)\**\s*$',
     ]
@@ -204,7 +207,7 @@ def _extract_steps_from_text(text: str) -> List[Dict[str, Any]]:
     step_order = 0
 
     for line in lines:
-        line = line.strip()
+        line = re.sub(r'^([0-9])\ufe0f?\u20e3\s*', r'\1. ', line.strip())
         if not line:
             continue
 
@@ -292,6 +295,67 @@ def _estimate_total_duration(steps: List[Dict[str, Any]]) -> int:
     return sum(step.get("duration_minutes", 5) for step in steps)
 
 
+class RoutineStep(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1, max_length=300)
+    duration_minutes: int = Field(ge=1, le=30)
+
+
+class RoutineGuide(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    steps: list[RoutineStep] = Field(min_length=1, max_length=8)
+    tip: str = Field(max_length=240)
+
+    @model_validator(mode="after")
+    def runnable_instructions(self):
+        if any(not step.title.strip() or not step.description.strip() for step in self.steps):
+            raise ValueError("Routine steps require nonempty titles and instructions")
+        values = [self.tip] + [part for step in self.steps for part in (step.title, step.description)]
+        for value in values:
+            normalized = unicodedata.normalize("NFKC", value).replace("∶", ":")
+            if re.search(r"\b\d{1,2}\s*:\s*\d{2}\b|\b\d{1,2}\s*(?:am|pm)\b", normalized, re.IGNORECASE):
+                raise ValueError("Routine clock times must be calculated from durations")
+        return self
+
+
+def _render_guide(guide: RoutineGuide, prompt: str, target_time: str | None = None) -> tuple[str, list[dict]]:
+    """Keep displayed instructions, native cards and clock arithmetic consistent."""
+    steps = [{"order": index, "title": step.title, "description": step.description,
+              "icon": _get_step_icon(step.title), "duration_minutes": step.duration_minutes}
+             for index, step in enumerate(guide.steps)]
+    text = "\n\n".join(f"{index + 1}. {step['title']} ({step['duration_minutes']} min): {step['description']}"
+                         for index, step in enumerate(steps))
+    if guide.tip:
+        text += "\n\n" + guide.tip
+    clock = r"(\d{1,2}):([0-5]\d)\s*(AM|PM)?"
+    normalized_prompt = unicodedata.normalize("NFKC", prompt).replace("∶", ":")
+    targets = re.findall(r"(?:by|end(?:ing)?(?:\s+at)?|finish(?:ing)?(?:\s+at)?|bedtime\s+at)\s*" + clock,
+                         normalized_prompt, re.IGNORECASE)
+    if not targets and target_time and not re.search(clock, normalized_prompt, re.IGNORECASE):
+        match = re.fullmatch(clock, target_time.strip(), re.IGNORECASE)
+        if match:
+            targets = [match.groups()]
+    if targets:
+        raw_hour, raw_minute, suffix = targets[-1]
+        hour, minute = int(raw_hour), int(raw_minute)
+        if hour > 23 or (suffix and not 1 <= hour <= 12):
+            raise ValueError("Review the target routine time before planning.")
+        if suffix:
+            hour = hour % 12 + (12 if suffix.upper() == "PM" else 0)
+        duration = sum(step["duration_minutes"] for step in steps)
+        start = (hour * 60 + minute - duration) % 1440
+        text += f"\n\n{start // 60:02d}:{start % 60:02d} → {hour:02d}:{minute:02d} · {duration} min"
+    return text, steps
+
+
+class RoutinePlanning(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    routine_type: str = Field(min_length=1, max_length=40)
+    age_range: str = Field(min_length=1, max_length=40)
+    search_query: str = Field(min_length=1, max_length=300)
+
+
 class RoutineAgent(BaseAgent):
     """Agent for daily routine planning and guidance."""
 
@@ -361,6 +425,7 @@ class RoutineAgent(BaseAgent):
                 "meta": {"routine_type": str, "age_range": str}
             }
         """
+        profile = normalize_profile(profile)
         # Step 31: Extract household info from canonical profile structure
         # Use `or {}` to handle explicit null values in profile
         household = profile.get("household") or {}
@@ -436,7 +501,8 @@ Routine preferences from history:
 
 Determine the routine type and search query."""
 
-        planning_result = run_planner_routed(
+        planning_result = await asyncio.to_thread(
+            run_planner_routed,
             intent="routines",
             user_prompt=planning_user,
             system=planning_system,
@@ -446,17 +512,12 @@ Determine the routine type and search query."""
 
         # Parse planning output
         try:
-            plan = json.loads(planning_result["text"])
-            if not isinstance(plan, dict):
-                raise ValueError("LLM returned non-dict JSON (e.g., null)")
+            plan = RoutinePlanning.model_validate_json(planning_result["text"]).model_dump()
             routine_type = plan.get("routine_type", "bedtime")
             age_range = plan.get("age_range", "3-5")
             search_query = plan.get("search_query", prompt)
-        except (json.JSONDecodeError, ValueError, AttributeError):
-            # Fallback if JSON parsing fails or returns non-dict
-            routine_type = "bedtime"
-            age_range = "3-5"
-            search_query = prompt
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("The routine plan could not be validated. Please try again.") from None
 
         # Phase 2: RAG - retrieve routine knowledge
         knowledge = await embed_and_retrieve(
@@ -485,6 +546,8 @@ Determine the routine type and search query."""
         MAX_RETRIES = 2
 
         synthesis_result = None
+        synthesis_usage = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+        synthesis_cost = 0.0
         similarity_score = 1.0
 
         for attempt in range(MAX_RETRIES + 1):
@@ -498,17 +561,15 @@ Determine the routine type and search query."""
 
             # Phase 3: Synthesis - generate routine guidance
             lang_instruction = get_language_instruction(context)
-            synthesis_system = f"""You are a caring parenting assistant.
-Create a warm, practical daily routine guide based on the user's request and knowledge base.
+            synthesis_system = f"""You are a caring parenting assistant selecting a practical routine.
+Return only JSON with steps and a short optional tip. Each step has title,
+description and duration_minutes (a positive integer). Give 5-6 short,
+age-appropriate steps. Respect explicit exclusions, avoid known triggers,
+and include the requested wind-down activities. Do not invent identities or research.
+Do not include clock times: the application calculates timing from step durations.
+Do not promise that a child will fall asleep at a particular time.
+{variety_emphasis}{lang_instruction}"""
 
-Include:
-- Brief introduction
-- Step-by-step routine (5-8 steps)
-- Tips for consistency and success
-- Encouragement for the parent
-
-Keep it age-appropriate, calm, and screen-free.
-IMPORTANT: {variety_emphasis}{lang_instruction}"""
 
             # Build variety instruction with increasing strength
             variety_note = ""
@@ -570,13 +631,23 @@ IMPORTANT:
 {kg_note}{cd_note}
 Create a helpful routine guide."""
 
-            synthesis_result = run_synthesis_routed(
-                intent="routines",
-                user_prompt=synthesis_user,
-                system=synthesis_system,
-                user_id=user_id,
-                max_tokens=800,
+            synthesis_result = await asyncio.to_thread(
+                structured_chat, "routine_synthesis",
+                [{"role": "system", "content": synthesis_system},
+                 {"role": "user", "content": synthesis_user}],
+                RoutineGuide.model_json_schema(),
             )
+            synthesis_result = dict(synthesis_result)
+            try:
+                guide = RoutineGuide.model_validate_json(synthesis_result["text"])
+            except (ValueError, TypeError):
+                raise ValueError("The routine steps could not be validated. Please try again.") from None
+            synthesis_result["text"], synthesis_result["steps"] = _render_guide(
+                guide, prompt, bedtime_countdown.get("target") if routine_type == "bedtime" else None)
+            synthesis_result["meta"] = {"routed_model": synthesis_result["model"], "cache_hit": False}
+            for key in synthesis_usage:
+                synthesis_usage[key] += synthesis_result["usage"][key]
+            synthesis_cost += synthesis_result["cost_usd"]
 
             # Check similarity with recent artifacts
             if recent_texts:
@@ -595,12 +666,12 @@ Create a helpful routine guide."""
 
         # Combine usage and cost
         total_usage = {
-            "input_tokens": planning_result["usage"]["input_tokens"] + synthesis_result["usage"]["input_tokens"],
-            "output_tokens": planning_result["usage"]["output_tokens"] + synthesis_result["usage"]["output_tokens"],
-            "total_tokens": planning_result["usage"]["total_tokens"] + synthesis_result["usage"]["total_tokens"],
+            "input_tokens": planning_result["usage"]["input_tokens"] + synthesis_usage["input_tokens"],
+            "output_tokens": planning_result["usage"]["output_tokens"] + synthesis_usage["output_tokens"],
+            "total_tokens": planning_result["usage"]["total_tokens"] + synthesis_usage["total_tokens"],
         }
 
-        total_cost = planning_result["cost_usd"] + synthesis_result["cost_usd"]
+        total_cost = planning_result["cost_usd"] + synthesis_cost
 
         # Aggregate routing/cache metadata
         planning_meta = planning_result.get("meta", {})
@@ -608,7 +679,7 @@ Create a helpful routine guide."""
 
         # Extract structured steps for Run Mode (Step 42)
         routine_text = synthesis_result["text"]
-        steps = _extract_steps_from_text(routine_text)
+        steps = synthesis_result["steps"]
         total_duration = _estimate_total_duration(steps)
 
         return {
@@ -634,240 +705,10 @@ Create a helpful routine guide."""
         }
 
     async def run_streaming(
-        self,
-        user_id: int,
-        prompt: str,
-        profile: Dict[str, Any],
-        context: Dict[str, Any],
+        self, user_id: int, prompt: str, profile: Dict[str, Any], context: Dict[str, Any],
     ) -> AsyncGenerator[Tuple[str, Optional[Dict[str, Any]]], None]:
-        """
-        Execute streaming routine planning workflow.
-
-        Yields tokens as they're generated for real-time streaming to client.
-        Planning and RAG phases are non-streaming, only synthesis streams.
-
-        Yields:
-            Tuple of (token_text, final_result_or_none)
-            - During streaming: (token, None)
-            - At end: ("", {text, usage, cost_usd, meta})
-        """
-        # Extract household info from profile (same as run())
-        household = profile.get("household") or {}
-        schedule = profile.get("schedule") or {}
-
-        kids = household.get("kids") or []
-        child_ages = [k.get("age_years") for k in kids if k.get("age_years") is not None]
-
-        bedtime_prefs = schedule.get("bedtime") or {}
-        weekday_bedtime = bedtime_prefs.get("weekday") or ""
-        weekend_bedtime = bedtime_prefs.get("weekend") or ""
-        wind_down_minutes = bedtime_prefs.get("wind_down_minutes") or 0
-
-        children = household.get("children") or []
-        if not child_ages and children:
-            child_ages = [child.get("age") for child in children if child.get("age")]
-
-        memories = context.get("memories", [])
-        soothing_activities = []
-        avoid_activities = []
-        for mem in memories:
-            val = mem.get("value", {})
-            if isinstance(val, dict) and val.get("domain") == "routines":
-                sentiment = val.get("sentiment", "")
-                activity = val.get("activity", "")
-                if sentiment == "like" and activity:
-                    soothing_activities.append(activity)
-                elif sentiment == "dislike" and activity:
-                    avoid_activities.append(activity)
-                if val.get("avoid", False) and activity:
-                    avoid_activities.append(activity)
-
-        # Step 44: Extract time context for time-aware routine planning (streaming)
-        time_ctx = context.get("time", {})
-        time_hints = build_time_hints_for_routines(time_ctx)
-        time_aware_prompt = "\n".join(time_hints) if time_hints else ""
-
-        # M1.4: Extract feedback instructions from context
-        feedback_instructions = ""
-        if context.get("feedback_instructions"):
-            feedback_instructions = f"\n\nIMPORTANT - User Feedback to Incorporate:\nThe user has given feedback on previous routines. Please adjust accordingly:\n{context['feedback_instructions']}"
-
-        # Phase 1: Planning (non-streaming)
-        planning_system = """You are a routine planning assistant.
-Analyze the user's request and determine what type of routine they need.
-
-Return ONLY a JSON object with this structure:
-{
-    "routine_type": "bedtime|morning|nap|other",
-    "age_range": "0-2|3-5|6-12",
-    "search_query": "brief search terms for routine knowledge"
-}"""
-
-        planning_user = f"""User request: {prompt}
-
-{time_aware_prompt}
-
-Children ages: {child_ages if child_ages else "not specified"}
-Bedtime schedule:
-- Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
-- Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
-- Wind-down time: {wind_down_minutes} minutes
-
-Routine preferences from history:
-- Soothing activities that helped: {soothing_activities[:5] if soothing_activities else "none recorded"}
-- Activities to avoid: {avoid_activities[:5] if avoid_activities else "none recorded"}
-
-Determine the routine type and search query."""
-
-        planning_result = run_planner_routed(
-            intent="routines",
-            user_prompt=planning_user,
-            system=planning_system,
-            user_id=user_id,
-            max_tokens=200,
-        )
-
-        try:
-            plan = json.loads(planning_result["text"])
-            if not isinstance(plan, dict):
-                raise ValueError("LLM returned non-dict JSON")
-            routine_type = plan.get("routine_type", "bedtime")
-            age_range = plan.get("age_range", "3-5")
-            search_query = plan.get("search_query", prompt)
-        except (json.JSONDecodeError, ValueError, AttributeError):
-            routine_type = "bedtime"
-            age_range = "3-5"
-            search_query = prompt
-
-        # Phase 2: RAG (non-streaming)
-        knowledge = await embed_and_retrieve(
-            query=search_query,
-            k=4,
-            domain="routines",
-        )
-
-        knowledge_snippets = []
-        for item in knowledge[:3]:
-            content = item.get("content", "")
-            knowledge_snippets.append(content[:200] + "...")
-
-        today = date.today().strftime("%B %d, %Y")
-
-        # Build synthesis prompt
-        lang_instruction = get_language_instruction(context)
-        synthesis_system = f"""You are a caring parenting assistant.
-Create a warm, practical daily routine guide based on the user's request and knowledge base.
-
-Include:
-- Brief introduction
-- Step-by-step routine (5-8 steps)
-- Tips for consistency and success
-- Encouragement for the parent
-
-Keep it age-appropriate, calm, and screen-free.{lang_instruction}"""
-
-        knowledge_str = "".join([f"- {s}\n" for s in knowledge_snippets])
-
-        # Step 44: Add time context to streaming synthesis
-        time_of_day = time_ctx.get("time_of_day", {})
-        day_type = time_ctx.get("day_type", {})
-        user_schedule = time_ctx.get("user_schedule", {})
-        bedtime_countdown = user_schedule.get("bedtime", {})
-
-        # M4.1: Build family knowledge note
-        kg_note = ""
-        if context.get("family_knowledge"):
-            kg_note = f"\nFAMILY KNOWLEDGE (use this to personalize):\n{context['family_knowledge']}\n"
-
-        # M4.3: Build cross-domain context note
-        _cd = ""
-        cross_domain = context.get("cross_domain", {})
-        if cross_domain.get("cross_domain_prompt"):
-            _cd = f"\nCROSS-DOMAIN CONTEXT (meal timing and chore data that affects routines):\n{cross_domain['cross_domain_prompt']}\n"
-
-        synthesis_user = f"""Today's date: {today}
-Current time: {time_of_day.get('label', '')} ({time_of_day.get('description', '')})
-Day type: {day_type.get('day_label', '')}
-
-{time_aware_prompt}
-
-User request: {prompt}
-
-Routine type: {routine_type}
-Child ages: {child_ages if child_ages else "general"}
-
-Schedule context:
-- Weekday bedtime: {weekday_bedtime if weekday_bedtime else "not specified"}
-- Weekend bedtime: {weekend_bedtime if weekend_bedtime else "not specified"}
-- Wind-down time: {wind_down_minutes} minutes before bedtime
-- Minutes until bedtime: {bedtime_countdown.get('minutes_until_bedtime', 'unknown')}
-
-Activity preferences from history:
-- Soothing activities that helped: {soothing_activities[:3] if soothing_activities else "none"}
-- Activities to avoid (triggers/dislikes): {avoid_activities[:3] if avoid_activities else "none"}
-
-Relevant knowledge:
-{knowledge_str}
-IMPORTANT:
-1. Design routine to finish by the target bedtime
-2. Include {wind_down_minutes} minutes of wind-down activities before sleep
-3. Prefer soothing activities that have worked before
-4. AVOID known trigger activities or dislikes
-5. Adjust routine based on time context (abbreviated if near bedtime, relaxed if weekend){feedback_instructions}
-{kg_note}{_cd}
-Create a helpful routine guide."""
-
-        messages = [
-            {"role": "system", "content": synthesis_system},
-            {"role": "user", "content": synthesis_user},
-        ]
-
-        model = choose_model("synthesis", "routines", synthesis_user)
-
-        # Phase 3: Streaming synthesis
-        full_text = ""
-        usage_data = None
-
-        async for token, usage in stream_llm_chat(model, messages, max_tokens=800, temperature=0.7):
-            if token:
-                full_text += token
-                yield (token, None)
-            if usage:
-                usage_data = usage
-
-        # Calculate totals
-        planning_usage = planning_result["usage"]
-        synth_usage = usage_data or {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-
-        total_usage = {
-            "input_tokens": planning_usage["input_tokens"] + synth_usage.get("input_tokens", 0),
-            "output_tokens": planning_usage["output_tokens"] + synth_usage.get("output_tokens", 0),
-            "total_tokens": planning_usage["total_tokens"] + synth_usage.get("total_tokens", 0),
-        }
-
-        total_cost = planning_result["cost_usd"] + (synth_usage.get("cost_usd", 0.0) if usage_data else 0.0)
-
-        planning_meta = planning_result.get("meta", {})
-
-        # Extract structured steps for Run Mode (Step 42)
-        steps = _extract_steps_from_text(full_text)
-        total_duration = _estimate_total_duration(steps)
-
-        yield ("", {
-            "text": full_text,
-            "steps": steps,
-            "total_duration_minutes": total_duration,
-            "usage": total_usage,
-            "cost_usd": total_cost,
-            "meta": {
-                "routine_type": routine_type,
-                "age_range": age_range,
-                "search_query": search_query,
-                "num_knowledge_items": len(knowledge),
-                "planning_model": planning_meta.get("routed_model"),
-                "planning_cache_hit": planning_meta.get("cache_hit", False),
-                "synthesis_model": model,
-                "streaming": True,
-                "num_steps": len(steps),
-            },
-        })
+        """Expose only validated runnable steps through the existing SSE contract."""
+        result = await self.run(user_id, prompt, profile, context)
+        yield result["text"], None
+        result["meta"]["streaming"] = True
+        yield "", result

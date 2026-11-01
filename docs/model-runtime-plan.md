@@ -1,6 +1,6 @@
 # Zia open-weight model migration plan
 
-Status: implementation and a US$5 total synthetic evaluation budget approved. The initial memory policy is merged in PR #196; subsequent publication and rollout remain separately gated. Current source baseline: `4a97988d0d0ad31483f2388f7cdc7100ccd6cc9b`, inspected 30 October 2026.
+Status: implementation and US$5 total synthetic evaluations approved. Deployed source includes PRs #196, #197, #199, #200, #201 and #202. This memory candidate integrates main `766c4bb6640564abb5f006fe3e59a5d83b53e8f0`; publication remains gated by exact-commit review. Original inventory and evaluation sections below retain their dated baselines.
 
 ## Outcome and scope
 
@@ -63,7 +63,7 @@ Use deterministic assertions and human-readable rubrics first. A model judging i
 
 Measure complete-request latency, time to useful output where streaming exists, timeout/error rate and cost per successful workflow. Compare candidates on the same synthetic cases. Proposed user-experience targets are a meal plan within 15 seconds and routine/general first useful output within 5 seconds under normal conditions; treat these as targets to validate, not promises or production percentiles inferred from a tiny sample. If a candidate misses quality or latency gates, keep the previous working policy or prepare a reviewed exception.
 
-Offline tests use mocked provider I/O and isolated persistence. Live synthetic evaluation requires explicit spend approval. Propose a maximum **US$5 total** for this migration's bounded candidate checks; keep a cost ledger and stop at the cap. Ahmed subsequently approved this US$5 total cap for synthetic evaluations. This excludes production writes, top-ups and new paid services. Unknown pricing or unavailable account credit stops a paid run rather than triggering another provider.
+Offline tests use mocked provider I/O and isolated persistence. Live synthetic evaluation requires explicit spend approval. Propose a maximum **US$5 total** for this migration's bounded candidate checks; keep a cost ledger and stop at the cap. This US$5 total synthetic-evaluation cap has been approved. Additional spend, top-ups and new paid services require separate authorization. Unknown pricing or unavailable account credit stops a paid run rather than triggering another provider.
 
 ## Rollout, rollback and privacy
 
@@ -79,7 +79,7 @@ Review the actual provider organization's privacy/retention settings and model l
 
 The agent may autonomously complete authorized audits, source preparation, synthetic fixtures, offline tests, scoped refactoring and review packages after this implementation plan is approved. It must preserve existing exact-commit, PR merge and deployment rules. No standing approval for future commits/merges or paid calls is created by the goal.
 
-Current state: static entry-point inventory completed; initial policy/memory foundation merged in PR #196. Live synthetic memory comparisons are recorded below. Correction semantics, other task policies, index checks and rollout acceptance remain outstanding. Maintain restart instructions and private operational evidence in the existing task handoff.
+Current state: PRs #196 (initial policies/memory), #197 (routing safeguards) and #199 (memory consent) are merged and deployed. The routines/chores/general-assistance candidate is verified locally and awaits publication approval. Draft #198, memory corrections, embedding compatibility, other workload policies and real-client acceptance remain open. The US$5 total synthetic-evaluation budget is approved; preserve its cumulative private ledger and restart evidence in the existing handoff.
 
 ## Static dependency inventory, 30 October 2026
 
@@ -117,9 +117,42 @@ Remaining runtime checks need deliberately scoped access or approval: effective 
 
 ## Implementation progress
 
-PR #196 merged the initial task policies, lazy provider clients and strict user-evidence memory extraction. Only memory consumes the new policy so far; the verified meal request is preserved. Automatic correction/retraction semantics and contradictory legacy memories still need design and isolated-store tests. Other agents, embedding compatibility and judges are not migrated. PR #197 merged and automatically deployed account/context/model/token-limit cache isolation, explicit failures instead of stub output, and sanitized routing diagnostics.
+The first candidate introduces policies for meal selection and memory extraction; only memory consumes the new policy so far, preserving the verified meal request. Unreviewed model overrides fail explicitly. Provider clients initialize lazily. Memory uses a bounded schema with complete user-statement evidence and no assistant/profile facts. Invalid batches produce no writes and sanitized failure logs. A 24-case synthetic English/Arabic target corpus is prepared. Those initial checks established implementation and offline boundaries; later synthetic evaluation evidence is recorded below. Automatic correction/retraction semantics and contradictory legacy memories still need design and isolated-store tests before the memory migration is release-ready. Other agents, legacy routing/cache failures, embedding compatibility and judges are not migrated yet.
 
-The follow-up memory candidate shares the exact production request and validation helpers with a bounded evaluator, clarifies extraction of explicit preferences and schedules, rejects Arabic questions, and estimates known Together model costs using their actual catalog rates. Invalid batches produce no writes. The optional larger-model override is experimental; Qwen remains the default for both declared tasks. No production setting changes are part of this candidate.
+The maintained memory integration check is discovered by the existing PostgreSQL CI job. The local test ran against a task-owned temporary database and removed it afterward. At that initial offline stage, no live model call or production mutation was performed. The policy/memory batch is deployed through PR #196; subsequent evaluations use synthetic data only. Live model-quality and correction/retraction acceptance gates remain unresolved; deployment does not establish that the full migration is complete.
+
+Routing safeguards were subsequently merged and deployed through PR #197: account/context/model/token-limit cache isolation, zero inference usage on cache hits, explicit failures instead of stub text, no implicit basic-router cross-provider fallback, and removal of prompt/provider-error bodies from relevant logs. Embedding-space compatibility and the remaining specialized model policies are still separate work.
+
+
+### Memory consent follow-up
+
+The migration audit found that learned-fact extraction and prompt injection did not consistently honor the existing AI-memory opt-out. The prepared repair checks current persisted consent before extraction and learned-fact prompt reads; a missing profile, missing opt-in or failed consent lookup does not enable those operations. Context building stops before legacy, cross-domain or feedback reads when opt-in cannot be verified. Automatic fact writes additionally lock and recheck the profile row in the insertion transaction, so a completed opt-out during inference prevents the later memory write. Viewing and deleting existing facts remain available to their owner after opting out.
+
+The consent candidate passes 776 unit/HTTP checks and 36 maintained PostgreSQL integration checks, including revocation during model inference, a write racing a pending opt-out, missing-profile rejection and owner-only deletion while opted out. Provider responses were synthetic, the database was disposable and no production household was modified. No model, schema or native-client contract changes are included. This repair does not resolve natural-language corrections, contradictory legacy facts or the remaining workflow model migrations. The separate extraction-quality PR #198 remains a draft; its measured quality results and full memory acceptance gates must still be reviewed.
+
+
+### Routines, chores and general assistance follow-up
+
+PR #199 is merged and automatically deployed. Post-merge CI passed, the deployed API/database health check passed, purchases remain disabled and unauthenticated meal-week access still returns 401. No production household was generated or mutated as an acceptance test.
+
+The next source candidate introduces explicit family planning, family synthesis and structured routine policies. Their defaults use Qwen3.5 9B through Together and ignore legacy global routing overrides. GPT-OSS 120B remains an explicit experimental synthesis override, not a selected default or an automatic fallback. Known model capabilities and catalog cost estimates are shared by synchronous and streaming calls; incomplete managed-provider output or missing usage fails explicitly. Cache keys include policy role/version as well as account, context, model and token limit.
+
+Routine generation returns validated step titles, instructions and positive integer durations. Model-provided clock times are rejected. Text and Run Mode cards are rendered from the same steps. Clock arithmetic uses an explicit finish target or an already resolved household bedtime; an ambiguous clock does not become an inferred finish target. Midnight and AM/PM arithmetic are covered offline. Structured routine generation bypasses the prose-response cache. Existing history/variety behavior is retained, and every successful generation attempt is included in the returned usage/cost estimate.
+
+Chores use one validated planning call. Visible text and saved cards share the exact days and tasks, and integer task durations sum to each day's requested duration. A second generated summary is unnecessary. Feedback and relevant household context remain part of the planning request. Invalid planner output cannot become a fabricated default routine, age range or empty chore schedule.
+
+Both action-plan SSE paths publish the fully validated result before their final event. General assistance retains provider token streaming. Existing HTTP/SSE response fields, native step/card fields and the verified meal selection/recipe path are preserved. Canonical and legacy child ages, including zero, are retained in the three selected workflows; chore planning preserves explicit adult counts instead of inventing two adults.
+
+Synthetic evaluation found that prose-only candidates could produce reversed/late clock times, heading-based fake steps, repetitive responses or inconsistent chore text/cards. A larger model alone did not remove these problems. The final structured pipeline passed seven maintained synthetic cases: routines, chores and general assistance in both response modes, plus an Arabic general-assistance case. Observed routine completion was 2.8–3.7 seconds and chore completion about 2.1 seconds; general assistance produced its first useful streamed text in about 0.25 seconds. These are single-run observations, not production percentiles. A final deterministic target-ambiguity guard was checked by replaying the accepted live routine outputs; it made no additional paid calls or changes to the accepted text/cards.
+
+The candidate passes 831 backend unit/HTTP checks and 36 maintained PostgreSQL integration checks, with no new Ruff findings and real runtime imports. Live evaluation used fixed synthetic profiles with database access blocked, retrieval/history boundaries replaced and the existing approved cumulative budget ledger. No proprietary API keys were needed for those calls. Corpus: `gateway/eval/goldset/family_workflows_v1.json`; the maintained offline checks run with `PYTHONPATH=gateway python -m pytest gateway/tests -q` from `backend/`.
+
+The live sample does not establish production retrieval/index compatibility, saved-history embedding quality, complete multilingual coverage, medical/refusal safety or real-client acceptance. Those remain separately tracked gates. Memory correction/retraction and draft #198 remain unresolved. Other specialized agents, summaries, health paths and evaluation jobs are not migrated by this batch. Do not describe the full migration as complete.
+
+Rollback for this batch is a reviewed source revert and normal automatic deployment. No schema migration, index migration, production setting edit or mobile binary release is included.
+
+Model references for this candidate: [Qwen publisher model card](https://huggingface.co/Qwen/Qwen3.5-9B), [GPT-OSS license/capabilities](https://developers.openai.com/api/docs/models/gpt-oss-120b), [Together catalog/pricing](https://docs.together.ai/docs/serverless/models).
+
 
 ### Synthetic memory evaluation, 30 October 2026
 
@@ -145,3 +178,22 @@ Paid runs require `--allow-paid`, an approved private ledger with current model-
 The follow-up source passes 778 unit/HTTP checks after integration with PR #197 and the maintained 33 PostgreSQL integration checks against a disposable local database; lint introduces no findings relative to the baseline. The isolated memory boundary additionally verifies English/Arabic persistence, account isolation, deduplication, owner-only deletion and preservation of existing records on invalid output/provider failure. This does not test a full production schema migration. The full migration remains incomplete until correction/retraction and the other workload gates pass.
 
 Model references: [Qwen publisher model card](https://huggingface.co/Qwen/Qwen3.5-9B), [GPT-OSS open-weight license and capabilities](https://developers.openai.com/api/docs/models/gpt-oss-120b), [Together model catalog and pricing](https://docs.together.ai/docs/serverless/models), [Together reasoning controls](https://docs.together.ai/docs/inference/chat/reasoning).
+
+
+### Memory correction and legacy-context follow-up, 1 November 2026 UTC
+
+This candidate preserves the deployed consent, managed-provider, family-policy and exact-key retraction safeguards while integrating the extraction-quality/evaluation draft. Qwen remains the default. GPT-OSS remains an experimental explicit memory override, not an automatic fallback or promoted model.
+
+The assist endpoint captures a server observation timestamp before context loading and generation. Automatic memory writes use that request time, not inference completion time. A stale completion cannot overwrite a newer observation of the same fact key. Memory queries order by observation time, then ID, including when a new assertion updates an existing row.
+
+Prompt context includes only statements that pass the complete-statement evidence boundary. Legacy records without usable evidence remain available through the owner listing/deletion endpoints but are omitted from prompts. Unsupported legacy implication/outcome fields are not injected. No production memory is backfilled, deleted or rewritten by this read policy.
+
+A bounded set of literal preference relations handles affirmative/negative forms of like, love, enjoy and prefer, plus the listed Arabic love/like forms. For the same category, subject, relation and object, the newest supported observation is selected; unrelated objects and people remain distinct. Conflicting statements from the same observation are omitted rather than ordered using arbitrary model output. This is a literal correction policy, not a claim to resolve free-form semantic paraphrases, pronoun identity, compound preferences or general schedule replacement. The existing full-statement validator deliberately retains qualifications instead of dropping them to force a match.
+
+Deleting a recognized current preference also prevents an older opposite-polarity record from reappearing in prompt context. Internal retraction metadata remains hidden from ordinary memory queries; lookup failure omits learned context and logs a sanitized category. This extends read behavior without another schema or index migration. Viewing/deleting facts remains account-scoped and available after AI-memory opt-out.
+
+Validation: 853 unit/HTTP checks and 44 maintained PostgreSQL integration checks pass. The database tests reproduce contradictory context on the deployed baseline, then verify request ordering, stale same-key rejection, reassertion of an existing row, English/Arabic corrections, deletion without resurrection and legacy owner management. The database is disposable and provider I/O is synthetic. There are no new Ruff findings relative to current main, and real runtime imports pass.
+
+The extraction request contract and 48-case corpus match the recorded Qwen evaluation. Replaying all recorded validated outputs against the updated validator/read policy preserves them without inference. The original score remains 46/48, with two omitted supported facts; replay is not a new live quality or latency result. No additional paid model calls or production household mutations were used for this follow-up.
+
+Backend correctness does not establish complete native memory management: the iOS app currently has no learned-fact list/deletion controls despite existing backend endpoints. Native access, authenticated device acceptance, unrestricted natural-language correction/forget commands and the broader retrieval/model migration remain separate work. Rollback is a reviewed source revert through normal CI/CD; existing stored facts and retraction markers remain intact.

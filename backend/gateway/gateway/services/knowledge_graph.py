@@ -10,6 +10,7 @@ Categories:
   kg_history    — one-off experiences ("Family tried Thai food last month")
   kg_pattern    — observed trends ("Bedtime drifting 20 min later")
 """
+import datetime as dt
 import hashlib
 import json
 import logging
@@ -19,7 +20,12 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from gateway.model_router.task_policy import structured_chat
-from gateway.store.profile import query_memories, upsert_memory
+from gateway.store.profile import (
+    ai_memory_allowed,
+    query_memories,
+    retracted_memory_keys,
+    upsert_memory,
+)
 
 # Map extraction categories to memory kinds
 CATEGORY_TO_KIND = {
@@ -146,6 +152,8 @@ def extract_facts(
     if not user_message.strip() or len(user_message) > 4000:
         return []
     try:
+        if not ai_memory_allowed(user_id):
+            return []
         messages, schema = extraction_request(user_message)
         result = structured_chat("memory_extraction", messages, schema)
         return validate_extraction(result["text"], user_message)
@@ -155,7 +163,7 @@ def extract_facts(
         return []
 
 
-def upsert_fact(user_id: int, fact: Dict[str, Any]) -> Optional[int]:
+def upsert_fact(user_id: int, fact: Dict[str, Any], *, observed_at=None) -> Optional[int]:
     """Store a single fact in user_memories.
 
     Maps category to kind, generates dedup key, and upserts.
@@ -197,6 +205,8 @@ def upsert_fact(user_id: int, fact: Dict[str, Any]) -> Optional[int]:
             key=full_key,
             value=value,
             ttl_days=ttl,
+            require_ai_consent=True,
+            observed_at=observed_at,
         )
     except Exception:
         logger.warning("memory_operation_unavailable")
@@ -208,19 +218,79 @@ def extract_and_store(
     user_message: str,
     ai_response: str,
     profile: Optional[Dict[str, Any]] = None,
+    *, observed_at=None,
 ) -> int:
     """Extract facts from an interaction and store them.
 
     Convenience method that combines extract_facts + upsert_fact.
     Returns number of facts stored.
     """
+    observed_at = observed_at or dt.datetime.now(dt.UTC)
     facts = extract_facts(user_id, user_message, ai_response, profile)
     stored = 0
     for fact in facts:
-        mem_id = upsert_fact(user_id, fact)
+        mem_id = upsert_fact(user_id, fact, observed_at=observed_at)
         if mem_id:
             stored += 1
     return stored
+
+
+# Recognized literal polarity changes only; no free-form semantic inference.
+_PREFERENCE_RELATIONS = (
+    ("likes", "like", "does not like", "doesn't like", "no longer likes"),
+    ("loves", "love", "does not love", "doesn't love", "no longer loves"),
+    ("enjoys", "enjoy", "does not enjoy", "doesn't enjoy", "no longer enjoys"),
+    ("prefers", "prefer", "does not prefer", "doesn't prefer", "no longer prefers"),
+    ("تحب", "لا تحب", "لم تعد تحب"),
+    ("يحب", "لا يحب", "لم يعد يحب"),
+)
+
+
+def _fact_identity(fact):
+    subject, predicate, obj = (fact[name] for name in ("subject", "predicate", "object"))
+    normalized = _normalized_statement(predicate)
+    alternatives = next((group for group in _PREFERENCE_RELATIONS if normalized in group),
+                        (normalized,)) if fact["category"] == "preference" else (normalized,)
+    identity = (fact["category"], _normalized_statement(subject), alternatives[0],
+                _normalized_statement(obj))
+    keys = ["kg/" + _make_key(subject, alternative, obj) for alternative in alternatives]
+    return identity, keys
+
+
+def _current_supported_facts(user_id, memories):
+    """Use newest supported statements; legacy ungrounded extras stay out of prompts."""
+    candidates = []
+    for memory in memories:
+        value = memory.get("value")
+        if not isinstance(value, dict):
+            continue
+        try:
+            fact = ExtractedFact.model_validate({name: value.get(name)
+                                               for name in ExtractedFact.model_fields})
+            if not _supported_statement(fact, fact.evidence):
+                continue
+        except ValueError:
+            continue
+        data = fact.model_dump()
+        identity, keys = _fact_identity(data)
+        if memory.get("key"):
+            keys.append(memory["key"])
+        candidates.append((identity, keys, data, memory.get("created_at")))
+    blocked = retracted_memory_keys(user_id, [key for _, keys, _, _ in candidates for key in keys])
+    seen = set()
+    current = []
+    for identity, keys, fact, created_at in candidates:
+        if identity in seen or blocked.intersection(keys):
+            continue
+        seen.add(identity)
+        # Different statements from the same observation have no trustworthy
+        # turn order. Omit an ambiguous group rather than choose model ordering.
+        if created_at and any(other_identity == identity and other_time == created_at
+                              and other_fact != fact
+                              for other_identity, _, other_fact, other_time in candidates):
+            continue
+        current.append(fact)
+    return current
 
 
 def get_graph_context(
@@ -241,6 +311,8 @@ def get_graph_context(
     kg_kinds = list(CATEGORY_TO_KIND.values())
 
     try:
+        if not ai_memory_allowed(user_id):
+            return ""
         memories = query_memories(
             user_id=user_id,
             kinds=kg_kinds,
@@ -248,39 +320,11 @@ def get_graph_context(
             include_expired=False,
             limit=limit,
         )
+        facts = _current_supported_facts(user_id, memories)
     except Exception:
         logger.warning("memory_operation_unavailable")
         return ""
-
-    if not memories:
-        return ""
-
-    lines = []
-    for mem in memories:
-        val = mem.get("value", {})
-        if not isinstance(val, dict):
-            continue
-
-        subject = val.get("subject", "")
-        predicate = val.get("predicate", "")
-        obj = val.get("object", "")
-
-        if subject and predicate and obj:
-            line = f"- {subject} {predicate} {obj}"
-
-            # Add extra context if available
-            if val.get("implication"):
-                line += f" → {val['implication']}"
-            if val.get("outcome"):
-                line += f" (outcome: {val['outcome']})"
-            if val.get("when"):
-                line += f" ({val['when']})"
-            if val.get("period"):
-                line += f" ({val['period']})"
-
-            lines.append(line)
-
-    return "\n".join(lines)
+    return "\n".join(f"- {fact['subject']} {fact['predicate']} {fact['object']}" for fact in facts)
 
 
 def list_facts_for_user(user_id: int, limit: int = 50) -> List[Dict[str, Any]]:
