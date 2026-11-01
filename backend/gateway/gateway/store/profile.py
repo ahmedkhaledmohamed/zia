@@ -157,10 +157,11 @@ def upsert_memory(
                 return None
             if key:
                 cur.execute("""
-                    SELECT 1 FROM user_memories
+                    SELECT created_at FROM user_memories
                     WHERE user_id=%s AND key=%s AND kind=%s
                 """, (user_id, _retraction_key(user_id, key), RETRACTION_KIND))
-                if cur.fetchone() is not None:
+                retraction = cur.fetchone()
+                if retraction is not None and (observed_at is None or observed_at <= retraction[0]):
                     return None
         if key:
             # Upsert by key
@@ -262,42 +263,55 @@ def query_memories(
     return out
 
 
-def retracted_memory_keys(user_id: int, keys: list[str]) -> set[str]:
-    """Check candidate keys without returning internal retraction metadata."""
+def retracted_memory_cutoffs(user_id: int, keys: list[str]) -> dict[str, dt.datetime]:
+    """Return observation cutoffs for candidate keys, never source fact content."""
     candidates = {_retraction_key(user_id, key): key for key in keys}
     if not candidates:
-        return set()
+        return {}
     with get_connection() as conn, conn.cursor() as cur:
-        cur.execute("""SELECT key FROM user_memories
+        cur.execute("""SELECT key, value, created_at FROM user_memories
             WHERE user_id=%s AND kind=%s AND key=ANY(%s)""",
                     (user_id, RETRACTION_KIND, list(candidates)))
-        return {candidates[row[0]] for row in cur.fetchall()}
+        result = {}
+        for key, value, deleted_at in cur.fetchall():
+            try:
+                metadata = value if isinstance(value, dict) else json.loads(value)
+                cutoff = dt.datetime.fromisoformat(metadata["forgotten_observed_at"])
+                if cutoff.tzinfo is None:
+                    raise ValueError("Retraction observation lacks timezone")
+            except (KeyError, ValueError, TypeError):
+                # Old markers lack the deleted observation time. Preserve their
+                # conservative boundary; do not rewrite existing personal data.
+                cutoff = deleted_at
+            result[candidates[key]] = cutoff
+        return result
 
 
 def delete_memory(user_id: int, mem_id: int) -> bool:
-    """Remove an owned memory; block automatic recreation of its exact KG key.
+    """Remove an owned memory; block stale automatic recreation of its exact KG key.
 
     The profile lock serializes with consent-guarded extraction writes. A writer
-    finishing first is deleted; one finishing later sees the retraction marker.
+    finishing first is deleted; one finishing later checks its request time against the retraction marker.
     The marker retains no original key, value or evidence. Semantically equivalent
     facts with different keys still require the separate correction policy.
     """
     with get_connection() as _conn, _conn.transaction(), _conn.cursor() as cur:
         cur.execute("SELECT user_id FROM user_profiles WHERE user_id=%s FOR UPDATE", (user_id,))
         cur.execute(
-            "DELETE FROM user_memories WHERE id=%s AND user_id=%s RETURNING kind, key",
+            "DELETE FROM user_memories WHERE id=%s AND user_id=%s RETURNING kind, key, created_at",
             (mem_id, user_id),
         )
         row = cur.fetchone()
         if row is None:
             return False
-        kind, key = row
+        kind, key, observed_at = row
         if kind in {"kg_preference", "kg_schedule", "kg_history", "kg_pattern"} and key:
             cur.execute("""
                 INSERT INTO user_memories (user_id, kind, key, value, expires_at)
                 VALUES (%s, %s, %s, %s, NULL)
                 ON CONFLICT (user_id, key) DO UPDATE
-                  SET kind=EXCLUDED.kind, value=EXCLUDED.value, expires_at=NULL
+                  SET kind=EXCLUDED.kind, value=EXCLUDED.value, expires_at=NULL, created_at=NOW()
             """, (user_id, RETRACTION_KIND, _retraction_key(user_id, key),
-                  json.dumps({"source": "user_retraction"})))
+                  json.dumps({"source": "user_retraction",
+                              "forgotten_observed_at": observed_at.isoformat()})))
         return True

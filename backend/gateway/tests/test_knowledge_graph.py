@@ -159,7 +159,7 @@ def test_current_relation_uses_newest_supported_observation(monkeypatch, old, ne
             row("likes", "pears", "2026-01-01")]
     monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
     monkeypatch.setattr(kg, "query_memories", lambda **_: rows)
-    monkeypatch.setattr(kg, "retracted_memory_keys", lambda *_: set())
+    monkeypatch.setattr(kg, "retracted_memory_cutoffs", lambda *_: {})
     context = kg.get_graph_context(7)
     assert context == f"- Mira {new} rice\n- Mira likes pears"
 
@@ -172,14 +172,14 @@ def test_unverified_legacy_facts_and_unsupported_extras_stay_out_of_prompts(monk
     ]
     monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
     monkeypatch.setattr(kg, "query_memories", lambda **_: rows)
-    monkeypatch.setattr(kg, "retracted_memory_keys", lambda *_: set())
+    monkeypatch.setattr(kg, "retracted_memory_cutoffs", lambda *_: {})
     assert kg.get_graph_context(7) == "- Mira likes rice"
 
 
 def test_retraction_lookup_failure_does_not_reintroduce_old_facts(monkeypatch, caplog):
     monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
     monkeypatch.setattr(kg, "query_memories", lambda **_: [{"value": fact()}])
-    monkeypatch.setattr(kg, "retracted_memory_keys", MagicMock(side_effect=RuntimeError("private secret")))
+    monkeypatch.setattr(kg, "retracted_memory_cutoffs", MagicMock(side_effect=RuntimeError("private secret")))
     assert kg.get_graph_context(7) == ""
     assert "private secret" not in caplog.text
 
@@ -190,5 +190,5 @@ def test_ambiguous_same_observation_omits_relation_instead_of_choosing_model_ord
              "created_at": "2026-02-02"}]
     monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
     monkeypatch.setattr(kg, "query_memories", lambda **_: rows)
-    monkeypatch.setattr(kg, "retracted_memory_keys", lambda *_: set())
+    monkeypatch.setattr(kg, "retracted_memory_cutoffs", lambda *_: {})
     assert kg.get_graph_context(7) == ""

@@ -23,7 +23,7 @@ from gateway.model_router.task_policy import structured_chat
 from gateway.store.profile import (
     ai_memory_allowed,
     query_memories,
-    retracted_memory_keys,
+    retracted_memory_cutoffs,
     upsert_memory,
 )
 
@@ -276,12 +276,20 @@ def _current_supported_facts(user_id, memories):
         if memory.get("key"):
             keys.append(memory["key"])
         candidates.append((identity, keys, data, memory.get("created_at")))
-    blocked = retracted_memory_keys(user_id, [key for _, keys, _, _ in candidates for key in keys])
+    cutoffs = retracted_memory_cutoffs(user_id, [key for _, keys, _, _ in candidates for key in keys])
     seen = set()
     current = []
     for identity, keys, fact, created_at in candidates:
-        if identity in seen or blocked.intersection(keys):
+        if identity in seen:
             continue
+        relevant = [cutoffs[key] for key in keys if key in cutoffs]
+        if relevant:
+            try:
+                observed_at = dt.datetime.fromisoformat(str(created_at))
+                if observed_at.tzinfo is None or any(observed_at <= cutoff for cutoff in relevant):
+                    continue
+            except (TypeError, ValueError):
+                continue
         seen.add(identity)
         # Different statements from the same observation have no trustworthy
         # turn order. Omit an ambiguous group rather than choose model ordering.

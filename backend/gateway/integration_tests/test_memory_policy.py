@@ -150,7 +150,8 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
         self.assertTrue(key.startswith("retracted/"))
         self.assertNotIn("mira", key)
         self.assertNotIn("rice", key)
-        self.assertEqual(value, {"source": "user_retraction"})
+        self.assertEqual(set(value), {"source", "forgotten_observed_at"})
+        self.assertEqual(value["source"], "user_retraction")
         self.assertIsNone(expiry)
         self.assertEqual(profile.query_memories(1, kinds=[profile.RETRACTION_KIND],
                                                include_expired=True), [])
@@ -258,4 +259,45 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
         mid = kg.upsert_fact(1, {**fact, "predicate": "لا تحب", "evidence": "ليلى لا تحب التفاح."})
         self.assertEqual(kg.get_graph_context(1), "- ليلى لا تحب التفاح")
         self.assertTrue(profile.delete_memory(1, mid))
+        self.assertEqual(kg.get_graph_context(1), "")
+
+
+    def test_deleting_older_polarity_preserves_newer_correction(self):
+        from datetime import UTC, datetime, timedelta
+        first = datetime.now(UTC) - timedelta(minutes=1)
+        positive = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                    "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        old = kg.upsert_fact(1, positive, observed_at=first)
+        kg.upsert_fact(1, {**positive, "predicate": "does not like",
+                          "evidence": "Mira does not like rice."}, observed_at=first + timedelta(seconds=1))
+        self.assertTrue(profile.delete_memory(1, old))
+        self.assertEqual(kg.get_graph_context(1), "- Mira does not like rice")
+
+    def test_new_explicit_turn_after_forget_can_relearn_but_stale_inference_cannot(self):
+        fact = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        mid = kg.upsert_fact(1, fact)
+        with psycopg.connect(self.dsn) as conn:
+            started = conn.execute("SELECT clock_timestamp()").fetchone()[0]
+        self.assertTrue(profile.delete_memory(1, mid))
+        with psycopg.connect(self.dsn) as conn:
+            newer = conn.execute("SELECT clock_timestamp()").fetchone()[0]
+        with patch.object(kg, "structured_chat", return_value={"text": json.dumps({"facts": [fact]})}):
+            self.assertEqual(kg.extract_and_store(1, "Mira likes rice.", "", observed_at=started), 0)
+            self.assertEqual(kg.extract_and_store(1, "Mira likes rice.", "", observed_at=newer), 1)
+        self.assertEqual(kg.get_graph_context(1), "- Mira likes rice")
+        mid = kg.list_facts_for_user(1)[0]["id"]
+        self.assertTrue(profile.delete_memory(1, mid))
+        self.assertIsNone(kg.upsert_fact(1, fact, observed_at=newer))
+        self.assertEqual(kg.get_graph_context(1), "")
+
+    def test_legacy_retraction_without_observation_time_stays_conservative(self):
+        fact = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        old = kg.upsert_fact(1, fact)
+        kg.upsert_fact(1, {**fact, "predicate": "does not like", "evidence": "Mira does not like rice."})
+        self.assertTrue(profile.delete_memory(1, old))
+        with psycopg.connect(self.dsn, autocommit=True) as conn:
+            conn.execute("UPDATE user_memories SET value=%s WHERE kind=%s",
+                         (json.dumps({"source": "user_retraction"}), profile.RETRACTION_KIND))
         self.assertEqual(kg.get_graph_context(1), "")
