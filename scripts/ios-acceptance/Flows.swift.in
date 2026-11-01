@@ -1,0 +1,395 @@
+import Foundation
+import XCTest
+
+final class Flows: XCTestCase {
+  let base = URL(string: "http://127.0.0.1:__PORT__")!
+  var app: XCUIApplication!
+  var token = ""
+  func request(_ path: String, method: String = "GET") throws -> Data {
+    guard let url = URL(string: path, relativeTo: base)?.absoluteURL,
+      url.host == base.host, url.port == base.port, url.scheme == "http"
+    else {
+      throw NSError(domain: "AcceptanceUnsafeURL", code: 1)
+    }
+    var req = URLRequest(url: url)
+    req.httpMethod = method
+    if path.hasPrefix("v1/") {
+      req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    }
+    let sem = DispatchSemaphore(value: 0)
+    var result: Result<Data, Error>!
+    URLSession.shared.dataTask(with: req) { data, response, error in
+      if let error {
+        result = .failure(error)
+      } else if let response = response as? HTTPURLResponse,
+        !(200..<300).contains(response.statusCode) {
+        result = .failure(NSError(domain: "HTTP", code: response.statusCode))
+      } else {
+        result = .success(data ?? Data())
+      }
+      sem.signal()
+    }.resume()
+    guard sem.wait(timeout: .now() + 20) == .success else {
+      throw NSError(domain: "AcceptanceTimeout", code: 1)
+    }
+    return try result.get()
+  }
+  override func setUpWithError() throws {
+    continueAfterFailure = false
+    executionTimeAllowance = 120
+    app = XCUIApplication(bundleIdentifier: "com.ParentingAssistant.ParentingAssistantiOS")
+    app.terminate()
+    _ = try request("test/reset", method: "POST")
+    let json = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("test/session")) as? [String: Any])
+    token = try XCTUnwrap(json["token"] as? String)
+    app.launchEnvironment = [
+      "ZIA_ACCEPTANCE_URL": base.absoluteString,
+      "ZIA_ACCEPTANCE_TOKEN": token
+    ]
+    app.launch()
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let permission = springboard.alerts.firstMatch
+    if permission.waitForExistence(timeout: 5) {
+      let deny = permission.buttons.matching(
+        NSPredicate(format: "label CONTAINS[c] 'Allow' AND label != 'Allow'")
+      ).firstMatch
+      if deny.exists { deny.tap() }
+    }
+  }
+  func shot(_ name: String) {
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  func tap(_ title: String) {
+    let button = app.buttons[title].firstMatch
+    for _ in 0..<7 {
+      if button.exists && button.isHittable { break }
+      app.swipeUp()
+    }
+    XCTAssertTrue(
+      button.exists && button.isHittable, "Missing button: \(title)\n" + app.debugDescription)
+    button.tap()
+  }
+  func home() {
+    XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 20), app.debugDescription)
+  }
+  func household() {
+    home()
+    app.tabBars.buttons["Household"].tap()
+  }
+  func artifactCount(_ type: String) throws -> Int {
+    let rows = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("v1/artifacts")) as? [[String: Any]])
+    return rows.filter { $0["artifact_type"] as? String == type }.count
+  }
+  func test00Navigation() {
+    home()
+    XCTAssertTrue(app.buttons["Create a meal plan"].exists)
+    XCTAssertTrue(app.buttons["Plan a bedtime routine"].exists)
+    XCTAssertTrue(app.buttons["Plan chores"].exists)
+    shot("Today")
+    for name in ["Week", "Shop", "Household"] {
+      app.tabBars.buttons[name].tap()
+      shot(name)
+    }
+  }
+  func test10MemoryForget() throws {
+    household()
+    tap("Review saved observations")
+    XCTAssertTrue(
+      app.staticTexts["Robin likes rice"].waitForExistence(timeout: 10), app.debugDescription)
+    tap("Forget saved observation: Robin likes rice")
+    tap("Forget")
+    XCTAssertTrue(
+      app.staticTexts["No saved observations"].waitForExistence(timeout: 10), app.debugDescription)
+    let response = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("v1/profile/knowledge")) as? [String: Any])
+    XCTAssertEqual(try XCTUnwrap(response["facts"] as? [Any]).count, 0)
+    shot("Memory forgotten")
+  }
+  func test15AccountSwitchClearsSavedObservations() throws {
+    household()
+    tap("Review saved observations")
+    XCTAssertTrue(app.staticTexts["Robin likes rice"].waitForExistence(timeout: 10))
+    app.navigationBars.buttons.firstMatch.tap()
+    tap("Sign Out")
+    if app.alerts.firstMatch.exists { app.alerts.buttons["Sign Out"].tap() }
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Apple'")).firstMatch
+        .waitForExistence(timeout: 10))
+    app.terminate()
+    let account = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("test/session?user_id=2")) as? [String: Any])
+    token = try XCTUnwrap(account["token"] as? String)
+    app.launchEnvironment = [
+      "ZIA_ACCEPTANCE_URL": base.absoluteString,
+      "ZIA_ACCEPTANCE_TOKEN": token,
+      "ZIA_ACCEPTANCE_USER_ID": "2"
+    ]
+    app.launch()
+    household()
+    tap("Review saved observations")
+    XCTAssertTrue(
+      app.staticTexts["Taylor likes apples"].waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertFalse(app.staticTexts["Robin likes rice"].exists)
+    shot("Account switch isolates saved observations")
+  }
+
+  func test20MealGenerationAndSave() throws {
+    home()
+    tap("Create a meal plan")
+    tap("Plan this week's dinners")
+    XCTAssertTrue(app.buttons["Save meal plan"].waitForExistence(timeout: 20), app.debugDescription)
+    tap("Save meal plan")
+    XCTAssertTrue(app.staticTexts["Meal plan saved successfully!"].waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertGreaterThan(try artifactCount("meal_plan"), 1)
+    shot("Generated meal plan")
+  }
+  func test30WeekAssignmentAndShop() throws {
+    home()
+    tap("Choose a saved plan")
+    tap("Acceptance saved dinners")
+    tap("Preview dates and shopping changes")
+    tap("Save reviewed changes")
+    let notice = app.alerts.buttons["OK"]
+    if notice.waitForExistence(timeout: 5) { notice.tap() }
+    XCTAssertTrue(app.buttons["View recipe"].waitForExistence(timeout: 15), app.debugDescription)
+    tap("View recipe")
+    shot("Assigned dinner recipe")
+    app.navigationBars.buttons.firstMatch.tap()
+    app.tabBars.buttons["Shop"].tap()
+    tap("Start shopping")
+    sleep(3)
+    let active = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("v1/grocery-sessions/active")) as? [String: Any])
+    XCTAssertEqual(active["has_active_session"] as? Bool, true, app.debugDescription)
+    shot("Shopping list")
+    let check = app.buttons["circle"].firstMatch
+    XCTAssertTrue(check.exists, app.debugDescription)
+    check.tap()
+    sleep(1)
+    XCTAssertTrue(app.buttons["checkmark.circle.fill"].firstMatch.exists, app.debugDescription)
+    tap("Finish Early")
+    XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), app.debugDescription)
+    shot("Shopping trip completed")
+  }
+  func test40BedtimeGenerateSaveAndRun() throws {
+    home()
+    tap("Plan a bedtime routine")
+    tap("Design tonight's routine")
+    XCTAssertTrue(app.buttons["Save routine"].waitForExistence(timeout: 20), app.debugDescription)
+    tap("Save routine")
+    XCTAssertTrue(app.staticTexts["Routine saved successfully!"].waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertEqual(try artifactCount("bedtime_routine"), 1)
+    let records = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("v1/artifacts")) as? [[String: Any]])
+    let routine = try XCTUnwrap(
+      records.first { $0["artifact_type"] as? String == "bedtime_routine" })
+    let payload = try XCTUnwrap(routine["payload"] as? [String: Any])
+    XCTAssertEqual((payload["steps"] as? [Any])?.count, 3)
+    XCTAssertEqual(payload["total_duration_minutes"] as? Int, 10)
+    for _ in 0..<5 {
+      if app.buttons["Start Routine"].isHittable { break }
+      app.swipeDown()
+    }
+    tap("Start Routine")
+    XCTAssertTrue(
+      app.buttons["Done, Next Step"].waitForExistence(timeout: 10), app.debugDescription)
+    tap("Done, Next Step")
+    tap("Done, Next Step")
+    tap("Finish Routine")
+    XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), app.debugDescription)
+    shot("Routine completed")
+    tap("Done")
+    tap("Close")
+    household()
+    tap("Saved plans")
+    let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bedtime Routine -"))
+      .firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
+    saved.tap()
+    tap("Start Routine")
+    XCTAssertTrue(
+      app.buttons["Done, Next Step"].waitForExistence(timeout: 10), app.debugDescription)
+    shot("Saved routine runnable")
+    tap("End Early")
+    tap("End")
+    let stats = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("v1/routine-runs/stats")) as? [String: Any])
+    XCTAssertEqual(stats["completed_runs"] as? Int, 1)
+    XCTAssertEqual(stats["total_runs"] as? Int, 2)
+  }
+  func test50ChoresGenerateAndSave() throws {
+    home()
+    tap("Plan chores")
+    tap("Lighten this week's chores")
+    XCTAssertTrue(
+      app.buttons["Save chore chart"].waitForExistence(timeout: 20), app.debugDescription)
+    tap("Save chore chart")
+    XCTAssertTrue(app.staticTexts["Schedule saved successfully!"].waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertEqual(try artifactCount("chore_schedule"), 1)
+    let rows = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("v1/artifacts")) as? [[String: Any]])
+    let chore = try XCTUnwrap(rows.first { $0["artifact_type"] as? String == "chore_schedule" })
+    let payload = chore["payload"] as? [String: Any] ?? [:]
+    XCTAssertGreaterThan(
+      (payload["days"] as? [Any] ?? []).count, 0, "Saved chore chart has no structured days")
+    shot("Chore chart")
+  }
+  func test60SavedPlanReopens() {
+    household()
+    tap("Saved plans")
+    let saved = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@", "Acceptance saved dinners")
+    ).firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
+    saved.tap()
+    XCTAssertTrue(
+      app.navigationBars["Acceptance saved dinners"].waitForExistence(timeout: 10),
+      app.debugDescription)
+    shot("Saved dinner reopened")
+  }
+  func test70HouseholdEditor() {
+    household()
+    tap("Household Profile")
+    XCTAssertTrue(
+      app.buttons["Save and continue"].waitForExistence(timeout: 10), app.debugDescription)
+    let review = app.switches.matching(
+      NSPredicate(format: "label CONTAINS 'I reviewed all allergies'")
+    ).firstMatch
+    for _ in 0..<6 {
+      if review.exists && review.isHittable { break }
+      app.swipeUp()
+    }
+    XCTAssertTrue(review.exists, app.debugDescription)
+    if review.value as? String == "0" {
+      let thumb = review.switches.firstMatch
+      if thumb.exists {
+        thumb.tap()
+      } else {
+        review.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+      }
+    }
+    XCTAssertEqual(review.value as? String, "1", app.debugDescription)
+    XCTAssertTrue(app.buttons["Save and continue"].isEnabled, app.debugDescription)
+    tap("Save and continue")
+    XCTAssertTrue(
+      app.buttons["Household Profile"].waitForExistence(timeout: 10), app.debugDescription)
+    shot("Household saved")
+  }
+  func test80Chat() {
+    household()
+    tap("Ask Zia")
+    let input = app.textFields["Type your message..."]
+    XCTAssertTrue(input.waitForExistence(timeout: 10), app.debugDescription)
+    input.tap()
+    input.typeText("Give us one simple family tip.")
+    let send = app.buttons["arrow.up.circle.fill"]
+    XCTAssertTrue(send.exists, app.debugDescription)
+    send.tap()
+    XCTAssertTrue(
+      app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ten-minute tidy-up'"))
+        .firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+    shot("Chat reply")
+  }
+  func test90PrivacyPolicyLink() {
+    household()
+    let row = app.staticTexts["Privacy Policy"]
+    for _ in 0..<7 {
+      if row.exists && row.isHittable { break }
+      app.swipeUp()
+    }
+    XCTAssertTrue(row.exists && row.isHittable, app.debugDescription)
+    row.tap()
+    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    if safari.wait(for: .runningForeground, timeout: 10) {
+      let attachment = XCTAttachment(screenshot: safari.screenshot())
+      attachment.name = "Privacy policy opened in Safari"
+      attachment.lifetime = .keepAlways
+      add(attachment)
+    } else {
+      XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+      shot("Privacy policy opened in app")
+    }
+  }
+
+  func test95WeeklyReview() {
+    household()
+    tap("Weekly review")
+    XCTAssertTrue(
+      app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS[c] 'review'")).firstMatch
+        .waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertTrue(
+      app.staticTexts["Your Week in Review"].waitForExistence(timeout: 15), app.debugDescription)
+    shot("Weekly review")
+  }
+  func test99SignOut() {
+    household()
+    tap("Sign Out")
+    if app.alerts.firstMatch.exists { app.alerts.buttons["Sign Out"].tap() }
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Apple'")).firstMatch
+        .waitForExistence(timeout: 10), app.debugDescription)
+    shot("Signed out")
+  }
+}
+
+extension Flows {
+  func test72PantryAdd() throws {
+    household()
+    tap("Pantry & Kitchen")
+    tap("Add First Item")
+    let name = app.textFields["Item name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 10), app.debugDescription)
+    name.tap()
+    name.typeText("Acceptance rice")
+    tap("Add")
+    XCTAssertTrue(
+      app.staticTexts["Acceptance rice"].waitForExistence(timeout: 10), app.debugDescription)
+    shot("Pantry item added")
+  }
+  func test74Usage() {
+    household()
+    tap("Usage & Account")
+    XCTAssertTrue(
+      app.staticTexts["Tokens Used"].waitForExistence(timeout: 15), app.debugDescription)
+    shot("Usage loaded")
+  }
+  func test76NotificationsAndSiriScreens() {
+    household()
+    tap("Notifications")
+    XCTAssertTrue(
+      app.navigationBars["Notifications"].waitForExistence(timeout: 10), app.debugDescription)
+    shot("Notification settings")
+    app.navigationBars.buttons.firstMatch.tap()
+    tap("Siri Voice Commands")
+    XCTAssertTrue(
+      app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "What's for dinner in Zia"))
+        .firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+    shot("Siri command instructions")
+  }
+  func test98DeleteSyntheticAccount() throws {
+    XCTAssertEqual(base.host, "127.0.0.1")
+    household()
+    tap("Delete Account")
+    let first = app.alerts.buttons["Continue"]
+    XCTAssertTrue(first.waitForExistence(timeout: 5), app.debugDescription)
+    first.tap()
+    let final = app.alerts.buttons["Delete Everything"]
+    XCTAssertTrue(final.waitForExistence(timeout: 5), app.debugDescription)
+    final.tap()
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Apple'")).firstMatch
+        .waitForExistence(timeout: 15), app.debugDescription)
+    let counts = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: request("test/deletion-status")) as? [String: Int])
+    XCTAssertEqual(counts["deleted_user_remaining"], 0)
+    XCTAssertEqual(counts["deleted_profile_remaining"], 0)
+    XCTAssertEqual(counts["other_user_remaining"], 1)
+    shot("Synthetic account deleted")
+  }
+}

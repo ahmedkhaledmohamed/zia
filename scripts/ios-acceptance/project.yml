@@ -1,0 +1,29 @@
+name: ZiaSimulatorAcceptance
+options:
+  bundleIdPrefix: local.zia.acceptance
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGNING_ALLOWED: NO
+targets:
+  AcceptanceTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: '17.0'
+    sources: UITests
+    info:
+      path: RunnerInfo.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+schemes:
+  Acceptance:
+    build:
+      targets:
+        AcceptanceTests: [test]
+    test:
+      targets: [AcceptanceTests]
+      parallelizable: false
+      captureScreenshotsAutomatically: true
+      deleteScreenshotsWhenEachTestSucceeds: false
