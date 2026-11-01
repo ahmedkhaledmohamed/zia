@@ -41,7 +41,7 @@ final class ConversationClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(Conversation.self, from: data)
     }
 
@@ -73,7 +73,7 @@ final class ConversationClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(Conversation.self, from: data)
     }
 
@@ -114,7 +114,7 @@ final class ConversationClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode([Conversation].self, from: data)
     }
 
@@ -146,7 +146,7 @@ final class ConversationClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(Conversation.self, from: data)
     }
 
@@ -187,7 +187,7 @@ final class ConversationClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode([ConversationMessage].self, from: data)
     }
 

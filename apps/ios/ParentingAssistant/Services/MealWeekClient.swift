@@ -36,7 +36,7 @@ final class MealWeekClient: ObservableObject {
     private var refreshing = false
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return decoder
     }()
 

@@ -14,7 +14,7 @@ final class RoutineRunClient: ObservableObject {
     // Custom decoder for dates
     private var decoder: JSONDecoder {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return decoder
     }
 

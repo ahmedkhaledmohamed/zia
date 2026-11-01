@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AD1100010000000000000001 /* APIDateCoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1100020000000000000001 /* APIDateCoding.swift */; };
 		AB2900010000000000000002 /* MealWeekView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2900020000000000000002 /* MealWeekView.swift */; };
 		AB2900010000000000000001 /* MealWeekClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2900020000000000000001 /* MealWeekClient.swift */; };
 		0A1B2C3D4E5F60718293A4B5 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B4C3D2E1F00987654321AB /* WidgetData.swift */; };
@@ -93,6 +94,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AD1100020000000000000001 /* APIDateCoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIDateCoding.swift; sourceTree = "<group>"; };
 		AB2900020000000000000002 /* MealWeekView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealWeekView.swift; sourceTree = "<group>"; };
 		AB2900020000000000000001 /* MealWeekClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealWeekClient.swift; sourceTree = "<group>"; };
 		026ACF5CA43596AEBECA7C3B /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
@@ -311,6 +313,7 @@
 				FA8331BD2ECBE6D000560F8C /* ArtifactsModels.swift */,
 				FA8331B22ECB8D5A00560F8C /* AssistModels.swift */,
 				FA83319D2ECAB28200560F8C /* AnyCodable.swift */,
+				AD1100020000000000000001 /* APIDateCoding.swift */,
 				FA8222B42EBA520B00B15D19 /* ChoresModels.swift */,
 				FA8222B52EBA520B00B15D19 /* RoutinesModels.swift */,
 				AA0002000000000000000007 /* UserModels.swift */,
@@ -592,6 +595,7 @@
 				FA2D03162EDA7DE800248272 /* UsageView.swift in Sources */,
 				AA0001000000000000000004 /* AuthService.swift in Sources */,
 				FA83319E2ECAB28200560F8C /* AnyCodable.swift in Sources */,
+				AD1100010000000000000001 /* APIDateCoding.swift in Sources */,
 				FA2D03062ED150A300248272 /* ProfileClient.swift in Sources */,
 				FA2D031C2EE22A8C00248272 /* ConversationClient.swift in Sources */,
 				AA0001000000000000000005 /* APIClient.swift in Sources */,

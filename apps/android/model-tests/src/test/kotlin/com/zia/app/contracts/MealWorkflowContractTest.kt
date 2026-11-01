@@ -176,4 +176,12 @@ class MealWorkflowContractTest {
         assertEquals("rice", week.mealOn("2026-10-26")?.recipeId)
     }
 
+    @Test
+    fun artifactTimestampContractPreservesFractionalSecondsAndTimezone() {
+        val packet = gson.fromJson(fixture("api_timestamp_contract.json"), JsonObject::class.java)
+        val artifact = gson.fromJson(packet.get("artifact"), ArtifactResponse::class.java)
+        assertEquals(12, artifact.id)
+        assertEquals("2026-11-01T12:30:45.123456+02:00", artifact.createdAt)
+    }
+
 }

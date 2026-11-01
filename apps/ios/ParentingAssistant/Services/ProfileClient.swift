@@ -39,7 +39,7 @@ final class ProfileClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
 
@@ -74,7 +74,7 @@ final class ProfileClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
 
@@ -110,7 +110,7 @@ final class ProfileClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
 
@@ -167,7 +167,7 @@ final class ProfileClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(UserProfileDTO.self, from: data)
     }
 
@@ -266,7 +266,7 @@ final class ProfileClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         let updatedProfile = try decoder.decode(UserProfileDTO.self, from: data)
 
         // Convert back from server format

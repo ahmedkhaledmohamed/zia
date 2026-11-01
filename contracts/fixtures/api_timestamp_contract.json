@@ -1,0 +1,15 @@
+{
+  "artifact": {
+    "id": 12,
+    "user_id": 1,
+    "artifact_type": "bedtime_routine",
+    "title": "Saved routine",
+    "payload": {
+      "plan_text": "A calm bedtime routine"
+    },
+    "created_at": "2026-11-01T12:30:45.123456+02:00"
+  },
+  "equivalent_utc": "2026-11-01T10:30:45.123456Z",
+  "whole_seconds": "2026-11-01T10:30:45Z",
+  "epoch_seconds": 1793529045.123456
+}
