@@ -208,3 +208,54 @@ class MemoryPolicyPersistenceTests(unittest.TestCase):
                 self.assertTrue(waiting, "Extraction writer must wait for the pending retraction")
             self.assertIsNone(future.result(timeout=5))
         self.assertEqual(profile.query_memories(1), [])
+
+
+    def test_correction_uses_request_order_not_inference_completion_order(self):
+        from datetime import UTC, datetime, timedelta
+        first = datetime.now(UTC) - timedelta(minutes=1)
+        positive = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                    "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        negative = {**positive, "predicate": "does not like", "evidence": "Mira does not like rice."}
+        unrelated = {**positive, "object": "pears", "evidence": "Mira likes pears."}
+        # The older inference finishes last and must not displace a newer turn.
+        kg.upsert_fact(1, negative, observed_at=first + timedelta(seconds=1))
+        kg.upsert_fact(1, positive, observed_at=first)
+        kg.upsert_fact(1, unrelated, observed_at=first)
+        self.assertEqual(kg.get_graph_context(1), "- Mira does not like rice\n- Mira likes pears")
+        # A subsequent explicit assertion can update an existing row (same ID).
+        kg.upsert_fact(1, positive, observed_at=first + timedelta(seconds=2))
+        self.assertEqual(kg.get_graph_context(1), "- Mira likes rice\n- Mira likes pears")
+        # A stale completion cannot reset that row's observation time.
+        self.assertIsNone(kg.upsert_fact(1, positive, observed_at=first))
+        self.assertEqual(kg.get_graph_context(1), "- Mira likes rice\n- Mira likes pears")
+
+    def test_forgetting_corrected_fact_does_not_resurrect_older_polarity(self):
+        positive = {"subject": "Mira", "predicate": "likes", "object": "rice",
+                    "category": "preference", "confidence": 0.9, "evidence": "Mira likes rice."}
+        negative = {**positive, "predicate": "does not like", "evidence": "Mira does not like rice."}
+        kg.upsert_fact(1, positive)
+        mid = kg.upsert_fact(1, negative)
+        self.assertEqual(kg.get_graph_context(1), "- Mira does not like rice")
+        self.assertTrue(profile.delete_memory(1, mid))
+        self.assertEqual(kg.get_graph_context(1), "")
+        # Existing legacy rows remain inspectable/deletable by their owner.
+        self.assertEqual(len(kg.list_facts_for_user(1)), 1)
+        kg.upsert_fact(3, positive)
+        self.assertEqual(kg.get_graph_context(3), "- Mira likes rice")
+
+    def test_unsupported_legacy_facts_remain_manageable_but_are_not_injected(self):
+        mid = profile.upsert_memory(1, "kg_preference", "kg/legacy",
+                                    {"subject": "Mira", "predicate": "likes", "object": "rice"})
+        self.assertEqual(kg.get_graph_context(1), "")
+        self.assertEqual([f["id"] for f in kg.list_facts_for_user(1)], [mid])
+        self.assertTrue(profile.delete_memory(1, mid))
+        self.assertEqual(kg.list_facts_for_user(1), [])
+
+    def test_arabic_correction_and_retraction_use_existing_evidence(self):
+        fact = {"subject": "ليلى", "predicate": "تحب", "object": "التفاح",
+                "category": "preference", "confidence": 0.9, "evidence": "ليلى تحب التفاح."}
+        kg.upsert_fact(1, fact)
+        mid = kg.upsert_fact(1, {**fact, "predicate": "لا تحب", "evidence": "ليلى لا تحب التفاح."})
+        self.assertEqual(kg.get_graph_context(1), "- ليلى لا تحب التفاح")
+        self.assertTrue(profile.delete_memory(1, mid))
+        self.assertEqual(kg.get_graph_context(1), "")

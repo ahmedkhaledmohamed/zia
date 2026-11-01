@@ -127,6 +127,7 @@ def upsert_memory(
     value: Dict[str, Any],
     ttl_days: Optional[int] = None,
     *, require_ai_consent: bool = False,
+    observed_at: dt.datetime | None = None,
 ) -> int | None:
     """Insert or update a memory.
 
@@ -134,6 +135,8 @@ def upsert_memory(
     Otherwise, always inserts a new row.
     Automatic AI writes lock and recheck consent in the write transaction.
     """
+    if observed_at is not None and (observed_at.tzinfo is None or observed_at.utcoffset() is None):
+        raise ValueError("Memory observation time must include a timezone")
     ttl = ttl_days if ttl_days is not None else TTL_DAYS
     exp = (dt.datetime.utcnow() + dt.timedelta(days=ttl)) if ttl > 0 else None
 
@@ -162,15 +165,16 @@ def upsert_memory(
         if key:
             # Upsert by key
             cur.execute("""
-                INSERT INTO user_memories (user_id, kind, key, value, expires_at)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO user_memories (user_id, kind, key, value, expires_at, created_at)
+                VALUES (%s, %s, %s, %s, %s, COALESCE(%s::timestamptz, NOW()))
                 ON CONFLICT (user_id, key) DO UPDATE
                   SET value=EXCLUDED.value,
                       kind=EXCLUDED.kind,
                       expires_at=EXCLUDED.expires_at,
-                      created_at=NOW()
+                      created_at=EXCLUDED.created_at
+                WHERE %s::timestamptz IS NULL OR user_memories.created_at <= EXCLUDED.created_at
                 RETURNING id
-            """, (user_id, kind, key, enc, exp))
+            """, (user_id, kind, key, enc, exp, observed_at, observed_at))
         else:
             # Always insert new (no key means no deduplication)
             cur.execute("""
@@ -180,7 +184,7 @@ def upsert_memory(
             """, (user_id, kind, None, enc, exp))
 
         row = cur.fetchone()
-        return int(row[0])
+        return int(row[0]) if row is not None else None
 
 
 def query_memories(
@@ -211,7 +215,7 @@ def query_memories(
         SELECT id, kind, key, value, created_at, expires_at
         FROM user_memories
         WHERE {where}
-        ORDER BY id DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT %s
     """
     vals.append(limit)
@@ -256,6 +260,18 @@ def query_memories(
             })
 
     return out
+
+
+def retracted_memory_keys(user_id: int, keys: list[str]) -> set[str]:
+    """Check candidate keys without returning internal retraction metadata."""
+    candidates = {_retraction_key(user_id, key): key for key in keys}
+    if not candidates:
+        return set()
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""SELECT key FROM user_memories
+            WHERE user_id=%s AND kind=%s AND key=ANY(%s)""",
+                    (user_id, RETRACTION_KIND, list(candidates)))
+        return {candidates[row[0]] for row in cur.fetchall()}
 
 
 def delete_memory(user_id: int, mem_id: int) -> bool:

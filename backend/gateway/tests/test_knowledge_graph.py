@@ -69,6 +69,15 @@ def test_negation_is_preserved_in_saved_statement(extraction):
     assert store.call_args.kwargs["value"]["predicate"] == "does not like"
 
 
+def test_arabic_question_cannot_be_saved_as_a_literal_statement(extraction):
+    provider, store = extraction
+    provider.return_value = {"text": json.dumps({"facts": [fact(
+        subject="هل", predicate="نور", object="تفضل العدس؟", evidence="هل نور تفضل العدس؟",
+    )]})}
+    assert kg.extract_and_store(7, "هل نور تفضل العدس؟", "") == 0
+    store.assert_not_called()
+
+
 @pytest.mark.parametrize("response", ["bad JSON", '[]', '{"facts":[]}', '{"facts":[null]}'])
 def test_empty_or_malformed_batch_never_writes(extraction, response):
     provider, store = extraction
@@ -134,3 +143,52 @@ def test_opt_out_keeps_learned_facts_out_of_prompt_context(monkeypatch):
     monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: False)
     assert kg.get_graph_context(7) == ""
     query.assert_not_called()
+
+
+@pytest.mark.parametrize("old,new", [
+    ("likes", "does not like"), ("does not like", "likes"),
+    ("loves", "no longer loves"), ("enjoys", "doesn't enjoy"),
+    ("تحب", "لا تحب"), ("لا يحب", "يحب"),
+])
+def test_current_relation_uses_newest_supported_observation(monkeypatch, old, new):
+    def row(predicate, obj, date):
+        value = fact(predicate=predicate, object=obj, evidence=f"Mira {predicate} {obj}.")
+        return {"key": "kg/" + kg._make_key("Mira", predicate, obj), "value": value,
+                "created_at": date}
+    rows = [row(new, "rice", "2026-02-02"), row(old, "rice", "2026-02-01"),
+            row("likes", "pears", "2026-01-01")]
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
+    monkeypatch.setattr(kg, "query_memories", lambda **_: rows)
+    monkeypatch.setattr(kg, "retracted_memory_keys", lambda *_: set())
+    context = kg.get_graph_context(7)
+    assert context == f"- Mira {new} rice\n- Mira likes pears"
+
+
+def test_unverified_legacy_facts_and_unsupported_extras_stay_out_of_prompts(monkeypatch):
+    rows = [
+        {"value": {"subject": "Mira", "predicate": "likes", "object": "rice"}},
+        {"value": fact(evidence="Mira likes pasta.")},
+        {"value": fact(implication="invented private detail", outcome="unverified outcome")},
+    ]
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
+    monkeypatch.setattr(kg, "query_memories", lambda **_: rows)
+    monkeypatch.setattr(kg, "retracted_memory_keys", lambda *_: set())
+    assert kg.get_graph_context(7) == "- Mira likes rice"
+
+
+def test_retraction_lookup_failure_does_not_reintroduce_old_facts(monkeypatch, caplog):
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
+    monkeypatch.setattr(kg, "query_memories", lambda **_: [{"value": fact()}])
+    monkeypatch.setattr(kg, "retracted_memory_keys", MagicMock(side_effect=RuntimeError("private secret")))
+    assert kg.get_graph_context(7) == ""
+    assert "private secret" not in caplog.text
+
+
+def test_ambiguous_same_observation_omits_relation_instead_of_choosing_model_order(monkeypatch):
+    rows = [{"value": fact(), "created_at": "2026-02-02"},
+            {"value": fact(predicate="does not like", evidence="Mira does not like rice."),
+             "created_at": "2026-02-02"}]
+    monkeypatch.setattr(kg, "ai_memory_allowed", lambda _: True)
+    monkeypatch.setattr(kg, "query_memories", lambda **_: rows)
+    monkeypatch.setattr(kg, "retracted_memory_keys", lambda *_: set())
+    assert kg.get_graph_context(7) == ""

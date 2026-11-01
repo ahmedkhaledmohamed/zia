@@ -8,6 +8,7 @@ from typing import Literal
 Task = Literal["meal_selection", "memory_extraction", "family_planning", "family_synthesis", "routine_synthesis"]
 QWEN = "together/Qwen/Qwen3.5-9B"
 GPT_OSS = "together/openai/gpt-oss-120b"
+MEMORY_CANDIDATE = GPT_OSS
 
 
 @dataclass(frozen=True)
@@ -50,9 +51,11 @@ def policy_for(task: Task) -> TaskPolicy:
     model = os.getenv(variable, QWEN).strip()
     # Extend deliberately after capability/quality checks, never by implicit
     # provider fallback or by inheriting an unrelated global model setting.
-    allowed = TEXT_MODELS if task in {"family_synthesis", "routine_synthesis"} else {QWEN}
+    allowed = TEXT_MODELS if task in {"memory_extraction", "family_synthesis", "routine_synthesis"} else {QWEN}
     if model not in allowed:
         raise ValueError(f"Unsupported model policy for {task}")
+    if task == "memory_extraction" and model == MEMORY_CANDIDATE:
+        max_tokens = 2000
     return TaskPolicy(task=task, model=model, max_tokens=max_tokens)
 
 

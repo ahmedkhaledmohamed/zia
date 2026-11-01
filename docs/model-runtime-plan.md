@@ -1,6 +1,6 @@
 # Zia open-weight model migration plan
 
-Status: implementation and US$5 total synthetic evaluations approved. The initial memory policy and routing safeguards are merged through PRs #196, #197 and #199. Publication and rollout of subsequent batches remain separately gated. Current source baseline: `bf803f8f3a1cb7009d6a20192d670d240ba2f3b2`, inspected 31 October 2026 UTC; the inventory below records the original audit baseline.
+Status: implementation and US$5 total synthetic evaluations approved. Deployed source includes PRs #196, #197, #199, #200, #201 and #202. This memory candidate integrates main `766c4bb6640564abb5f006fe3e59a5d83b53e8f0`; publication remains gated by exact-commit review. Original inventory and evaluation sections below retain their dated baselines.
 
 ## Outcome and scope
 
@@ -152,3 +152,48 @@ The live sample does not establish production retrieval/index compatibility, sav
 Rollback for this batch is a reviewed source revert and normal automatic deployment. No schema migration, index migration, production setting edit or mobile binary release is included.
 
 Model references for this candidate: [Qwen publisher model card](https://huggingface.co/Qwen/Qwen3.5-9B), [GPT-OSS license/capabilities](https://developers.openai.com/api/docs/models/gpt-oss-120b), [Together catalog/pricing](https://docs.together.ai/docs/serverless/models).
+
+
+### Synthetic memory evaluation, 30 October 2026
+
+| Request configuration | Cases passed | Median request time | Decision |
+| --- | --- | --- | --- |
+| Initial Qwen3.5 9B prompt | 22/24 | Not used for selection | Missed two explicit statements |
+| Revised Qwen prompt, calibration expansion | 35/36 | Not used for selection | Arabic preference omitted |
+| Frozen final prompt, Qwen3.5 9B | 46/48 | 461 ms | Retain current default; two omissions remain |
+| Same frozen prompt, GPT-OSS 120B, low reasoning | 41/48 | 1,449 ms | Do not promote; five rejected batches and two omissions |
+
+The final 48 cases contain 36 calibration cases and 12 final test cases added before the final prompt run. Qwen passed all 12 final test cases and all 24 negative cases; its two remaining omissions were an Arabic preference and a household activity preference. GPT-OSS passed 9/12 final test cases. Complete-statement evidence validation rejected its five invalid batches. Scores describe one run per configuration, not repeatability or real-household quality. The corpus deliberately covers only a small memory extraction boundary; these are not meal, medical or full-assistant evaluations.
+
+The two final comparisons used matching corpus, system/schema and extraction-source hashes. Reports keep validated synthetic facts, timing and sanitized failure categories; provider error bodies and credentials are excluded. A rejected candidate request is retained in the private budget ledger and was not retried. The ledger books uncertain usage conservatively, reserves before each request, locks concurrent runs and stops at the approved total cap. There have been no live production memory writes during this evaluation.
+
+Run a request-free check from `backend/`:
+
+```sh
+PYTHONPATH=gateway python -m gateway.eval.memory_extraction --dry-run --corpus-version 3 --output /tmp/zia-memory-dry-run.json
+```
+
+Paid runs require `--allow-paid`, an approved private ledger with current model-specific price verification, and a private key file. Neither belongs in the repository. Preserve cumulative reservations across runs. Candidate discovery is not a rollout approval.
+
+The follow-up source passes 778 unit/HTTP checks after integration with PR #197 and the maintained 33 PostgreSQL integration checks against a disposable local database; lint introduces no findings relative to the baseline. The isolated memory boundary additionally verifies English/Arabic persistence, account isolation, deduplication, owner-only deletion and preservation of existing records on invalid output/provider failure. This does not test a full production schema migration. The full migration remains incomplete until correction/retraction and the other workload gates pass.
+
+Model references: [Qwen publisher model card](https://huggingface.co/Qwen/Qwen3.5-9B), [GPT-OSS open-weight license and capabilities](https://developers.openai.com/api/docs/models/gpt-oss-120b), [Together model catalog and pricing](https://docs.together.ai/docs/serverless/models), [Together reasoning controls](https://docs.together.ai/docs/inference/chat/reasoning).
+
+
+### Memory correction and legacy-context follow-up, 1 November 2026 UTC
+
+This candidate preserves the deployed consent, managed-provider, family-policy and exact-key retraction safeguards while integrating the extraction-quality/evaluation draft. Qwen remains the default. GPT-OSS remains an experimental explicit memory override, not an automatic fallback or promoted model.
+
+The assist endpoint captures a server observation timestamp before context loading and generation. Automatic memory writes use that request time, not inference completion time. A stale completion cannot overwrite a newer observation of the same fact key. Memory queries order by observation time, then ID, including when a new assertion updates an existing row.
+
+Prompt context includes only statements that pass the complete-statement evidence boundary. Legacy records without usable evidence remain available through the owner listing/deletion endpoints but are omitted from prompts. Unsupported legacy implication/outcome fields are not injected. No production memory is backfilled, deleted or rewritten by this read policy.
+
+A bounded set of literal preference relations handles affirmative/negative forms of like, love, enjoy and prefer, plus the listed Arabic love/like forms. For the same category, subject, relation and object, the newest supported observation is selected; unrelated objects and people remain distinct. Conflicting statements from the same observation are omitted rather than ordered using arbitrary model output. This is a literal correction policy, not a claim to resolve free-form semantic paraphrases, pronoun identity, compound preferences or general schedule replacement. The existing full-statement validator deliberately retains qualifications instead of dropping them to force a match.
+
+Deleting a recognized current preference also prevents an older opposite-polarity record from reappearing in prompt context. Internal retraction metadata remains hidden from ordinary memory queries; lookup failure omits learned context and logs a sanitized category. This extends read behavior without another schema or index migration. Viewing/deleting facts remains account-scoped and available after AI-memory opt-out.
+
+Validation: 853 unit/HTTP checks and 44 maintained PostgreSQL integration checks pass. The database tests reproduce contradictory context on the deployed baseline, then verify request ordering, stale same-key rejection, reassertion of an existing row, English/Arabic corrections, deletion without resurrection and legacy owner management. The database is disposable and provider I/O is synthetic. There are no new Ruff findings relative to current main, and real runtime imports pass.
+
+The extraction request contract and 48-case corpus match the recorded Qwen evaluation. Replaying all recorded validated outputs against the updated validator/read policy preserves them without inference. The original score remains 46/48, with two omitted supported facts; replay is not a new live quality or latency result. No additional paid model calls or production household mutations were used for this follow-up.
+
+Backend correctness does not establish complete native memory management: the iOS app currently has no learned-fact list/deletion controls despite existing backend endpoints. Native access, authenticated device acceptance, unrestricted natural-language correction/forget commands and the broader retrieval/model migration remain separate work. Rollback is a reviewed source revert through normal CI/CD; existing stored facts and retraction markers remain intact.
