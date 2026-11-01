@@ -168,6 +168,13 @@ struct AuthenticatedRootView: View {
             // Fetch preflight data (backend returns unlimited for all users)
             await SubscriptionService.shared.fetchPreflight()
 
+            // Show the household after profile and preflight setup. Optional sync and
+            // system permission callbacks must not keep the app on its splash screen.
+            try? await minDelay
+            withAnimation(.easeOut(duration: 0.3)) {
+                splashMinTimeElapsed = true
+            }
+
             // Request push notification permissions after authentication
             let granted = await NotificationManager.shared.requestPushNotificationAuthorization()
             print("Push notification authorization: \(granted ? "granted" : "denied")")
@@ -175,11 +182,6 @@ struct AuthenticatedRootView: View {
             // Sync cached data from backend
             await SyncService.shared.sync()
 
-            // Wait for minimum splash duration before dismissing
-            try? await minDelay
-            withAnimation(.easeOut(duration: 0.3)) {
-                splashMinTimeElapsed = true
-            }
         }
         .onChange(of: deepLinkManager.pendingDestination) { _, destination in
             handleDeepLink(destination)
