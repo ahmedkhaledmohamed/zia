@@ -38,6 +38,7 @@ final class Flows: XCTestCase {
     continueAfterFailure = false
     executionTimeAllowance = 120
     app = XCUIApplication(bundleIdentifier: "com.ParentingAssistant.ParentingAssistantiOS")
+    app.launchArguments = []
     app.terminate()
     _ = try request("test/reset", method: "POST")
     let json = try XCTUnwrap(
@@ -79,7 +80,15 @@ final class Flows: XCTestCase {
   }
   func household() {
     home()
-    app.tabBars.buttons["Household"].tap()
+    let matches = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", "Household"))
+    for _ in 0..<20 {
+      if let visible = matches.allElementsBoundByIndex.first(where: { $0.isEnabled && $0.isHittable }) {
+        visible.tap()
+        return
+      }
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTFail("No enabled, visible Household tab\n" + app.debugDescription)
   }
   func artifactCount(_ type: String) throws -> Int {
     let rows = try XCTUnwrap(
@@ -634,5 +643,216 @@ extension Flows {
     try cancelShopping(id)
     XCTAssertEqual(try XCTUnwrap(object("v1/memory/profile")["pantry"] as? NSDictionary), pantry)
     shot("Cancelled shopping preserves pantry")
+  }
+}
+
+extension Flows {
+  func pantryItems() throws -> [[String: Any]] {
+    let pantry = try XCTUnwrap(object("v1/memory/profile")["pantry"] as? [String: Any])
+    return try XCTUnwrap(pantry["items"] as? [[String: Any]])
+  }
+  func waitForPantryCount(_ count: Int) throws -> [[String: Any]] {
+    for _ in 0..<20 {
+      let items = try pantryItems()
+      if items.count == count { return items }
+      Thread.sleep(forTimeInterval: 0.2)
+    }
+    XCTFail("Pantry write did not persist")
+    return try pantryItems()
+  }
+  func openPantry() {
+    household()
+    tap("Pantry & Kitchen")
+    XCTAssertTrue(app.navigationBars["Pantry"].waitForExistence(timeout: 10), app.debugDescription)
+  }
+  func fill(_ field: XCUIElement, with value: String) {
+    XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+    field.tap()
+    let old = field.value as? String ?? ""
+    let count = old == field.placeholderValue ? 0 : old.count
+    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + value)
+  }
+  func addPantryItem(_ name: String) throws {
+    openPantry()
+    tap("Add First Item")
+    fill(app.textFields["Item name"], with: name)
+    tap("Add")
+    XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertEqual(try waitForPantryCount(1).first?["name"] as? String, name)
+    let edit = app.cells.containing(.staticText, identifier: name).firstMatch.buttons.firstMatch
+    let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: edit)
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, app.debugDescription)
+  }
+  func editPantryItem(_ name: String) {
+    let row = app.cells.containing(.staticText, identifier: name).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+    let edit = row.buttons.firstMatch
+    XCTAssertTrue(edit.exists, app.debugDescription)
+    edit.tap()
+    XCTAssertTrue(app.navigationBars["Edit Item"].waitForExistence(timeout: 10), app.debugDescription)
+  }
+  func deletePantryItem(_ name: String) {
+    let row = app.cells.containing(.staticText, identifier: name).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+    row.swipeLeft()
+    tap("Delete")
+  }
+  func pantryFailure(_ prefix: String) {
+    let error = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    XCTAssertTrue(error.waitForExistence(timeout: 10), app.debugDescription)
+    let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: error)
+    let result = XCTWaiter.wait(for: [visible], timeout: 5)
+    if result != .completed { shot("Pantry error visibility failure") }
+    XCTAssertEqual(result, .completed, "The failure must be visible\n" + app.debugDescription)
+    if result == .completed { shot("Visible pantry recovery error") }
+  }
+  func test51SavedChoresReopenWithStructuredCards() throws {
+    home()
+    tap("Plan chores")
+    tap("Lighten this week's chores")
+    XCTAssertTrue(app.buttons["Save chore chart"].waitForExistence(timeout: 20))
+    tap("Save chore chart")
+    XCTAssertTrue(app.staticTexts["Schedule saved successfully!"].waitForExistence(timeout: 10))
+    let records = try XCTUnwrap(JSONSerialization.jsonObject(with: request("v1/artifacts")) as? [[String: Any]])
+    let chore = try XCTUnwrap(records.first { $0["artifact_type"] as? String == "chore_schedule" })
+    let id = try XCTUnwrap(chore["id"] as? Int)
+    let title = try XCTUnwrap(chore["title"] as? String)
+    let payload = try XCTUnwrap(chore["payload"] as? [String: Any])
+    let days = try XCTUnwrap(payload["days"] as? [[String: Any]])
+    XCTAssertFalse(days.isEmpty)
+    tap("Close")
+    household()
+    tap("Saved plans")
+    let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 10), app.debugDescription)
+    card.tap()
+    XCTAssertTrue(app.staticTexts["Weekly Schedule"].waitForExistence(timeout: 10), app.debugDescription)
+    for day in days {
+      let label = try XCTUnwrap(day["label"] as? String)
+      XCTAssertTrue(app.staticTexts[label].firstMatch.exists, "Missing saved day: " + label)
+      for task in try XCTUnwrap(day["tasks"] as? [[String: Any]]) {
+        let name = try XCTUnwrap(task["title"] as? String)
+        XCTAssertTrue(app.staticTexts[name].firstMatch.exists, "Missing saved task: " + name)
+        if let duration = task["duration_minutes"] as? Int {
+          XCTAssertTrue(app.staticTexts["\(duration)m"].firstMatch.exists)
+        }
+        if let assignee = task["assignee"] as? String {
+          XCTAssertTrue(app.staticTexts[assignee].firstMatch.exists)
+        }
+      }
+    }
+    XCTAssertEqual(try object("v1/artifacts/\(id)")["payload"] as? NSDictionary, payload as NSDictionary)
+    shot("Saved chores retain day cards and task details")
+  }
+  func test73PantryLocalizedQuantityEditCancelAndDelete() throws {
+    app.terminate()
+    app.launchArguments = ["-AppleLocale", "de_DE"]
+    app.launch()
+    openPantry()
+    tap("Add First Item")
+    fill(app.textFields["Item name"], with: "Acceptance rice")
+    fill(app.textFields["Quantity"], with: "1,2,3")
+    tap("Add")
+    XCTAssertTrue(app.staticTexts["Enter 0 or a larger number, or leave quantity blank."].waitForExistence(timeout: 10))
+    XCTAssertEqual(try pantryItems().count, 0, "Invalid text must not become an unknown quantity")
+    fill(app.textFields["Quantity"], with: "2,5")
+    tap("Add")
+    let original = try XCTUnwrap(waitForPantryCount(1).first)
+    XCTAssertEqual(original["quantity"] as? Double, 2.5, "Comma decimal must not become an unknown quantity")
+    XCTAssertTrue(app.staticTexts["2,5"].waitForExistence(timeout: 10), "Show the known quantity even without a unit")
+    shot("Known localized pantry quantity without a unit")
+    editPantryItem("Acceptance rice")
+    fill(app.textFields["Item name"], with: "Discarded edit")
+    tap("Cancel")
+    XCTAssertTrue(app.staticTexts["Acceptance rice"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try pantryItems().first?["name"] as? String, "Acceptance rice")
+    editPantryItem("Acceptance rice")
+    fill(app.textFields["Item name"], with: "Acceptance brown rice")
+    fill(app.textFields["Quantity"], with: "3,75")
+    tap("Save")
+    XCTAssertTrue(app.staticTexts["Acceptance brown rice"].waitForExistence(timeout: 10), app.debugDescription)
+    let updated = try XCTUnwrap(pantryItems().first)
+    XCTAssertEqual(updated["name"] as? String, "Acceptance brown rice")
+    XCTAssertEqual(updated["quantity"] as? Double, 3.75)
+    XCTAssertTrue(app.staticTexts["3,75"].waitForExistence(timeout: 10))
+    deletePantryItem("Acceptance brown rice")
+    XCTAssertTrue(app.staticTexts["Your pantry is empty"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try waitForPantryCount(0).count, 0)
+    shot("Localized pantry quantity edits persist and deletion empties pantry")
+  }
+  func test75PantryAddFailureKeepsInputForRetry() throws {
+    openPantry()
+    tap("Add First Item")
+    fill(app.textFields["Item name"], with: "Acceptance rice")
+    _ = try request("test/fault?mode=pantry_write", method: "POST")
+    tap("Add")
+    pantryFailure("Couldn't add this item.")
+    XCTAssertEqual(app.textFields["Item name"].value as? String, "Acceptance rice")
+    XCTAssertEqual(try pantryItems().count, 0)
+    tap("Add")
+    XCTAssertTrue(app.staticTexts["Acceptance rice"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try waitForPantryCount(1).first?["name"] as? String, "Acceptance rice")
+    shot("Pantry add failure retains form and retries")
+  }
+  func test77PantryEditFailureKeepsInputForRetry() throws {
+    try addPantryItem("Acceptance rice")
+    editPantryItem("Acceptance rice")
+    fill(app.textFields["Item name"], with: "Acceptance brown rice")
+    _ = try request("test/fault?mode=pantry_write", method: "POST")
+    tap("Save")
+    pantryFailure("Couldn't save changes.")
+    XCTAssertEqual(app.textFields["Item name"].value as? String, "Acceptance brown rice")
+    XCTAssertEqual(try pantryItems().first?["name"] as? String, "Acceptance rice")
+    tap("Save")
+    XCTAssertTrue(app.staticTexts["Acceptance brown rice"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try pantryItems().first?["name"] as? String, "Acceptance brown rice")
+    shot("Pantry edit failure preserves old data and retries retained changes")
+  }
+  func test78PantryDeleteFailureRestoresItemForRetry() throws {
+    try addPantryItem("Acceptance rice")
+    _ = try request("test/fault?mode=pantry_write", method: "POST")
+    deletePantryItem("Acceptance rice")
+    pantryFailure("Couldn't delete these items.")
+    XCTAssertTrue(app.staticTexts["Acceptance rice"].exists)
+    XCTAssertEqual(try pantryItems().count, 1)
+    deletePantryItem("Acceptance rice")
+    XCTAssertTrue(app.staticTexts["Your pantry is empty"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try waitForPantryCount(0).count, 0)
+    shot("Failed deletion restores pantry item and can be retried")
+  }
+}
+
+extension Flows {
+  func test79PantryReloadFailurePreservesKnownItemsAndBlocksWrites() throws {
+    try addPantryItem("Acceptance rice")
+    let before = try pantryItems()
+    let refresh = app.buttons["Refresh pantry"]
+    XCTAssertTrue(refresh.waitForExistence(timeout: 10), app.debugDescription)
+    let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: refresh)
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+    let faultsBefore = try XCTUnwrap(object("test/status")["injected_faults"] as? Int)
+    _ = try request("test/fault?mode=pantry_read", method: "POST")
+    tap("Refresh pantry")
+    var injected = false
+    for _ in 0..<10 {
+      if try XCTUnwrap(object("test/status")["injected_faults"] as? Int) > faultsBefore {
+        injected = true
+        break
+      }
+      Thread.sleep(forTimeInterval: 0.2)
+    }
+    XCTAssertTrue(injected, "The refresh must issue the armed request before testing recovery\n" + app.debugDescription)
+    pantryFailure("Couldn't load your pantry.")
+    XCTAssertTrue(app.staticTexts["Acceptance rice"].exists, "A failed reload must not erase known items")
+    let add = app.buttons["Add pantry item"]
+    XCTAssertTrue(add.exists)
+    XCTAssertFalse(add.isEnabled, "Do not overwrite an unknown server snapshot")
+    XCTAssertEqual(try pantryItems() as NSArray, before as NSArray)
+    tap("Reload pantry")
+    XCTAssertTrue(app.staticTexts["Acceptance rice"].waitForExistence(timeout: 10))
+    let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: add)
+    XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+    XCTAssertEqual(try pantryItems() as NSArray, before as NSArray)
+    shot("Pantry reload failure retains data and recovers safely")
   }
 }

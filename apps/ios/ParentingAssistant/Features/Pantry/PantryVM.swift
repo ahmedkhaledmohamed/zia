@@ -8,6 +8,10 @@ final class PantryVM: ObservableObject {
     @Published var isLoading = false
     @Published var lastUpdated: Date?
     @Published var errorMessage: String?
+    @Published private(set) var isSaving = false
+    @Published private(set) var hasLoaded = false
+
+    var canEdit: Bool { hasLoaded && !isLoading && !isSaving }
 
     private let profileClient = ProfileClient()
 
@@ -15,6 +19,7 @@ final class PantryVM: ObservableObject {
 
     /// Load pantry items from backend
     func loadPantry() async {
+        guard !isLoading && !isSaving else { return }
         #if DEBUG
         print("PantryVM: Loading pantry...")
         #endif
@@ -25,6 +30,7 @@ final class PantryVM: ObservableObject {
             let pantry = try await profileClient.fetchPantry()
             self.pantryItems = pantry.items
             self.lastUpdated = pantry.lastUpdated
+            self.hasLoaded = true
             #if DEBUG
             print("PantryVM: Loaded \(pantryItems.count) items from backend")
             #endif
@@ -32,9 +38,9 @@ final class PantryVM: ObservableObject {
             #if DEBUG
             print("PantryVM: Error loading pantry: \(error)")
             #endif
-            self.errorMessage = "Failed to load pantry: \(error.localizedDescription)"
-            // Load empty state on error
-            self.pantryItems = []
+            self.errorMessage = "Couldn't load your pantry. Reload before making changes."
+            // Retain the last known items; require a successful reload before writes.
+            self.hasLoaded = false
         }
 
         isLoading = false
@@ -43,7 +49,12 @@ final class PantryVM: ObservableObject {
     // MARK: - Add Item
 
     /// Add a new item to the pantry
-    func addItem(_ item: PantryItem) async {
+    @discardableResult
+    func addItem(_ item: PantryItem) async -> Bool {
+        guard canEdit else { return false }
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
         #if DEBUG
         print("PantryVM: Adding item: \(item.name)")
         #endif
@@ -65,23 +76,29 @@ final class PantryVM: ObservableObject {
             #if DEBUG
             print("PantryVM: Items after backend update: \(pantryItems.count)")
             #endif
+            return true
         } catch {
             // Revert on error
             #if DEBUG
             print("PantryVM: Error adding item: \(error)")
             #endif
             pantryItems.removeLast()
-            self.errorMessage = "Failed to add item: \(error.localizedDescription)"
+            self.errorMessage = "Couldn't add this item. Your entries are kept here. Try Add again."
+            return false
         }
     }
 
     // MARK: - Update Item
 
     /// Update an existing pantry item
-    func updateItem(_ updatedItem: PantryItem) async {
-        guard let index = pantryItems.firstIndex(where: { $0.id == updatedItem.id }) else {
-            return
+    @discardableResult
+    func updateItem(_ updatedItem: PantryItem) async -> Bool {
+        guard canEdit, let index = pantryItems.firstIndex(where: { $0.id == updatedItem.id }) else {
+            return false
         }
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
 
         // Optimistic update
         let oldItem = pantryItems[index]
@@ -95,17 +112,24 @@ final class PantryVM: ObservableObject {
             let updatedPantry = try await profileClient.updatePantry(pantry)
             self.pantryItems = updatedPantry.items
             self.lastUpdated = updatedPantry.lastUpdated
+            return true
         } catch {
             // Revert on error
             pantryItems[index] = oldItem
-            self.errorMessage = "Failed to update item: \(error.localizedDescription)"
+            self.errorMessage = "Couldn't save changes. Your entries are kept here. Try Save again."
+            return false
         }
     }
 
     // MARK: - Delete Items
 
     /// Delete items at the specified offsets
-    func deleteItems(at offsets: IndexSet) async {
+    @discardableResult
+    func deleteItems(at offsets: IndexSet) async -> Bool {
+        guard canEdit, !offsets.isEmpty, offsets.allSatisfy({ pantryItems.indices.contains($0) }) else { return false }
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
         // Store removed items for potential revert
         let removedItems = offsets.map { pantryItems[$0] }
 
@@ -120,12 +144,14 @@ final class PantryVM: ObservableObject {
             let updatedPantry = try await profileClient.updatePantry(pantry)
             self.pantryItems = updatedPantry.items
             self.lastUpdated = updatedPantry.lastUpdated
+            return true
         } catch {
             // Revert on error - re-insert at original positions
             for (offset, item) in zip(offsets, removedItems) {
                 pantryItems.insert(item, at: min(offset, pantryItems.count))
             }
-            self.errorMessage = "Failed to delete items: \(error.localizedDescription)"
+            self.errorMessage = "Couldn't delete these items. They are still in your pantry."
+            return false
         }
     }
 

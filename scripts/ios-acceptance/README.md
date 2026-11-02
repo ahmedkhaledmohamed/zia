@@ -3,10 +3,10 @@
 From the repository root, with Python 3.11+ and `backend/api/requirements.txt` installed in an isolated virtual environment:
 
 ```sh
-make test-ios-ui PYTHON=/path/to/venv/bin/python
+caffeinate -i make test-ios-ui PYTHON=/path/to/venv/bin/python
 ```
 
-Requires macOS, Xcode, an installed iPhone simulator/runtime, XcodeGen, and Docker with a local Unix-socket context. Dependencies use public repositories. The runner creates its own PostgreSQL/Redis containers and simulator, applies migrations only to that disposable database, and cleans them up after success or failure.
+Requires macOS, Xcode, an installed iPhone simulator/runtime, XcodeGen, and Docker with a local Unix-socket context. Keep the Mac fully awake and cool during acceptance. The temporary `caffeinate -i` assertion prevents idle sleep only while the command runs; forced, lid and thermal sleep can still interrupt it. Recorded journey durations above 120 seconds fail acceptance even if XCTest reports a pass, and appear in the retained summary. Dependencies use public repositories. The runner creates its own PostgreSQL/Redis containers and simulator, applies migrations only to that disposable database, and cleans them up after success or failure.
 
 The real backend, native screens, validation and persistence execute. One-shot local fault cases cover generation HTTP failure, premature stream EOF, a lost save response after a real commit, and failed regeneration preserving a saved plan. Save recovery checks artifact identity and payload, not only row count. Inference, retrieval and embeddings are explicitly synthetic: this does not measure production model quality, latency, fresh Apple authentication, push delivery, Siri execution, calendar export or store behavior. Account sign-out/deletion use synthetic users; deletion also verifies independent-user preservation. Never use this runner to test personal or production data.
 
@@ -15,7 +15,7 @@ The native project is copied into temporary storage before applying a DEBUG simu
 Optional arguments go through `IOS_UI_ARGS`:
 
 ```sh
-make test-ios-ui PYTHON=/path/to/venv/bin/python \
+caffeinate -i make test-ios-ui PYTHON=/path/to/venv/bin/python \
   IOS_UI_ARGS='--only test40BedtimeGenerateSaveAndRun --only test50ChoresGenerateAndSave'
 ```
 

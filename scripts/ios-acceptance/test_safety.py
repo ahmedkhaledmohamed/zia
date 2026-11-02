@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from run import run
+from run import case_durations, require_bounded_durations, run
 from safety import require_local_docker_host, require_owned_database
 
 
@@ -86,6 +86,30 @@ class AcceptanceSafetyTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Refusing nonlocal", result.stderr)
+
+    def test_success_after_host_suspension_is_not_accepted_as_bounded(self):
+        name = "test75PantryAddFailureKeepsInputForRetry"
+        log = f"Test Case '-[AcceptanceTests.Flows {name}]' passed (955.954 seconds)."
+        durations = case_durations(log)
+        self.assertEqual(durations, {name: 955.954})
+        with self.assertRaisesRegex(RuntimeError, "120 seconds"):
+            require_bounded_durations([name], durations)
+
+    def test_a_later_short_attempt_cannot_hide_an_overlong_journey(self):
+        name = "test00Navigation"
+        log = (
+            f"Test Case '-[AcceptanceTests.Flows {name}]' failed (130.5 seconds).\n"
+            f"Test Case '-[AcceptanceTests.Flows {name}]' passed (23.0 seconds)."
+        )
+        with self.assertRaises(RuntimeError):
+            require_bounded_durations([name], case_durations(log))
+
+    def test_only_complete_normal_journey_timings_are_accepted(self):
+        name = "test00Navigation"
+        log = f"Test Case '-[AcceptanceTests.Flows {name}]' passed (23.025 seconds)."
+        require_bounded_durations([name], case_durations(log))
+        with self.assertRaises(RuntimeError):
+            require_bounded_durations([name, "test10MemoryForget"], case_durations(log))
 
     def test_timeout_terminates_the_owned_subprocess(self):
         with tempfile.TemporaryDirectory() as folder:

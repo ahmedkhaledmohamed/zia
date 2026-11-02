@@ -57,6 +57,25 @@ def run(args, *, cwd=None, env=None, log=None, timeout=120):
             stream.close()
 
 
+def case_durations(log):
+    durations = {}
+    for name, seconds in re.findall(
+        r"Test Case '-\[AcceptanceTests.Flows (\w+)\]' (?:passed|failed) \(([0-9.]+) seconds\)",
+        log,
+    ):
+        durations[name] = max(durations.get(name, 0), float(seconds))
+    return durations
+
+
+def require_bounded_durations(selected, durations):
+    if set(durations) != set(selected):
+        raise RuntimeError("Missing selected journey durations")
+    if any(not 0 <= seconds <= 120 for seconds in durations.values()):
+        raise RuntimeError(
+            "A journey exceeded 120 seconds; inspect UI and host sleep logs"
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=HERE.parents[1])
@@ -479,6 +498,13 @@ def main():
                     text,
                 )
             )
+            report["case_duration_seconds"] = case_durations(text)
+            report["over_budget_cases"] = [
+                name
+                for name, seconds in report["case_duration_seconds"].items()
+                if seconds > 120
+            ]
+        require_bounded_durations(selected, report["case_duration_seconds"])
         if report["cases"] != dict.fromkeys(selected, "passed"):
             raise RuntimeError("Selected journeys did not all pass")
         run(

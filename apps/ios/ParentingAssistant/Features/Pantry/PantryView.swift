@@ -8,8 +8,6 @@ struct PantryView: View {
     @State private var newItemQuantity = ""
     @State private var newItemUnit = ""
     @State private var editingItem: PantryItem?
-    @State private var errorMessage: String?
-    @State private var successMessage: String?
 
     // Common units for quick selection
     private let commonUnits = PantryItem.commonUnits
@@ -27,7 +25,7 @@ struct PantryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     // Main content
-                    if vm.pantryItems.isEmpty {
+                    if vm.pantryItems.isEmpty && vm.hasLoaded && vm.errorMessage == nil && !vm.isSaving {
                         emptyState
                     } else {
                         pantryList
@@ -37,7 +35,14 @@ struct PantryView: View {
             .navigationTitle("Pantry")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button {
+                        Task { await vm.loadPantry() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("Refresh pantry")
+                    .disabled(vm.isLoading || vm.isSaving)
                     Button {
                         showAddItem = true
                     } label: {
@@ -45,28 +50,22 @@ struct PantryView: View {
                             .foregroundColor(DS.Colors.primary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Add pantry item")
+                    .disabled(!vm.canEdit)
                 }
             }
         }
-        .sheet(isPresented: $showAddItem) {
-            addItemSheet
-        }
-        .sheet(item: $editingItem) { item in
-            editItemSheet(item: item)
-        }
+        .sheet(isPresented: $showAddItem, onDismiss: { vm.errorMessage = nil }, content: {
+            addItemSheet.interactiveDismissDisabled(vm.isSaving)
+        })
+        .sheet(item: $editingItem, onDismiss: { vm.errorMessage = nil }, content: { item in
+            editItemSheet(item: item).interactiveDismissDisabled(vm.isSaving)
+        })
         .onAppear {
             Analytics.capture("screen_viewed", properties: ["screen": "pantry"])
             Task {
                 await vm.loadPantry()
             }
-        }
-        .refreshable {
-            await vm.loadPantry()
-        }
-        .alert("Error", isPresented: .constant(errorMessage != nil)) {
-            Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
         }
     }
 
@@ -103,6 +102,15 @@ struct PantryView: View {
 
     private var pantryList: some View {
         List {
+            if let error = vm.errorMessage, !showAddItem, editingItem == nil {
+                Section {
+                    DSErrorBannerView(message: error)
+                    Button("Reload pantry") { Task { await vm.loadPantry() } }
+                        .disabled(vm.isLoading || vm.isSaving)
+                }
+            }
+            if vm.isLoading { ProgressView("Loading pantry…") }
+            if vm.isSaving { ProgressView("Saving pantry…") }
             ForEach(vm.pantryItems) { item in
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
@@ -110,8 +118,8 @@ struct PantryView: View {
                             .font(DS.Typography.subtitle.font)
                             .foregroundColor(DS.Colors.textPrimary)
 
-                        if let quantity = item.quantity, let unit = item.unit {
-                            Text("\(quantity.formatted()) \(unit)")
+                        if let quantity = item.quantity {
+                            Text(item.unit.map { "\(quantity.formatted()) \($0)" } ?? quantity.formatted())
                                 .font(DS.Typography.caption.font)
                                 .foregroundColor(DS.Colors.textSecondary)
                         } else if let unit = item.unit {
@@ -127,8 +135,11 @@ struct PantryView: View {
                         Image(systemName: "pencil")
                             .foregroundColor(DS.Colors.accent)
                     }
+                    .accessibilityLabel("Edit \(item.name)")
                 }
                 .padding(.vertical, 4)
+                .disabled(!vm.canEdit)
+                .deleteDisabled(!vm.canEdit)
             }
             .onDelete(perform: deleteItems)
 
@@ -143,6 +154,7 @@ struct PantryView: View {
             }
         }
         .listStyle(PlainListStyle())
+        .refreshable { await vm.loadPantry() }
     }
 
     // MARK: - Add Item Sheet
@@ -151,6 +163,7 @@ struct PantryView: View {
         NavigationView {
             VStack(spacing: DS.Spacing.lg) {
                 Form {
+                    if let error = vm.errorMessage { Section { DSErrorBannerView(message: error) } }
                     Section("Item Details") {
                         TextField("Item name", text: $newItemName)
                             .textFieldStyle(.automatic)
@@ -183,12 +196,13 @@ struct PantryView: View {
                         newItemUnit = ""
                         showAddItem = false
                     }
+                    .disabled(vm.isSaving)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Add") {
+                    Button(vm.isSaving ? "Adding…" : "Add") {
                         addNewItem()
                     }
-                    .disabled(newItemName.isEmpty)
+                    .disabled(newItemName.isEmpty || !vm.canEdit)
                 }
             }
         }
@@ -206,10 +220,12 @@ struct PantryView: View {
 
                 EditItemForm(
                     item: binding,
+                    isSaving: vm.isSaving,
+                    errorMessage: vm.errorMessage,
+                    onInvalidQuantity: { vm.errorMessage = "Enter 0 or a larger number, or leave quantity blank." },
                     onSave: { updatedItem in
                         Task {
-                            await vm.updateItem(updatedItem)
-                            editingItem = nil
+                            if await vm.updateItem(updatedItem) { editingItem = nil }
                         }
                     },
                     onCancel: {
@@ -223,7 +239,11 @@ struct PantryView: View {
     // MARK: - Actions
 
     private func addNewItem() {
-        let quantity = Double(newItemQuantity)
+        let quantity = PantryItem.parseQuantity(newItemQuantity)
+        guard newItemQuantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || quantity != nil else {
+            vm.errorMessage = "Enter 0 or a larger number, or leave quantity blank."
+            return
+        }
         let item = PantryItem(
             name: newItemName,
             quantity: quantity,
@@ -231,8 +251,8 @@ struct PantryView: View {
         )
 
         Task {
-            await vm.addItem(item)
-            // Reset form and close sheet after item is added
+            guard await vm.addItem(item) else { return }
+            // Reset form only after the server accepts the item.
             await MainActor.run {
                 newItemName = ""
                 newItemQuantity = ""
@@ -253,6 +273,9 @@ struct PantryView: View {
 
 private struct EditItemForm: View {
     @Binding var item: PantryItem
+    let isSaving: Bool
+    let errorMessage: String?
+    let onInvalidQuantity: () -> Void
     var onSave: (PantryItem) -> Void
     var onCancel: () -> Void
 
@@ -262,6 +285,7 @@ private struct EditItemForm: View {
 
     var body: some View {
         Form {
+            if let error = errorMessage { Section { DSErrorBannerView(message: error) } }
             Section("Item Details") {
                 TextField("Item name", text: $name)
 
@@ -284,17 +308,22 @@ private struct EditItemForm: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button("Cancel", action: onCancel)
+                Button("Cancel", action: onCancel).disabled(isSaving)
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Save") {
+                Button(isSaving ? "Saving…" : "Save") {
+                    let parsed = PantryItem.parseQuantity(quantity)
+                    guard quantity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsed != nil else {
+                        onInvalidQuantity()
+                        return
+                    }
                     var updatedItem = item
                     updatedItem.name = name
-                    updatedItem.quantity = Double(quantity)
+                    updatedItem.quantity = parsed
                     updatedItem.unit = unit.isEmpty ? nil : unit
                     onSave(updatedItem)
                 }
-                .disabled(name.isEmpty)
+                .disabled(name.isEmpty || isSaving)
             }
         }
         .onAppear {
