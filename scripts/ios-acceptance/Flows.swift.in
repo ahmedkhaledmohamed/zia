@@ -38,6 +38,7 @@ final class Flows: XCTestCase {
     continueAfterFailure = false
     executionTimeAllowance = 120
     app = XCUIApplication(bundleIdentifier: "com.ParentingAssistant.ParentingAssistantiOS")
+    app.launchArguments = []
     app.terminate()
     _ = try request("test/reset", method: "POST")
     let json = try XCTUnwrap(
@@ -79,7 +80,15 @@ final class Flows: XCTestCase {
   }
   func household() {
     home()
-    app.tabBars.buttons["Household"].tap()
+    let matches = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", "Household"))
+    for _ in 0..<20 {
+      if let visible = matches.allElementsBoundByIndex.first(where: { $0.isEnabled && $0.isHittable }) {
+        visible.tap()
+        return
+      }
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTFail("No enabled, visible Household tab\n" + app.debugDescription)
   }
   func artifactCount(_ type: String) throws -> Int {
     let rows = try XCTUnwrap(
