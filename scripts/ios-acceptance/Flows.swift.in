@@ -149,6 +149,76 @@ final class Flows: XCTestCase {
     XCTAssertGreaterThan(try artifactCount("meal_plan"), 1)
     shot("Generated meal plan")
   }
+  func retryError() {
+    for _ in 0..<10 {
+      if app.buttons["Retry"].isHittable { break }
+      app.swipeDown()
+    }
+    tap("Retry")
+  }
+  func generationError() -> XCUIElement {
+    app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Could not generate meal plan:")).firstMatch
+  }
+  func openMealGenerator() {
+    home()
+    tap("Create a meal plan")
+  }
+  func generateMeal() {
+    openMealGenerator()
+    tap("Plan this week's dinners")
+    XCTAssertTrue(app.buttons["Save meal plan"].waitForExistence(timeout: 20), app.debugDescription)
+  }
+  func retryGenerationAfterFault(_ mode: String) throws {
+    openMealGenerator()
+    _ = try request("test/fault?mode=" + mode, method: "POST")
+    tap("Plan this week's dinners")
+    XCTAssertTrue(generationError().waitForExistence(timeout: 15), app.debugDescription)
+    XCTAssertFalse(app.buttons["Save meal plan"].exists)
+    XCTAssertEqual(try artifactCount("meal_plan"), 1)
+    retryError()
+    XCTAssertTrue(app.buttons["Save meal plan"].waitForExistence(timeout: 20), app.debugDescription)
+    tap("Save meal plan")
+    XCTAssertTrue(app.staticTexts["Meal plan saved successfully!"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try artifactCount("meal_plan"), 2)
+  }
+  func test21GenerationHTTPFailureRecovers() throws {
+    try retryGenerationAfterFault("generation_http")
+    shot("Generation HTTP failure recovered")
+  }
+  func test22IncompleteStreamRecovers() throws {
+    try retryGenerationAfterFault("generation_eof")
+    shot("Incomplete stream recovered")
+  }
+  func test23SaveResponseLossRetriesSameArtifact() throws {
+    generateMeal()
+    _ = try request("test/fault?mode=save_response", method: "POST")
+    tap("Save meal plan")
+    let error = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Failed to save meal plan:")).firstMatch
+    XCTAssertTrue(error.waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertEqual(try artifactCount("meal_plan"), 2, "First save must commit before response failure")
+    let before = try request("v1/artifacts")
+    retryError()
+    XCTAssertTrue(app.staticTexts["Meal plan saved successfully!"].waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertEqual(try artifactCount("meal_plan"), 2, "Retry must not create a duplicate")
+    let after = try request("v1/artifacts")
+    XCTAssertEqual(try JSONSerialization.jsonObject(with: before) as? NSArray,
+                   try JSONSerialization.jsonObject(with: after) as? NSArray)
+    shot("Lost save response recovered without duplicate")
+  }
+  func test24RegenerationFailurePreservesSavedPlan() throws {
+    generateMeal()
+    tap("Save meal plan")
+    XCTAssertTrue(app.staticTexts["Meal plan saved successfully!"].waitForExistence(timeout: 10))
+    _ = try request("test/fault?mode=generation_http", method: "POST")
+    tap("Try again")
+    XCTAssertTrue(generationError().waitForExistence(timeout: 15), app.debugDescription)
+    XCTAssertTrue(app.buttons["View List"].exists, "Existing grocery list must survive a failed replacement")
+    XCTAssertTrue(app.buttons["Choose dinner dates"].exists, "Keep the saved structured plan")
+    tap("Save meal plan")
+    XCTAssertTrue(app.staticTexts["Meal plan saved successfully!"].waitForExistence(timeout: 10))
+    XCTAssertEqual(try artifactCount("meal_plan"), 2, "Resaving the surviving plan must reuse its artifact")
+    shot("Failed replacement preserves saved meal plan")
+  }
   func test30WeekAssignmentAndShop() throws {
     home()
     tap("Choose a saved plan")

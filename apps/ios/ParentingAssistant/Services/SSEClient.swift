@@ -31,6 +31,7 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     private var task: URLSessionDataTask?
     private var session: URLSession?
     private var isCancelled = false
+    private var receivedTerminalEvent = false
     private var buffer = ""
 
     func cancel() {
@@ -42,6 +43,7 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     func postStream<T: Encodable>(path: String, body: T, jwt: String?, onEvent: @escaping (SSEEvent) -> Void) {
         self.onEvent = onEvent
         isCancelled = false
+        receivedTerminalEvent = false
         buffer = ""
 
         func runOnce() {
@@ -64,15 +66,21 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard session === self.session else {
+            completionHandler(.cancel)
+            return
+        }
         if let http = response as? HTTPURLResponse {
             if http.statusCode == 401 {
                 ErrorTracking.addBreadcrumb(category: "sse", message: "Stream returned 401")
+                receivedTerminalEvent = true
                 onEvent?(.unauthorized)
                 completionHandler(.cancel)
                 return
             }
             if http.statusCode >= 400 {
                 ErrorTracking.addBreadcrumb(category: "sse", message: "Stream HTTP error", data: ["status": http.statusCode])
+                receivedTerminalEvent = true
                 onEvent?(.error("HTTP \(http.statusCode)"))
                 completionHandler(.cancel)
                 return
@@ -82,7 +90,8 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard let text = String(data: data, encoding: .utf8) else { return }
+        guard session === self.session,
+              let text = String(data: data, encoding: .utf8) else { return }
         buffer += text
         parseBuffer()
     }
@@ -150,6 +159,7 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
         case "final":
             onEvent?(.final(obj["data"] as? [String: Any] ?? [:]))
         case "refusal":
+            receivedTerminalEvent = true
             onEvent?(.refusal(obj["data"] as? String ?? ""))
         case "quota_exceeded":
             let message = (obj["data"] as? [String: Any])?["message"] as? String ?? "Monthly quota exceeded"
@@ -167,10 +177,14 @@ final class SSEClient: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error = error, !isCancelled {
+        guard session === self.session, !isCancelled, !receivedTerminalEvent else { return }
+        receivedTerminalEvent = true
+        if let error {
             ErrorTracking.addBreadcrumb(category: "sse", message: "Stream connection error", data: ["error": error.localizedDescription])
             ErrorTracking.captureError(error, context: ["source": "SSEClient"])
             onEvent?(.error(error.localizedDescription))
+        } else {
+            onEvent?(.error("The response ended before it finished. Please try again."))
         }
     }
 }
