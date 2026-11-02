@@ -28,7 +28,7 @@ import httpx
 import psycopg
 import uvicorn
 from fastapi import HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from gateway.agents import generic_agent, llm_runtime, meal_agent, routine_agent
 from gateway.agents.meal_agent import _catalog, recipe_candidates
 from gateway.model_router import ModelRouter
@@ -284,13 +284,49 @@ def seed():
 
 seed()
 events = []
+faults = {}
+fault_events = []
 
 
 @app.middleware("http")
 async def capture(request: Request, call_next):
     if request.client.host not in ["127.0.0.1", "::1"]:
         return JSONResponse({"detail": "Loopback only"}, status_code=403)
-    response = await call_next(request)
+    mode = faults.get("next")
+    generation = request.method == "POST" and request.url.path == "/v1/assist/stream"
+    save = request.method == "POST" and request.url.path == "/v1/artifacts"
+    applied = (generation and mode in {"generation_http", "generation_eof"}) or (
+        save and mode == "save_response"
+    )
+    if applied:
+        faults.clear()
+        fault_events.append({"mode": mode, "path": request.url.path})
+        (base / "fault-events.json").write_text(json.dumps(fault_events, indent=2))
+    if applied and mode == "generation_http":
+        response = JSONResponse(
+            {"detail": "Synthetic temporary failure"}, status_code=503
+        )
+    elif applied and mode == "generation_eof":
+
+        async def incomplete_stream():
+            yield 'event: token\ndata: {"data":"Partial synthetic response"}\n\n'
+
+        response = StreamingResponse(
+            incomplete_stream(), media_type="text/event-stream"
+        )
+    else:
+        response = await call_next(request)
+        if applied and mode == "save_response":
+            # Let the real route commit before simulating a lost success response.
+            async for _ in response.body_iterator:
+                pass
+            if response.status_code != 200:
+                raise RuntimeError(
+                    "Expected a committed artifact before response failure"
+                )
+            response = JSONResponse(
+                {"detail": "Synthetic response loss after commit"}, status_code=503
+            )
     events.append(
         {
             "method": request.method,
@@ -313,7 +349,17 @@ def session(user_id: int = 1):
 
 @app.post("/test/reset")
 def reset():
+    faults.clear()
     return seed()
+
+
+@app.post("/test/fault")
+def arm_fault(mode: str):
+    assert_owned_database()
+    if mode not in {"generation_http", "generation_eof", "save_response"}:
+        raise HTTPException(status_code=400, detail="Unknown synthetic fault")
+    faults["next"] = mode
+    return {"armed": mode}
 
 
 @app.get("/test/deletion-status")

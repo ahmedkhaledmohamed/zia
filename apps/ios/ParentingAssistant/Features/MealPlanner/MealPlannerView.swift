@@ -18,6 +18,10 @@ struct MealPlannerView: View {
     @State private var isAddingToCalendar = false
     @State private var statusMessage = ""
     @State private var streamingText = ""  // Accumulated streaming tokens
+    private enum FailedAction {
+        case generate, save, chooseDates, shopping, calendar
+    }
+    @State private var failedAction: FailedAction?
     @State private var errorMessage: String?
     @State private var saveSuccessMessage: String?
 
@@ -73,10 +77,7 @@ struct MealPlannerView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.xl) {
                 // Error message
                 if let error = errorMessage {
-                    DSErrorBannerView(message: error) {
-                        errorMessage = nil
-                        regenerateMeals()
-                    }
+                    DSErrorBannerView(message: error, retry: failedAction == nil ? nil : retryFailedAction)
                 }
 
                 // Success message
@@ -246,14 +247,9 @@ struct MealPlannerView: View {
                 if hasContent {
                     // Horizontal row of actions when meal plan exists
                     VStack(spacing: DS.Spacing.sm) {
-                        if structuredPlan != nil, let onChooseDates {
+                        if structuredPlan != nil, onChooseDates != nil {
                             DSButton(savedArtifactId == nil ? "Save and choose dates" : "Choose dinner dates", icon: "calendar", style: .primary) {
-                                guard !isSaving && !isGenerating else { return }
-                                isSaving = true
-                                Task {
-                                    defer { isSaving = false }
-                                    do { onChooseDates(try await persistCurrentPlan()) } catch { errorMessage = "Couldn't save this plan. Retry to recover the same save." }
-                                }
+                                chooseDinnerDates()
                             }.disabled(isSaving || isGenerating)
                         }
 
@@ -394,13 +390,11 @@ struct MealPlannerView: View {
     private func regenerateMeals() {
         guard !isGenerating && !isSaving else { return }
 
-        savedArtifactId = nil
-        saveRequestId = UUID()
-        saveDate = Date()
         isGenerating = true
         statusMessage = ""
         streamingText = ""  // Reset streaming text
         errorMessage = nil
+        saveSuccessMessage = nil
         feedbackState = .none  // Reset feedback state for new generation
         currentRunId = nil
 
@@ -448,6 +442,10 @@ struct MealPlannerView: View {
                 switch result {
                 case .success(let data):
                     Analytics.capture("meal_plan_generated")
+                    // Replace the current plan only after generation succeeds.
+                    savedArtifactId = nil
+                    saveRequestId = UUID()
+                    saveDate = Date()
                     // Update UI with meal plan data
                     planText = data.planText
                     meals = data.meals
@@ -459,10 +457,7 @@ struct MealPlannerView: View {
                 case .failure(let error):
                     // Show error message
                     errorMessage = "Could not generate meal plan: \(error.localizedDescription)"
-                    meals = []
-                    structuredPlan = nil
-                    groceryList = nil
-                    missingGroceryList = nil
+                    failedAction = .generate
                 }
             }
         )
@@ -495,6 +490,34 @@ struct MealPlannerView: View {
             } catch {
                 isSaving = false
                 errorMessage = "Failed to save meal plan: \(error.localizedDescription)"
+                failedAction = .save
+            }
+        }
+    }
+
+    private func retryFailedAction() {
+        switch failedAction {
+        case .generate: regenerateMeals()
+        case .save: saveCurrentMealPlan()
+        case .chooseDates: chooseDinnerDates()
+        case .shopping:
+            if let groceryList { startShopping(groceryList) }
+        case .calendar: addToCalendar()
+        case nil: break
+        }
+    }
+
+    private func chooseDinnerDates() {
+        guard let onChooseDates, !isSaving && !isGenerating else { return }
+        isSaving = true
+        errorMessage = nil
+        Task {
+            defer { isSaving = false }
+            do {
+                onChooseDates(try await persistCurrentPlan())
+            } catch {
+                errorMessage = "Couldn't save this plan. Retry to recover the same save."
+                failedAction = .chooseDates
             }
         }
     }
@@ -535,6 +558,7 @@ struct MealPlannerView: View {
                 groceryChecklistItems = convertToSessionItems(source)
             } catch {
                 errorMessage = "Could not save this plan for shopping: \(error.localizedDescription)"
+                failedAction = .shopping
             }
         }
     }
@@ -551,6 +575,7 @@ struct MealPlannerView: View {
             guard authorized else {
                 await MainActor.run {
                     errorMessage = "Calendar access is required. Please enable it in Settings."
+                    failedAction = nil
                     isAddingToCalendar = false
                 }
                 return
@@ -574,6 +599,7 @@ struct MealPlannerView: View {
             } catch {
                 await MainActor.run {
                     errorMessage = "Failed to add to calendar: \(error.localizedDescription)"
+                    failedAction = .calendar
                     isAddingToCalendar = false
                 }
             }
