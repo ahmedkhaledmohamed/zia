@@ -7,10 +7,10 @@ let package = Package(
     platforms: [.macOS(.v13)],
     targets: [
         .target(name: "ZiaModels", path: "ParentingAssistant/Models",
-                sources: ["MealsModels.swift", "ArtifactsModels.swift", "AnyCodable.swift", "ProfileModels.swift", "WidgetData.swift", "RoutinesModels.swift", "ChoresModels.swift", "APIDateCoding.swift"]),
+                sources: ["MealsModels.swift", "ArtifactsModels.swift", "AnyCodable.swift", "ProfileModels.swift", "WidgetData.swift", "RoutinesModels.swift", "ChoresModels.swift", "APIDateCoding.swift", "PantryModels.swift"]),
         .testTarget(name: "ZiaModelTests", dependencies: ["ZiaModels"],
                     path: "ParentingAssistantTests",
-                    sources: ["GroceryModelTests.swift", "MealPlanContractTests.swift", "ProfileContractTests.swift", "DatedDinnerTests.swift", "FamilyPlanContractTests.swift", "APIDateCodingTests.swift"],
+                    sources: ["GroceryModelTests.swift", "MealPlanContractTests.swift", "ProfileContractTests.swift", "DatedDinnerTests.swift", "FamilyPlanContractTests.swift", "APIDateCodingTests.swift", "PantryModelTests.swift"],
                     resources: [.copy("Fixtures")])
     ]
 )

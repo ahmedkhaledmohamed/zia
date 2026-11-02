@@ -112,3 +112,13 @@ struct ChoreSchedule: Codable {
         case summary
     }
 }
+
+extension Artifact {
+    var structuredChoreDays: [ChoreScheduleDay]? {
+        guard artifactType == .choreSchedule, let value = payload["days"],
+              let data = try? JSONEncoder().encode(value) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
+        return try? decoder.decode([ChoreScheduleDay].self, from: data)
+    }
+}

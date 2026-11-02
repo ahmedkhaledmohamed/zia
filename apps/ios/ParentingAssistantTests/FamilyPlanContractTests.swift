@@ -58,6 +58,39 @@ final class FamilyPlanContractTests: XCTestCase {
         XCTAssertEqual(restored.planText, saved.planText)
     }
 
+    func testSavedChoreArtifactRestoresActualDayCards() throws {
+        let final = try packet("chores_stream_contract")
+        let meta = try XCTUnwrap(final["meta"] as? [String: Any])
+        var rawDays = try XCTUnwrap(meta["days"] as? [[String: Any]])
+        rawDays[0]["date"] = "2026-11-01T01:30:00.125-04:00"
+        var tasks = try XCTUnwrap(rawDays[0]["tasks"] as? [[String: Any]])
+        tasks[0]["assignee"] = "Alex"
+        rawDays[0]["tasks"] = tasks
+        let text = try XCTUnwrap(final["plan_text"] as? String)
+        let values: [String: Any] = ["days": rawDays, "plan_text": text]
+        let payload = try JSONDecoder().decode([String: AnyCodable].self,
+            from: JSONSerialization.data(withJSONObject: values))
+        let artifact = Artifact(id: 15, userId: 1, artifactType: .choreSchedule, title: "Chores",
+                                payload: payload, createdAt: Date())
+        let reopened = try JSONDecoder().decode(Artifact.self, from: JSONEncoder().encode(artifact))
+        let days = try XCTUnwrap(reopened.structuredChoreDays)
+        XCTAssertEqual(days.count, 1)
+        XCTAssertEqual(days[0].label, "Monday")
+        XCTAssertEqual(days[0].tasks.map(\.title), ["Put toys away", "Wipe the table"])
+        XCTAssertEqual(days[0].tasks.map(\.durationMinutes), [5, 5])
+        XCTAssertEqual(days[0].tasks[0].assignee, "Alex")
+        XCTAssertNotNil(days[0].date)
+    }
+
+    func testLegacyOrMalformedChoreArtifactDoesNotInventCards() throws {
+        let legacy = Artifact(id: 16, userId: 1, artifactType: .choreSchedule, title: "Legacy",
+                              payload: ["plan_text": AnyCodable("Saved chore notes")], createdAt: Date())
+        XCTAssertNil(legacy.structuredChoreDays)
+        let malformed = Artifact(id: 17, userId: 1, artifactType: .choreSchedule, title: "Malformed",
+                                 payload: ["days": AnyCodable("not an array")], createdAt: Date())
+        XCTAssertNil(malformed.structuredChoreDays)
+    }
+
     func testMalformedRoutineCannotStartFromSavedArtifact() throws {
         var raw = try packet("routine_stream_contract")
         raw["steps"] = [["order": 0, "title": "Quiet time", "description": "Calm",

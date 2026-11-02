@@ -1,5 +1,9 @@
 import XCTest
+#if canImport(ZiaModels)
+@testable import ZiaModels
+#else
 @testable import ParentingAssistant
+#endif
 
 final class PantryModelTests: XCTestCase {
 
@@ -68,4 +72,21 @@ final class PantryModelTests: XCTestCase {
         XCTAssertTrue(units.contains("bag"))
         XCTAssertTrue(units.contains("ounce"))
     }
+}
+
+extension PantryModelTests {
+    func testQuantitiesUseTheDecimalSeparatorWithoutLosingFractions() {
+        XCTAssertEqual(PantryItem.parseQuantity("2,5", locale: Locale(identifier: "de_DE")), 2.5)
+        XCTAssertEqual(PantryItem.parseQuantity("3,75", locale: Locale(identifier: "fr_FR")), 3.75)
+        XCTAssertEqual(PantryItem.parseQuantity("2.5", locale: Locale(identifier: "en_US")), 2.5)
+        XCTAssertEqual(PantryItem.parseQuantity("2.5", locale: Locale(identifier: "de_DE")), 2.5)
+        XCTAssertEqual(PantryItem.parseQuantity("0", locale: Locale(identifier: "en_US")), 0)
+    }
+
+    func testInvalidQuantitiesCannotSilentlyBecomeStoredNumbers() {
+        for value in ["", "  ", "-1", "NaN", "inf", "2 cups", "1.2.3", "1,000"] {
+            XCTAssertNil(PantryItem.parseQuantity(value, locale: Locale(identifier: "en_US")), value)
+        }
+    }
+
 }

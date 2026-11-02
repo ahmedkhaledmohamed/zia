@@ -184,6 +184,14 @@ struct Pantry: Codable {
 
 // MARK: - Common units for pantry items
 extension PantryItem {
+    static func parseQuantity(_ text: String, locale: Locale = .current) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = trimmed.replacingOccurrences(of: locale.decimalSeparator ?? ".", with: ".")
+        guard normalized.range(of: #"^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$"#, options: .regularExpression) != nil,
+              let number = Double(normalized), number.isFinite, number >= 0 else { return nil }
+        return number
+    }
+
     static let commonUnits = [
         "box", "boxes",
         "can", "cans",

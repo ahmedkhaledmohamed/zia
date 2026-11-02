@@ -295,14 +295,29 @@ async def capture(request: Request, call_next):
     mode = faults.get("next")
     generation = request.method == "POST" and request.url.path == "/v1/assist/stream"
     save = request.method == "POST" and request.url.path == "/v1/artifacts"
-    applied = (generation and mode in {"generation_http", "generation_eof"}) or (
-        save and mode == "save_response"
+    pantry = False
+    if (
+        mode == "pantry_write"
+        and request.method == "PATCH"
+        and request.url.path == "/v1/memory/profile"
+    ):
+        pantry = "pantry" in await request.json()
+    pantry_read = (
+        mode == "pantry_read"
+        and request.method == "GET"
+        and request.url.path == "/v1/memory/profile"
+    )
+    applied = (
+        (generation and mode in {"generation_http", "generation_eof"})
+        or (save and mode == "save_response")
+        or pantry
+        or pantry_read
     )
     if applied:
         faults.clear()
         fault_events.append({"mode": mode, "path": request.url.path})
         (base / "fault-events.json").write_text(json.dumps(fault_events, indent=2))
-    if applied and mode == "generation_http":
+    if applied and mode in {"generation_http", "pantry_write", "pantry_read"}:
         response = JSONResponse(
             {"detail": "Synthetic temporary failure"}, status_code=503
         )
@@ -356,7 +371,13 @@ def reset():
 @app.post("/test/fault")
 def arm_fault(mode: str):
     assert_owned_database()
-    if mode not in {"generation_http", "generation_eof", "save_response"}:
+    if mode not in {
+        "generation_http",
+        "generation_eof",
+        "save_response",
+        "pantry_write",
+        "pantry_read",
+    }:
         raise HTTPException(status_code=400, detail="Unknown synthetic fault")
     faults["next"] = mode
     return {"armed": mode}
@@ -384,6 +405,7 @@ def status():
     return {
         "requests": len(events),
         "provider_calls": len(provider_events),
+        "injected_faults": len(fault_events),
         "isolated": True,
     }
 
