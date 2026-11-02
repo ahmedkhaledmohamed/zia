@@ -27,6 +27,8 @@ class NotificationManager: NSObject, ObservableObject {
 
     private let center = UNUserNotificationCenter.current()
     private var dinnerScheduleGeneration = 0
+    private var legacyDinnerCleanupScheduled = false
+    private let reminderCleanupQueue = DispatchQueue(label: "zia.notifications.cleanup", qos: .utility)
 
     override private init() {
         super.init()
@@ -53,6 +55,7 @@ class NotificationManager: NSObject, ObservableObject {
         let settings = await center.notificationSettings()
         authorizationStatus = settings.authorizationStatus
         isAuthorized = settings.authorizationStatus == .authorized
+        clearLegacyDinnerReminders()
     }
 
     /// Request authorization only if not yet determined
@@ -281,8 +284,13 @@ class NotificationManager: NSObject, ObservableObject {
     }
 
     func clearLegacyDinnerReminders() {
+        // Do not overlap first-run authorization or block the main actor on system XPC.
+        guard authorizationStatus != .notDetermined, !legacyDinnerCleanupScheduled else { return }
+        legacyDinnerCleanupScheduled = true
         let ids = (2...6).flatMap { ["meal_weekday_\($0)", "dinner_weekday_\($0)"] }
-        center.removePendingNotificationRequests(withIdentifiers: ids)
+        reminderCleanupQueue.async {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        }
     }
 
     func cancelDinnerReminder() {
