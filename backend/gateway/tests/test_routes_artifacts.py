@@ -151,3 +151,28 @@ def test_reused_identity_conflict_is_actionable(mock_create):
                                      "request_id": "ccf8e781-a940-4552-80a0-a347d2508e07"})
     assert response.status_code == 409
     assert "different plan" in response.json()["detail"]
+
+
+def test_artifact_timestamp_contract_keeps_backend_precision_and_offset(monkeypatch):
+    import json
+    from datetime import datetime
+    from pathlib import Path
+
+    from gateway.store import artifacts as store
+
+    fixture = json.loads((Path(__file__).resolve().parents[3]
+                          / "contracts/fixtures/api_timestamp_contract.json").read_text())
+    record = fixture["artifact"]
+    connection = MagicMock()
+    cursor = connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = (record["id"], record["user_id"], record["artifact_type"],
+                                   record["title"], record["payload"], datetime.fromisoformat(record["created_at"]))
+    monkeypatch.setattr(store, "get_connection", lambda: connection)
+    monkeypatch.setattr(store, "get_household_user_ids", lambda user_id: [user_id])
+    app = FastAPI()
+    app.include_router(router, prefix="/v1")
+    app.dependency_overrides[get_current_user] = lambda: 1
+    response = TestClient(app).get("/v1/artifacts/12")
+    assert response.status_code == 200
+    assert response.json() == record
+    assert cursor.execute.call_args.args[1] == (12, [1])

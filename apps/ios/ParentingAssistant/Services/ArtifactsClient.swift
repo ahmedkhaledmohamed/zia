@@ -76,7 +76,7 @@ final class ArtifactsClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(Artifact.self, from: data)
     }
 
@@ -115,7 +115,7 @@ final class ArtifactsClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode([Artifact].self, from: data)
     }
 
@@ -147,7 +147,7 @@ final class ArtifactsClient: ObservableObject {
         try APIClient.handleHTTP(httpResponse, data: data)
 
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = APIDateCoding.decodingStrategy
         return try decoder.decode(Artifact.self, from: data)
     }
 
