@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: contracts test test-backend test-backend-persistence test-ios test-android
+.PHONY: contracts test test-backend test-backend-persistence test-ios test-ios-ui test-android
 contracts:
 	python3 scripts/prepare-contracts.py
 
@@ -13,6 +13,9 @@ test-backend-persistence:
 
 test-ios: contracts
 	cd apps/ios && swift test
+
+test-ios-ui:
+	$(PYTHON) scripts/ios-acceptance/run.py $(IOS_UI_ARGS)
 
 test-android:
 	cd apps/android && ./gradlew -p model-tests test --no-daemon
