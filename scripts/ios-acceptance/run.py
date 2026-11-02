@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 
 from bootstrap import BLOCKER, INJECT
+from safety import require_local_docker_host
 
 HERE = Path(__file__).resolve().parent
 
@@ -83,14 +84,15 @@ def main():
     source = args.source_root.resolve()
     if sys.version_info < (3, 11):  # noqa: UP036 -- fail before provisioning on older system Python
         parser.error("Use Python3.11+ with backend/api/requirements.txt installed")
+    try:
+        require_local_docker_host(os.environ)
+    except RuntimeError as error:
+        parser.error(str(error))
     for name in ["psycopg", "cryptography", "uvicorn"]:
         if importlib.util.find_spec(name) is None:
             parser.error(
                 "Install backend/api/requirements.txt in a dedicated virtual environment first"
             )
-    docker_host = os.environ.get("DOCKER_HOST", "")
-    if docker_host and not docker_host.startswith("unix://"):
-        parser.error("A remote DOCKER_HOST is not permitted")
     tools = {}
     for name in ["docker", "xcrun", "xcodebuild", "xcodegen", "git"]:
         path = shutil.which(name) or str(Path("/opt/homebrew/bin") / name)
@@ -145,6 +147,17 @@ def main():
             "contracts",
         ]
     )
+    report["xcode"] = run([tools["xcodebuild"], "-version"])
+    execution_files = sorted(
+        path
+        for path in HERE.iterdir()
+        if path.suffix in {".py", ".in", ".yml", ".toml"}
+    )
+    report["harness_sha256"] = hashlib.sha256(
+        b"".join(
+            path.name.encode() + b"\0" + path.read_bytes() for path in execution_files
+        )
+    ).hexdigest()
     report["source_has_changes"] = bool(source_diff)
     report["source_diff_sha256"] = hashlib.sha256(source_diff.encode()).hexdigest()
 
@@ -393,6 +406,19 @@ def main():
                 runtime,
             ]
         )
+        report["simulator_id"] = simulator
+        (output / "run-state.json").write_text(
+            json.dumps(
+                {
+                    "simulator_id": simulator,
+                    "containers": containers,
+                    "run_label": nonce,
+                    "backend_pid": server.pid,
+                    "source_commit": report["source_commit"],
+                },
+                indent=2,
+            )
+        )
         run([tools["xcrun"], "simctl", "boot", simulator])
         run([tools["xcrun"], "simctl", "bootstatus", simulator, "-b"], timeout=180)
         run(
@@ -507,6 +533,7 @@ def main():
                 [
                     tools["docker"],
                     "ps",
+                    "--no-trunc",
                     "-aq",
                     "--filter",
                     "label=zia.acceptance.run=" + nonce,

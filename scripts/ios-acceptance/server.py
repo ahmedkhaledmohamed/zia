@@ -8,31 +8,17 @@ base = Path(sys.argv[1]).resolve()
 root = Path(sys.argv[2]).resolve()
 settings = json.loads((base / "environment.json").read_text())
 import subprocess
-from urllib.parse import urlsplit
+
+from safety import require_owned_database
 
 
 def assert_owned_database():
-    address = urlsplit(settings["DATABASE_URL"])
-    if (
-        address.scheme != "postgresql"
-        or address.hostname != "127.0.0.1"
-        or address.path != "/zia_acceptance"
-        or address.query
-        or address.fragment
-    ):
-        raise RuntimeError("Refusing nonlocal or unexpected acceptance database")
-    info = json.loads(
-        subprocess.check_output(
-            ["docker", "inspect", settings["ZIA_ACCEPTANCE_DB_ID"]], text=True
-        )
-    )[0]
-    if not info["State"]["Running"]:
-        raise RuntimeError("Owned acceptance database is not running")
-    if info["Config"]["Labels"]["zia.acceptance.run"] != settings["ZIA_ACCEPTANCE_RUN"]:
-        raise RuntimeError("Database container is not owned by this run")
-    bindings = info["NetworkSettings"]["Ports"]["5432/tcp"]
-    if bindings != [{"HostIp": "127.0.0.1", "HostPort": str(address.port)}]:
-        raise RuntimeError("Database address does not match the owned container")
+    require_owned_database(
+        settings,
+        lambda cid: json.loads(
+            subprocess.check_output(["docker", "inspect", cid], text=True)
+        )[0],
+    )
 
 
 assert_owned_database()

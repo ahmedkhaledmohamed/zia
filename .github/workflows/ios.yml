@@ -3,10 +3,10 @@ name: iOS CI
 on:
   pull_request:
     branches: [main, develop]
-    paths: ["apps/ios/**", "contracts/**", "scripts/prepare-contracts.py", ".github/workflows/ios.yml"]
+    paths: ["apps/ios/**", "contracts/**", "scripts/prepare-contracts.py", "scripts/ios-acceptance/**", "Makefile", ".github/workflows/ios.yml"]
   push:
     branches: [main]
-    paths: ["apps/ios/**", "contracts/**", "scripts/prepare-contracts.py", ".github/workflows/ios.yml"]
+    paths: ["apps/ios/**", "contracts/**", "scripts/prepare-contracts.py", "scripts/ios-acceptance/**", "Makefile", ".github/workflows/ios.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,6 +29,17 @@ jobs:
         run: python3 ../../scripts/prepare-contracts.py
       - name: Test shared app models without a simulator
         run: swift test
+      - name: Check simulator acceptance syntax and safety guards
+        run: |
+          python3 -m compileall -q ../../scripts/ios-acceptance
+          python3 -m unittest discover -s ../../scripts/ios-acceptance -p test_safety.py
+          cp ../../scripts/ios-acceptance/Flows.swift.in "$RUNNER_TEMP/ZiaAcceptance.swift"
+          xcrun swiftc -frontend -parse "$RUNNER_TEMP/ZiaAcceptance.swift"
+      - name: Lint simulator acceptance tooling
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zia-harness-lint"
+          "$RUNNER_TEMP/zia-harness-lint/bin/python" -m pip install --index-url https://pypi.org/simple ruff==0.17.3
+          "$RUNNER_TEMP/zia-harness-lint/bin/python" -m ruff check ../../scripts/ios-acceptance
 
   build:
     name: Build
