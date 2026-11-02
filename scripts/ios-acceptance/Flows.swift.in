@@ -463,3 +463,176 @@ extension Flows {
     shot("Synthetic account deleted")
   }
 }
+
+extension Flows {
+  func object(_ path: String) throws -> [String: Any] {
+    try XCTUnwrap(JSONSerialization.jsonObject(with: request(path)) as? [String: Any])
+  }
+  func currentWeek() throws -> [String: Any] {
+    let profile = try object("v1/memory/profile")
+    let zone = (profile["preferences"] as? [String: Any])?["timezone"] as? String ?? TimeZone.current.identifier
+    let encoded = try XCTUnwrap(zone.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+    return try XCTUnwrap(object("v1/meal-weeks/current?timezone=" + encoded)["week"] as? [String: Any])
+  }
+  func activeTrip() throws -> [String: Any] {
+    try XCTUnwrap(object("v1/grocery-sessions/active")["session"] as? [String: Any])
+  }
+  func datedMeals(_ week: [String: Any]) throws -> [String: [String: Any]] {
+    let artifact = try XCTUnwrap(week["artifact"] as? [String: Any])
+    let payload = try XCTUnwrap(artifact["payload"] as? [String: Any])
+    let plan = try XCTUnwrap(payload["meal_plan"] as? [String: Any])
+    let meals = try XCTUnwrap(plan["meals"] as? [[String: Any]])
+    let dates = try XCTUnwrap(week["meal_dates"] as? [[String: Any]])
+    var result: [String: [String: Any]] = [:]
+    for entry in dates {
+      let day = try XCTUnwrap(entry["day"] as? Int)
+      let date = try XCTUnwrap(entry["date"] as? String)
+      result[date] = try XCTUnwrap(meals.first { $0["day"] as? Int == day })
+    }
+    return result
+  }
+  func saveReviewedWeek() {
+    let save = app.buttons["Save reviewed changes"]
+    XCTAssertTrue(save.waitForExistence(timeout: 10), app.debugDescription)
+    tap("Save reviewed changes")
+    let review = app.navigationBars["Review dinner changes"]
+    let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: review)
+    XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, app.debugDescription)
+    let notice = app.alerts.buttons["OK"]
+    if notice.waitForExistence(timeout: 2) { notice.tap() }
+  }
+  func assignSeededWeek() throws -> [String: Any] {
+    home()
+    tap("Choose a saved plan")
+    tap("Acceptance saved dinners")
+    tap("Preview dates and shopping changes")
+    saveReviewedWeek()
+    return try currentWeek()
+  }
+  func swapFirstTwoDinners(_ week: [String: Any]) throws {
+    let meals = try datedMeals(week)
+    let dates = meals.keys.sorted()
+    XCTAssertGreaterThanOrEqual(dates.count, 2)
+    let first = try XCTUnwrap(meals[dates[0]]?["title"] as? String)
+    let second = try XCTUnwrap(meals[dates[1]]?["title"] as? String)
+    app.tabBars.buttons["Week"].tap()
+    let action = app.buttons.matching(
+      NSPredicate(format: "label BEGINSWITH %@", "Actions for " + first + " on ")).firstMatch
+    XCTAssertTrue(action.waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertTrue(action.isEnabled, app.debugDescription)
+    XCTAssertGreaterThan(action.frame.midY, app.navigationBars["Week"].frame.maxY)
+    XCTAssertLessThan(action.frame.midY, app.tabBars.firstMatch.frame.minY)
+    // SwiftUI Menu can report isHittable=false while its visible centre opens normally.
+    action.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    XCTAssertTrue(app.buttons["Move dinner"].waitForExistence(timeout: 5), app.debugDescription)
+    tap("Move dinner")
+    let destination = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", " · ", second)).firstMatch
+    XCTAssertTrue(destination.waitForExistence(timeout: 10), app.debugDescription)
+    tap(destination.label)
+    saveReviewedWeek()
+  }
+  func checkedTrip(_ count: Int) throws -> [String: Any] {
+    for _ in 0..<20 {
+      let trip = try activeTrip()
+      if trip["items_checked"] as? Int == count { return trip }
+      Thread.sleep(forTimeInterval: 0.2)
+    }
+    XCTFail("Checked count did not persist")
+    return try activeTrip()
+  }
+  func startShopping() throws -> [String: Any] {
+    app.tabBars.buttons["Shop"].tap()
+    tap("Start shopping")
+    XCTAssertTrue(app.buttons["circle"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+    return try activeTrip()
+  }
+  func cancelShopping(_ id: Int) throws {
+    tap("Cancel")
+    tap("Cancel Trip")
+    XCTAssertTrue(app.navigationBars["Shop"].waitForExistence(timeout: 10), app.debugDescription)
+    for _ in 0..<7 {
+      if app.buttons["Start shopping"].exists { break }
+      app.swipeUp()
+    }
+    XCTAssertTrue(app.buttons["Start shopping"].exists, app.debugDescription)
+    XCTAssertEqual(try object("v1/grocery-sessions/active")["has_active_session"] as? Bool, false)
+    XCTAssertEqual(try object("v1/grocery-sessions/\(id)")["status"] as? String, "abandoned")
+  }
+  func test31MoveSwapsDinnersAndUndoRestoresThem() throws {
+    let original = try assignSeededWeek()
+    let before = try datedMeals(original)
+    let dates = before.keys.sorted()
+    try swapFirstTwoDinners(original)
+    let movedWeek = try currentWeek()
+    let after = try datedMeals(movedWeek)
+    XCTAssertEqual(after[dates[0]]?["recipe_id"] as? String, before[dates[1]]?["recipe_id"] as? String)
+    XCTAssertEqual(after[dates[1]]?["recipe_id"] as? String, before[dates[0]]?["recipe_id"] as? String)
+    XCTAssertNotEqual((movedWeek["artifact"] as? [String: Any])?["id"] as? Int,
+                      (original["artifact"] as? [String: Any])?["id"] as? Int)
+    tap("Undo last change")
+    saveReviewedWeek()
+    let restored = try datedMeals(currentWeek())
+    XCTAssertEqual(restored as NSDictionary, before as NSDictionary)
+    shot("Dinner swap undone")
+  }
+  func test32RepeatNextPeriodKeepsCurrentWeek() throws {
+    let original = try assignSeededWeek()
+    let start = try XCTUnwrap(original["starts_on"] as? String)
+    app.tabBars.buttons["Week"].tap()
+    tap("Repeat for the next seven days")
+    tap("Preview dates and shopping changes")
+    saveReviewedWeek()
+    let parser = DateFormatter()
+    parser.locale = Locale(identifier: "en_US_POSIX")
+    parser.timeZone = TimeZone(secondsFromGMT: 0)
+    parser.dateFormat = "yyyy-MM-dd"
+    let next = parser.string(from: try XCTUnwrap(parser.date(from: start)).addingTimeInterval(7 * 86_400))
+    let repeated = try XCTUnwrap(object("v1/meal-weeks/" + next)["week"] as? [String: Any])
+    XCTAssertEqual(repeated["starts_on"] as? String, next)
+    let repeatedMeals = try datedMeals(repeated).values.compactMap { $0["recipe_id"] as? String }.sorted()
+    let originalMeals = try datedMeals(original).values.compactMap { $0["recipe_id"] as? String }.sorted()
+    XCTAssertEqual(repeatedMeals, originalMeals)
+    XCTAssertEqual(try currentWeek()["artifact"] as? NSDictionary, original["artifact"] as? NSDictionary)
+    tap("Back to current period")
+    shot("Repeated period preserves current dinners")
+  }
+  func test33ShoppingResumesOriginalTripAfterDinnerChange() throws {
+    let week = try assignSeededWeek()
+    _ = try startShopping()
+    app.buttons["circle"].firstMatch.tap()
+    let before = try checkedTrip(1)
+    let id = try XCTUnwrap(before["id"] as? Int)
+    tap("Save for later")
+    try swapFirstTwoDinners(week)
+    app.tabBars.buttons["Shop"].tap()
+    XCTAssertTrue(app.buttons["Resume shopping"].waitForExistence(timeout: 10), app.debugDescription)
+    let retained = try activeTrip()
+    XCTAssertEqual(retained as NSDictionary, before as NSDictionary)
+    tap("Resume shopping")
+    XCTAssertTrue(app.buttons["checkmark.circle.fill"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+    XCTAssertEqual(try activeTrip() as NSDictionary, before as NSDictionary)
+    try cancelShopping(id)
+    shot("Original shopping trip resumed and cancelled")
+  }
+  func test34ShoppingUncheckSkipAndCancelPreservePantry() throws {
+    _ = try assignSeededWeek()
+    let pantry = try XCTUnwrap(object("v1/memory/profile")["pantry"] as? NSDictionary)
+    let initial = try startShopping()
+    let id = try XCTUnwrap(initial["id"] as? Int)
+    app.buttons["circle"].firstMatch.tap()
+    _ = try checkedTrip(1)
+    let checked = app.buttons["checkmark.circle.fill"].firstMatch
+    XCTAssertTrue(checked.waitForExistence(timeout: 10))
+    checked.tap()
+    _ = try checkedTrip(0)
+    app.buttons["Skip"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["Skipped"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+    let items = try XCTUnwrap(activeTrip()["items"] as? [[String: Any]])
+    XCTAssertEqual(items.filter { $0["skipped"] as? Bool == true }.count, 1)
+    XCTAssertEqual(items.filter { $0["checked"] as? Bool == true }.count, 0)
+    try cancelShopping(id)
+    XCTAssertEqual(try XCTUnwrap(object("v1/memory/profile")["pantry"] as? NSDictionary), pantry)
+    shot("Cancelled shopping preserves pantry")
+  }
+}
