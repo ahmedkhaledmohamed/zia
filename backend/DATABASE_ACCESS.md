@@ -1,11 +1,15 @@
 # How to Access Your Database
 
-Your production database is hosted on DigitalOcean PostgreSQL:
+Retrieve the current connection details from the database provider's console or your
+private password manager. The examples below are placeholders; they do not identify
+an active deployment. Never paste real credentials into this file or commit them.
+
+For a DigitalOcean PostgreSQL database:
 ```
-Host: db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com
+Host: <database-host>
 Port: 25060
 Database: defaultdb
-User: doadmin
+User: <database-user>
 ```
 
 ## Option 1: DigitalOcean Web Console (Easiest)
@@ -43,10 +47,10 @@ brew install --cask tableplus
 3. Select "PostgreSQL"
 4. Enter:
    - Name: `Parenting Assistant Production`
-   - Host: `db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com`
+   - Host: `<database-host>`
    - Port: `25060`
-   - User: `doadmin`
-   - Password: `AVNS_zqwxWK6VqbLkckJFtTG`
+   - User: `<database-user>`
+   - Password: `<database-password>`
    - Database: `defaultdb`
    - SSL: Require
 5. Click "Test" then "Connect"
@@ -67,12 +71,11 @@ brew install postgresql
 
 **Connect:**
 ```bash
-export PGPASSWORD='AVNS_zqwxWK6VqbLkckJFtTG'
-psql -h db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com \
+PGSSLMODE=require psql -h '<database-host>' \
      -p 25060 \
-     -U doadmin \
+     -U '<database-user>' \
      -d defaultdb \
-     --set=sslmode=require
+     --password
 ```
 
 **Useful commands:**
@@ -106,11 +109,11 @@ brew install --cask pgadmin4
 3. General tab:
    - Name: `Parenting Assistant Production`
 4. Connection tab:
-   - Host: `db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com`
+   - Host: `<database-host>`
    - Port: `25060`
    - Maintenance database: `defaultdb`
-   - Username: `doadmin`
-   - Password: `AVNS_zqwxWK6VqbLkckJFtTG`
+   - Username: `<database-user>`
+   - Password: `<database-password>`
 5. SSL tab:
    - SSL mode: Require
 6. Save
@@ -154,7 +157,7 @@ Similar setup to pgAdmin/TablePlus with the same connection details.
 
 For any tool that accepts a connection string:
 ```
-postgresql://doadmin:AVNS_zqwxWK6VqbLkckJFtTG@db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com:25060/defaultdb?sslmode=require
+postgresql://<database-user>:<database-password>@<database-host>:25060/defaultdb?sslmode=require
 ```
 
 ## Common Queries
@@ -225,7 +228,7 @@ ORDER BY date DESC;
 
 ⚠️ **Never commit database credentials to git!**
 
-The credentials above are for reference only. In production scripts, always use environment variables:
-```bash
-export DATABASE_URL="postgresql://..."
-```
+Keep the real `DATABASE_URL` in deployment secret settings or an ignored local
+environment file. The migration scripts require it to be set and have no embedded
+credential fallback. Do not put a real connection string in shell history, logs,
+issues or pull requests. The command-line example prompts for the password.

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-TOKEN="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZXhwIjoxNzk0NDE4MDI1LCJpc3MiOiJwYXJlbnRpbmctYXNzaXN0YW50IiwiYXVkIjoiY29tLnlvdXJjb21wYW55LlBhcmVudGluZ0Fzc2lzdGFudCJ9.PoyMxJ_hMaNiEpq3TDgWsx_A2h1oq_K7jCpcNPmx9ohQaCFmUqCjISS32gk-DaoOGMTGnUuKLKnZ-5xdief1qcXSZKQrTNI-z2m9cJ5qWDtqMKVycSStajvvxG421WgDwI_xkh5bMU9CoqjaAumbnM5bEvUlHKL5kDLEVjVQA0t1Ok9nXMtcezAQQvZEyLdG02VAZX2kp2cevjd4iU6R2KBetd1NOcHuyzvZrfTNIFvjWxA9C8LmTFV52FVWlUyRalUsBeSqeL86p7W5Y6Gwi43zbjmW5Nb1ptuXXIUc-U-hwNKyZubVfKxWDgaivENZyb4RPvYknI5_zPKGbZdIiQ"
+: "${TOKEN:?Set TOKEN to a locally issued test access token before running this script.}"
 
 echo "======================================"
 echo "Step 17: Testing Personalization & Memory API"

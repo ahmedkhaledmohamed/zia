@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Run Step 17 migration SQL directly against production database."""
-import psycopg
-
-DATABASE_URL = "postgresql://doadmin:AVNS_zqwxWK6VqbLkckJFtTG@db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com:25060/defaultdb?sslmode=require"
+import os
 
 SQL_MIGRATION = """
 -- Check if tables already exist
@@ -89,11 +87,17 @@ ON CONFLICT (version_num) DO NOTHING;
 """
 
 def main():
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+    if not database_url:
+        print("DATABASE_URL must be set before running this migration.")
+        return 1
+
     print("Connecting to production database...")
-    print(f"Database: {DATABASE_URL.split('@')[1].split('/')[0]}")
 
     try:
-        with psycopg.connect(DATABASE_URL, autocommit=False) as conn:
+        import psycopg
+
+        with psycopg.connect(database_url, autocommit=False) as conn:
             with conn.cursor() as cur:
                 print("\nRunning migration SQL...")
                 cur.execute(SQL_MIGRATION)
@@ -131,7 +135,7 @@ def main():
                     print(f"  ✓ {func[0]}()")
 
     except Exception as e:
-        print(f"\n❌ Migration failed: {e}")
+        print(f"\n❌ Migration failed ({type(e).__name__}); connection details withheld.")
         return 1
 
     print("\n🎉 Production database ready for Step 17!")
