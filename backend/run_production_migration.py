@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
-"""Run alembic migration against production database."""
+"""Run alembic migration against the database configured by DATABASE_URL."""
 import os
-import sys
+from pathlib import Path
 
-# Set production DATABASE_URL
-os.environ["DATABASE_URL"] = "postgresql://doadmin:AVNS_zqwxWK6VqbLkckJFtTG@db-postgresql-tor1-85565-do-user-28628500-0.g.db.ondigitalocean.com:25060/defaultdb?sslmode=require"
 
-# Change to gateway directory where alembic.ini is located
-os.chdir("/Users/ahmedm/Developer/ParentingAssistant/parenting-assistant-platform/gateway")
+def main():
+    if not os.environ.get("DATABASE_URL", "").strip():
+        print("DATABASE_URL must be set before running this migration.")
+        return 1
 
-# Run alembic upgrade
-from alembic.config import Config
-from alembic import command
+    try:
+        from alembic import command
+        from alembic.config import Config
 
-try:
-    alembic_cfg = Config("alembic.ini")
-    print("Running alembic upgrade head against production database...")
-    command.upgrade(alembic_cfg, "head")
-    print("✅ Migration completed successfully!")
-except Exception as e:
-    print(f"❌ Migration failed: {e}")
-    sys.exit(1)
+        # Alembic resolves its script location relative to this directory.
+        os.chdir(Path(__file__).resolve().parent / "gateway")
+        alembic_cfg = Config("alembic.ini")
+        print("Running alembic upgrade head against the configured database...")
+        command.upgrade(alembic_cfg, "head")
+        print("✅ Migration completed successfully!")
+    except Exception as e:
+        print(f"❌ Migration failed ({type(e).__name__}); connection details withheld.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

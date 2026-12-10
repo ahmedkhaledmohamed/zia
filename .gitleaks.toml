@@ -1,0 +1,10 @@
+title = "Zia secret detection"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "digitalocean-database-password"
+description = "DigitalOcean managed database password"
+regex = '''AVNS_[A-Za-z0-9_-]{16,}'''
+keywords = ["AVNS_"]
